@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>RBCost — Development Ver</title>
+  <link rel="stylesheet" href="./styles/main.css">
+</head>
+<body>
+  <div class="banner">KERANGKA DEVELOPMENT VER · MODULAR LOKAL · BELUM TERHUBUNG KE DATABASE</div>
+  <header class="top">
+    <div class="topin">
+      <div class="brand"><span>RB</span>Cost</div>
+      <nav class="nav" aria-label="Navigasi modul">
+        <button type="button" data-module="pengajuan" class="active">Pengajuan</button>
+        <button type="button" data-module="pemesanan">Pemesanan</button>
+        <button type="button" data-module="qc">QC</button>
+        <button type="button" data-module="budgeting">Budgeting</button>
+        <button type="button" data-module="kalkulator">Kalkulator</button>
+        <button type="button" data-module="admin">Admin &amp; Master</button>
+      </nav>
+      <div class="role">
+        <label for="roleSelect">Simulasi peran</label>
+        <select id="roleSelect">
+          <option value="pemohon">Pemohon</option>
+          <option value="approver">Approver</option>
+          <option value="qc">QC</option>
+          <option value="admin">Admin</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div id="notice" class="notice" role="status"></div>
+    <section id="moduleRoot"></section>
+  </main>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

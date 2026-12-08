@@ -1,0 +1,57 @@
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const FRONTEND = resolve(ROOT, 'frontend');
+const DIST = resolve(ROOT, 'dist');
+
+const BUNDLE_ORDER = [
+  'domain/request-rules.js',
+  'domain/order-rules.js',
+  'domain/qc-rules.js',
+  'domain/budget-rules.js',
+  'frontend/js/shared.js',
+  'frontend/js/api/rbcost-rpc.js',
+  'frontend/js/api/supabase-client.js',
+  'frontend/js/services/rap-parser.js',
+  'frontend/js/modules/pengajuan.js',
+  'frontend/js/modules/pemesanan.js',
+  'frontend/js/modules/qc.js',
+  'frontend/js/modules/budgeting.js',
+  'frontend/js/modules/kalkulator.js',
+  'frontend/js/modules/admin-master.js',
+  'frontend/js/app.js'
+];
+
+/**
+ * Menghapus sintaks import/export ES module agar file modular dapat digabungkan
+ * menjadi satu bundel HTML tunggal untuk Cloudflare Worker + verifikasi SHA-256.
+ */
+function stripModuleSyntax(source) {
+  return source
+    .replace(/^\s*import\s+[\s\S]*?from\s+['"][^'"]+['"];?\s*$/gm, '')
+    .replace(/^\s*export\s+(?=function|const|let|var|class|async)/gm, '');
+}
+
+const htmlTemplate = readFileSync(resolve(FRONTEND, 'index.html'), 'utf8');
+const cssContent = readFileSync(resolve(FRONTEND, 'styles/main.css'), 'utf8');
+
+const bundledJs = BUNDLE_ORDER.map((relPath) => {
+  const code = readFileSync(resolve(ROOT, relPath), 'utf8');
+  return `/* === ${relPath} === */\n${stripModuleSyntax(code).trim()}`;
+}).join('\n\n');
+
+const finalHtml = htmlTemplate
+  .replace('<link rel="stylesheet" href="./styles/main.css">', `<style>\n${cssContent}\n</style>`)
+  .replace('<script type="module" src="./js/app.js"></script>', `<script>\n(() => {\n${bundledJs}\n})();\n</script>`);
+
+mkdirSync(DIST, { recursive: true });
+const outFile = resolve(DIST, 'worker-bundle.html');
+writeFileSync(outFile, finalHtml, 'utf8');
+
+const sha256 = createHash('sha256').update(finalHtml, 'utf8').digest('hex');
+console.log(`Bundle selesai: ${outFile}`);
+console.log(`Ukuran        : ${Buffer.byteLength(finalHtml, 'utf8')} bytes`);
+console.log(`SHA-256       : ${sha256}`);

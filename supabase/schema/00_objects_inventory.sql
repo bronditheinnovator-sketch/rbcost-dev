@@ -1,0 +1,70 @@
+-- =============================================================================
+-- Peta Inventaris Objek Database (`rbcost_uji`)
+-- Sumber: RBCost_Context_Handoff.md §6
+-- Catatan: ini adalah inventaris referensi, bukan ekspor DDL live Supabase.
+-- =============================================================================
+
+-- Tabel Inti:
+--   rbcost_uji.proyek
+--   rbcost_uji.kategori
+--   rbcost_uji.produk
+--   rbcost_uji.satuan_produk
+--   rbcost_uji.budget_item
+--   rbcost_uji.pengajuan
+--   rbcost_uji.pengajuan_item
+--   rbcost_uji.role_uji
+--   rbcost_uji.akses_proyek_uji
+--   rbcost_uji.admin_uji
+--   rbcost_uji.qc_proyek
+
+-- Dokumen, Pemesanan, QC:
+--   rbcost_uji.dokumen_pr_uji
+--   rbcost_uji.lampiran_pr_uji
+--   rbcost_uji.acc_bukti_uji
+--   rbcost_uji.harga_transaksi_uji
+--   rbcost_uji.pembayaran_vendor_uji
+--   rbcost_uji.penerimaan_item_uji
+--   rbcost_uji.rincian_transaksi_uji
+
+-- Perubahan & Impor Budget:
+--   rbcost_uji.revisi_kategori_uji
+--   rbcost_uji.revisi_budget_uji
+--   rbcost_uji.penyesuaian_kategori_uji
+--   rbcost_uji.master_impor_uji
+
+-- Audit Trail:
+--   rbcost_uji.audit_pengajuan
+--   rbcost_uji.audit_dokumen_uji
+--   rbcost_uji.audit_bukti_uji
+--   rbcost_uji.audit_akses_uji
+--   rbcost_uji.audit_proyek_uji
+--   rbcost_uji.audit_revisi_*
+--   rbcost_uji.audit_import_budget_uji
+--   rbcost_uji.audit_hapus_budget_uji
+--   rbcost_uji.audit_master_impor_uji
+
+-- Helper & Guard:
+--   rbcost_uji.boleh_proyek
+--   rbcost_uji.peran
+--   rbcost_uji.bukti_acc_aktif
+--   rbcost_uji.bukti_basis
+--   rbcost_uji.pemesanan_state_uji
+--   rbcost_uji.pembayaran_state_uji
+--   rbcost_uji.subtotal_efektif_uji
+--   rbcost_uji.guard_harga_terbayar_uji
+--   rbcost_uji.guard_tutup_pemesanan_uji
+--   rbcost_uji.guard_review_pemesanan_uji
+--   rbcost_uji.snapshot_penerimaan_qc
+--   rbcost_uji.bump_versi_budget
+
+-- Daftar RPC Frontend (`public.rbcost_uji_*`):
+--   sesi, akun, simpan_akun, hapus_akun, ringkasan_proyek, katalog,
+--   daftar_pr, aksi_pr, setujui_terkini, hapus_pr, log_hapus_pr,
+--   dokumen_daftar, dokumen_detail, dokumen_simpan, bukti_aksi, lampiran_hapus,
+--   harga_usul, harga_aksi, harga_kondisi, harga_riwayat, harga_pemesanan,
+--   pembayaran_aksi, pemesanan_daftar, pemesanan_review, bukti_pemesanan_daftar,
+--   qc_daftar, qc_catat, foto_item,
+--   kelola_budget, import_budget, import_katalog, riwayat_import_budget,
+--   hapus_budget_kategori, ajukan/aksi/review/daftar_revisi_kategori,
+--   master_impor, simpan_master_impor, riwayat_master_impor,
+--   simpan_proyek, simpan_pengaturan_proyek, audit_proyek, rincian_transaksi

@@ -1,0 +1,12 @@
+{
+  "name": "rbcost-development-ver",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Struktur pengembangan dan migrasi RBCost (Cloudflare Worker + Supabase)",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "build:bundle": "node scripts/build-bundle.mjs",
+    "preview": "node scripts/serve-local.mjs"
+  }
+}

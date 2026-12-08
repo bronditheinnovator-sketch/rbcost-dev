@@ -1,0 +1,14 @@
+-- =============================================================================
+-- Migrasi 002 (Kerangka): Transisi Komitmen -> Aktual
+-- Referensi: RBCost_Context_Handoff.md §5 Blocker #2 & domain/qc-rules.js
+--
+-- Target perbaikan setelah DDL live `pemesanan_review` & `qc_catat` diekspor:
+--   1. Saat Pemesanan ditutup (`Closed`):
+--      - Item Upah & Subkon PM langsung memindahkan nilai efektifnya dari
+--        Komitmen -> Aktual (karena tidak masuk QC).
+--      - Item Barang & Subkon non-PM tetap berada di Komitmen.
+--   2. Saat penerimaan QC disetujui Approver:
+--      - Nilai barang yang disetujui berpindah dari Komitmen -> Aktual secara
+--        proporsional dan menjaga `Sisa = Budget - Aktual - Komitmen` tetap konsisten.
+--   3. Uji di dalam `BEGIN; ... ROLLBACK;` sebelum tombol Tutup Pemesanan diaktifkan.
+-- =============================================================================
