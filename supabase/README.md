@@ -1,13 +1,11 @@
-# Struktur Database Supabase (`rbcost_uji`)
+# Struktur Database Supabase (`rbcost` — RBCost v2 dari Nol)
 
-Folder ini memisahkan artefak SQL agar setiap perubahan bisa ditinjau dan diuji aman sebelum dijalankan ke project Supabase `rbcost-uji`:
+Folder ini berisi rancangan database baru untuk project Supabase v2 Anda (menggunakan schema terpisah `rbcost`).
 
-- `schema/` — peta inventaris tabel, helper, guard, dan fungsi RPC (`public.rbcost_uji_*`).
-- `migrations/` — skrip perubahan bertahap (dimulai dari 2 blocker sebelum deploy Pemesanan).
-- `tests/` — template dan skrip uji di dalam transaksi `BEGIN; ... ROLLBACK;` memakai data sintetis.
+## Urutan Menjalankan di Supabase SQL Editor
+1. `migrations/001_init_core_tables.sql` — membuat schema `rbcost` dan seluruh tabel inti (Proyek, Akses, Produk, Budget, Transfer/Revisi/Reset, Pengajuan, Pemesanan + Pembayaran + 3 Bukti, QC + Foto, serta Audit Log).
+2. `migrations/002_security_and_helpers.sql` — mencabut akses tabel langsung dari client, mengunci `audit_log` agar immutable, dan memasang helper otorisasi `boleh_proyek` + `sisa_kategori`.
+3. `tests/test_001_002_rollback.sql` — menguji tabel & aturan (`butuh_qc`, `sisa_kategori`) secara aman di dalam `BEGIN; ... ROLLBACK;`.
 
-## Aturan Wajib Database
-1. Gunakan fungsi `security definer` untuk seluruh RPC frontend dan cabut akses langsung ke tabel `rbcost_uji.*`.
-2. Selalu cek keanggotaan proyek (`boleh_proyek`) dan peran (`peran`) di sisi database.
-3. Simpan nilai uang dalam tipe `NUMERIC`, gunakan `operation_id` untuk mencegah proses ganda, dan cek versi/basis untuk mencegah perubahan bersamaan saling menimpa.
-4. Catat setiap perubahan penting ke tabel audit yang tidak bisa diedit atau dihapus pengguna biasa.
+## Referensi Lama
+- `schema/00_objects_inventory.sql` disimpan sebagai arsip catatan objek `rbcost_uji` dari handoff sebelumnya.
