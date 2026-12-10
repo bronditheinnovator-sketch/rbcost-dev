@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, statSync } from 'node:fs';
-import { dirname, extname, resolve, normalize } from 'node:path';
+import { dirname, extname, resolve, normalize, relative, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -52,8 +52,9 @@ const server = createServer((req, res) => {
   }
 
   const target = normalize(resolve(baseDir, relPath));
+  const pathFromBase = relative(baseDir, target);
 
-  if (!target.startsWith(baseDir) || !existsSync(target) || statSync(target).isDirectory()) {
+  if (pathFromBase.startsWith('..') || isAbsolute(pathFromBase) || !existsSync(target) || statSync(target).isDirectory()) {
     res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
     res.end('Not found');
     return;
