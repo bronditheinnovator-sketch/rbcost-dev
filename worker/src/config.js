@@ -4,9 +4,9 @@
 
 export function getPublicConfig(env = {}) {
   return {
-    appEnv: env.APP_ENV || 'uji',
+    appEnv: env.APP_ENV || 'dev',
     supabaseUrl: env.SUPABASE_URL || '',
-    schema: env.SUPABASE_SCHEMA || 'rbcost_uji',
-    storageBucket: env.STORAGE_BUCKET || 'rbcost-bukti-uji'
+    schema: env.SUPABASE_SCHEMA || 'rbcost',
+    storageBucket: env.STORAGE_BUCKET || 'rbcost-bukti'
   };
 }

@@ -6,8 +6,8 @@
 export function createSupabaseBridge(config = {}) {
   return {
     url: config.supabaseUrl || '',
-    schema: config.schema || 'rbcost_uji',
-    storageBucket: config.storageBucket || 'rbcost-bukti-uji',
+    schema: config.schema || 'rbcost',
+    storageBucket: config.storageBucket || 'rbcost-bukti',
     isConfigured() {
       return Boolean(this.url);
     },

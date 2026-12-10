@@ -1,15 +1,15 @@
 # Salin file ini menjadi wrangler.toml saat siap menghubungkan ke akun Cloudflare.
 # JANGAN simpan secret atau service_role key di file ini — gunakan `wrangler secret put`.
 
-name = "rbcost-supabase-uji"
+name = "rbcost-v2"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 
 [vars]
-APP_ENV = "uji"
-SUPABASE_URL = "https://nmnrdndjdiptihpcmzbq.supabase.co"
-SUPABASE_SCHEMA = "rbcost_uji"
-STORAGE_BUCKET = "rbcost-bukti-uji"
+APP_ENV = "dev"
+SUPABASE_URL = "https://YOUR_PROJECT_REF.supabase.co"
+SUPABASE_SCHEMA = "rbcost"
+STORAGE_BUCKET = "rbcost-bukti"
 
-# Daftar secret yang diatur lewat Cloudflare Dashboard / wrangler secret:
-# - SUPABASE_ANON_KEY (atau disuntikkan aman ke konfigurasi klien)
+# Secret yang diatur terpisah lewat Cloudflare Dashboard / `wrangler secret`:
+# - SUPABASE_PUBLISHABLE_KEY (atau anon key untuk klien)
