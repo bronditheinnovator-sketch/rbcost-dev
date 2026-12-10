@@ -1,15 +1,17 @@
 -- =============================================================================
--- RBCost v2 · Milestone 1: Storage policy helper bridge
+-- RBCost v2 · Milestone 1: private Storage policy helper
 --
--- The internal schema `rbcost` is intentionally not exposed to PostgREST and
--- authenticated/anon do not receive USAGE on it. Storage RLS policies therefore
--- must not invoke rbcost.* helpers directly as the client role.
---
--- This migration exposes narrowly scoped SECURITY DEFINER predicates in public.
--- They return only an authorization boolean for the current auth.uid().
+-- The internal schema `rbcost` is not exposed to PostgREST and client roles do
+-- not have USAGE on it. Storage policies use a narrowly scoped helper in a
+-- separate, non-exposed schema so the policy does not need client access to
+-- internal application functions.
 -- =============================================================================
 
-CREATE OR REPLACE FUNCTION public.rbcost_storage_can_access_project(
+CREATE SCHEMA IF NOT EXISTS storage_private;
+REVOKE ALL ON SCHEMA storage_private FROM PUBLIC, anon;
+GRANT USAGE ON SCHEMA storage_private TO authenticated;
+
+CREATE OR REPLACE FUNCTION storage_private.rbcost_storage_can_access_project(
   p_proyek_id uuid,
   p_admin_only boolean DEFAULT false
 )
@@ -34,14 +36,31 @@ BEGIN
 END;
 $$;
 
--- Do not allow anonymous callers or PUBLIC to invoke the helper.
-REVOKE ALL ON FUNCTION public.rbcost_storage_can_access_project(uuid, boolean)
-  FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.rbcost_storage_can_access_project(uuid, boolean)
+-- A SECURITY DEFINER function must never retain PostgreSQL's default PUBLIC
+-- EXECUTE grant. Only authenticated Storage policy evaluation may call it.
+REVOKE ALL ON FUNCTION storage_private.rbcost_storage_can_access_project(uuid, boolean)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION storage_private.rbcost_storage_can_access_project(uuid, boolean)
   TO authenticated;
 
--- Replace policies created by 003 so they call the public wrapper.
--- The internal rbcost schema remains private.
+-- Internal helpers are callable only by their owner / approved definer code.
+-- Trigger execution does not require client EXECUTE grants.
+REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA rbcost FROM PUBLIC, anon, authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA rbcost
+  REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon, authenticated;
+
+-- Resolve the Supabase linter warning on the immutable audit trigger function.
+CREATE OR REPLACE FUNCTION rbcost.tolak_ubah_audit()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog
+AS $$
+BEGIN
+  RAISE EXCEPTION 'Audit log tidak boleh diubah atau dihapus.';
+END;
+$$;
+
+-- Replace the initial policies from migration 003 with the private helper.
 DROP POLICY IF EXISTS "rbcost_bukti_select" ON storage.objects;
 CREATE POLICY "rbcost_bukti_select"
   ON storage.objects FOR SELECT
@@ -49,7 +68,7 @@ CREATE POLICY "rbcost_bukti_select"
   USING (
     bucket_id = 'rbcost-bukti'
     AND name ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/'
-    AND public.rbcost_storage_can_access_project(split_part(name, '/', 1)::uuid, false)
+    AND storage_private.rbcost_storage_can_access_project(split_part(name, '/', 1)::uuid, false)
   );
 
 DROP POLICY IF EXISTS "rbcost_bukti_insert" ON storage.objects;
@@ -59,7 +78,7 @@ CREATE POLICY "rbcost_bukti_insert"
   WITH CHECK (
     bucket_id = 'rbcost-bukti'
     AND name ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/'
-    AND public.rbcost_storage_can_access_project(split_part(name, '/', 1)::uuid, false)
+    AND storage_private.rbcost_storage_can_access_project(split_part(name, '/', 1)::uuid, false)
   );
 
 DROP POLICY IF EXISTS "rbcost_bukti_delete" ON storage.objects;
@@ -70,10 +89,10 @@ CREATE POLICY "rbcost_bukti_delete"
     bucket_id = 'rbcost-bukti'
     AND name ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/'
     AND (
-      public.rbcost_storage_can_access_project(split_part(name, '/', 1)::uuid, true)
+      storage_private.rbcost_storage_can_access_project(split_part(name, '/', 1)::uuid, true)
       OR (
-        owner = auth.uid()
-        AND public.rbcost_storage_can_access_project(split_part(name, '/', 1)::uuid, false)
+        owner_id = auth.uid()::text
+        AND storage_private.rbcost_storage_can_access_project(split_part(name, '/', 1)::uuid, false)
       )
     )
   );
