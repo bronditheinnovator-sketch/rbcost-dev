@@ -1,5 +1,6 @@
 import { esc, formatRupiah, showNotice } from '../shared.js';
 import { RBC_RPC } from '../api/rbcost-rpc.js';
+import { validateRejectionReason } from '../../../domain/rejection-rules.js';
 
 const ITEM_TYPES = {
   material: 'Material',
@@ -246,7 +247,9 @@ export function bindPengajuan(state) {
     if (action === 'tolak') {
       catatan = window.prompt('Masukkan alasan penolakan (wajib 3–500 karakter):', '') ?? '';
       catatan = catatan.trim();
-      if (catatan.length < 3 || catatan.length > 500) { showNotice('Alasan penolakan wajib 3–500 karakter.'); return; }
+      const reasonCheck = validateRejectionReason(catatan);
+      if (!reasonCheck.ok) { showNotice(reasonCheck.message); return; }
+      catatan = reasonCheck.value;
       if (!window.confirm('Tolak pengajuan ini dengan alasan tersebut?')) return;
     } else {
       const confirmText = action === 'setujui'
