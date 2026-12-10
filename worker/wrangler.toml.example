@@ -1,15 +1,21 @@
-# Salin file ini menjadi wrangler.toml saat siap menghubungkan ke akun Cloudflare.
-# JANGAN simpan secret atau service_role key di file ini — gunakan `wrangler secret put`.
+# Salin file ini menjadi wrangler.toml di folder worker/.
+# Jalankan build dari root repository sebelum deploy.
+# Publishable key memang dikirim ke browser; JANGAN pernah menaruh service_role key di sini.
 
 name = "rbcost-v2"
 main = "src/index.js"
-compatibility_date = "2026-11-01"
+compatibility_date = "2026-12-10"
 
 [vars]
 APP_ENV = "dev"
-SUPABASE_URL = "https://YOUR_PROJECT_REF.supabase.co"
-SUPABASE_SCHEMA = "rbcost"
+SUPABASE_URL = "https://ukguintglygrjgznaxqv.supabase.co"
+SUPABASE_API_SCHEMA = "public"
+SUPABASE_DATABASE_SCHEMA = "rbcost"
 STORAGE_BUCKET = "rbcost-bukti"
+# Isi dengan Supabase publishable key (sb_publishable_...). Key ini memang bersifat publik.
+SUPABASE_PUBLISHABLE_KEY = "REPLACE_WITH_SUPABASE_PUBLISHABLE_KEY"
 
-# Secret yang diatur terpisah lewat Cloudflare Dashboard / `wrangler secret`:
-# - SUPABASE_PUBLISHABLE_KEY (atau anon key untuk klien)
+[assets]
+directory = "../dist"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*", "/health"]
