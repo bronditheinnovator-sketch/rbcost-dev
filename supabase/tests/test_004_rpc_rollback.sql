@@ -32,6 +32,7 @@ DECLARE
   v_k1 uuid;
   v_k2 uuid;
   v_res jsonb;
+  v_duplicate jsonb;
   v_sesi jsonb;
   v_list jsonb;
 BEGIN
@@ -45,12 +46,31 @@ BEGIN
   VALUES (v_proyek_id, 'Material', 'Finishing', 'Cat dinding', 'material', 5000000)
   RETURNING id INTO v_k2;
 
-  v_res  := public.rbcost_transfer_budget(v_proyek_id, v_k1, v_k2, 2000000, 'Penyesuaian pengecatan', 'op-test-001');
+  v_res := public.rbcost_transfer_budget(v_proyek_id, v_k1, v_k2, 2000000, 'Penyesuaian pengecatan', 'op-test-001');
+
+  -- Retry payload yang identik harus mengembalikan transfer yang sama.
+  v_duplicate := public.rbcost_transfer_budget(v_proyek_id, v_k1, v_k2, 2000000, 'Penyesuaian pengecatan', 'op-test-001');
+  IF v_duplicate->>'id' IS DISTINCT FROM v_res->>'id'
+    OR v_duplicate->>'idempotent' IS DISTINCT FROM 'true'
+  THEN
+    RAISE EXCEPTION 'Retry idempoten tidak mengembalikan transfer yang sama.';
+  END IF;
+
+  -- Reuse key dengan payload berbeda harus ditolak.
+  BEGIN
+    PERFORM public.rbcost_transfer_budget(v_proyek_id, v_k1, v_k2, 1000000, 'Payload berbeda', 'op-test-001');
+    RAISE EXCEPTION 'Idempotency key conflict was not rejected.';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM = 'Idempotency key conflict was not rejected.' THEN
+      RAISE;
+    END IF;
+  END;
+
   v_sesi := public.rbcost_sesi();
   v_list := public.rbcost_daftar_budget(v_proyek_id);
 
-  RAISE NOTICE 'Transfer: % | Proyek di sesi: % | Kategori: %',
-    v_res, jsonb_array_length(v_sesi->'proyek'), jsonb_array_length(v_list);
+  RAISE NOTICE 'Transfer: % | Retry: % | Proyek di sesi: % | Kategori: %',
+    v_res, v_duplicate, jsonb_array_length(v_sesi->'proyek'), jsonb_array_length(v_list);
 END;
 $$;
 
