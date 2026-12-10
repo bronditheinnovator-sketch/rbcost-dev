@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Script } from 'node:vm';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const FRONTEND = resolve(ROOT, 'frontend');
@@ -43,9 +44,14 @@ const bundledJs = BUNDLE_ORDER.map((relPath) => {
   return `/* === ${relPath} === */\n${stripModuleSyntax(code).trim()}`;
 }).join('\n\n');
 
+const bundleScript = `(() => {\n${bundledJs}\n})();`;
+
+// Validate the concatenated source as JavaScript before embedding it in HTML.
+new Script(bundleScript, { filename: 'rbcost-static-bundle.js' });
+
 const finalHtml = htmlTemplate
   .replace('<link rel="stylesheet" href="./styles/main.css">', `<style>\n${cssContent}\n</style>`)
-  .replace('<script type="module" src="./js/app.js"></script>', `<script>\n(() => {\n${bundledJs}\n})();\n</script>`);
+  .replace('<script type="module" src="./js/app.js"></script>', `<script>\n${bundleScript}\n</script>`);
 
 if (finalHtml.includes('type="module" src="./js/app.js"')) {
   throw new Error('Tag app.js belum berhasil diganti saat proses bundling.');
