@@ -189,3 +189,112 @@ h1 {
   .wrap { padding: 24px 16px 60px; }
   h1 { font-size: 23px; }
 }
+
+/* Authentication and diagnostic shell */
+[hidden] { display: none !important; }
+
+.auth-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.identity-block {
+  display: grid;
+  gap: 1px;
+  text-align: right;
+}
+
+.identity-block strong { font-size: 13px; }
+.identity-block span { color: var(--muted); font-size: 11px; }
+
+.button {
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 10px 15px;
+  font-weight: 700;
+}
+
+.button.primary {
+  background: var(--green);
+  color: #fff;
+}
+
+.button.secondary {
+  background: #fff;
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+.button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+.auth-panel {
+  max-width: 620px;
+  margin: 38px auto;
+  padding: 30px;
+}
+
+.auth-panel .sub { margin-bottom: 18px; }
+
+.auth-detail {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 16px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.diagnostics { margin-bottom: 18px; }
+.diagnostics h1 { font-size: 21px; }
+
+.diagnostic-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(120px, .35fr);
+  gap: 12px;
+  margin: 18px 0 10px;
+}
+
+.diagnostic-grid > div {
+  display: grid;
+  gap: 3px;
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.diagnostic-grid span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.diagnostic-grid strong { overflow-wrap: anywhere; }
+
+.project-list {
+  margin: 10px 0 0;
+  padding-left: 19px;
+  color: var(--muted);
+}
+
+.project-list li { margin-top: 6px; }
+.project-list strong { color: var(--ink); }
+.project-role { margin-left: 6px; font-size: 11px; }
+
+#appPanel > .nav {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 5px;
+  margin-bottom: 18px;
+  overflow-x: auto;
+}
+
+@media (max-width: 800px) {
+  .auth-actions { gap: 8px; }
+  .identity-block { max-width: 145px; }
+  .identity-block strong { overflow-wrap: anywhere; }
+  .auth-panel { margin: 18px auto; padding: 22px; }
+  .diagnostic-grid { grid-template-columns: 1fr; }
+}
