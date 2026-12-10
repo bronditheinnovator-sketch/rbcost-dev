@@ -30,6 +30,7 @@ Supabase PostgreSQL
 - `002_security_and_helpers.sql`: revokes client table/schema access and creates helper functions.
 - `003_storage_bucket.sql`: creates private bucket and project-based Storage policies.
 - `004_rpc_sesi_proyek_dan_budget.sql`: creates initial RPC functions in `public` and grants selected functions to `authenticated`.
+- `005_storage_policy_public_helper.sql`: routes Storage RLS checks through a narrowly scoped `public` helper because client roles do not have `USAGE` on internal schema `rbcost`.
 - `frontend/js/api/supabase-client.js`: currently a placeholder; `callRpc` returns function metadata rather than making a network request.
 - `frontend/js/app.js`: currently uses simulated roles and does not restore a real Supabase session.
 - `worker/src/index.js`: currently serves `APP_HTML` or a placeholder; static asset integration is not configured.
@@ -56,10 +57,10 @@ Repository migrations do not prove the live Supabase project has the same schema
 - [ ] Confirm only intended `public.rbcost_*` functions are executable by `authenticated`.
 - [ ] Confirm `anon` cannot execute protected application RPCs.
 - [ ] Confirm direct table grants remain revoked.
-- [ ] Verify Storage policies can invoke the required helper functions under the authenticated role.
+- [x] Add a scoped public helper for Storage policy checks (migration `005`; still requires live authenticated-user testing).
 - [ ] Verify users cannot access files in projects where they are not members.
 
-**Permission design:** The browser should not need direct access to `rbcost.*` tables. Storage RLS may require narrowly scoped EXECUTE permissions for helper functions referenced by its policies; test this using authenticated sessions before changing grants. Do not broadly grant access to all helper functions.
+**Permission design:** The browser should not need direct access to `rbcost.*` tables. Migration `005` adds a narrowly scoped `public.rbcost_storage_can_access_project` SECURITY DEFINER predicate for Storage RLS, avoiding direct client USAGE on `rbcost`. This is a repository change only; test it using authenticated sessions in staging before applying to production. Do not broadly grant access to all helper functions.
 
 **Acceptance:** Authenticated users can call only approved application RPCs and access only files belonging to projects they are allowed to access. Direct table operations remain denied.
 
