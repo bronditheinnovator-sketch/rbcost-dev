@@ -16,10 +16,12 @@ Repository pengembangan RBCost untuk memigrasikan aplikasi dari Google Apps Scri
 ## Status implementasi
 
 - Aturan domain dan struktur modul frontend tersedia.
-- Migrasi SQL `001`–`004` membangun schema `rbcost`, tabel inti, helper keamanan, Storage, serta RPC awal.
-- Frontend masih berupa kerangka; autentikasi dan pemanggilan RPC belum diimplementasikan penuh.
-- Worker masih memiliki HTML placeholder. Integrasi static assets Cloudflare belum selesai.
-- Belum ada bukti bahwa migrasi di repository sudah diterapkan ke project Supabase live. Selalu periksa status database sebelum menjalankan migrasi.
+- Migrasi SQL `001`–`004` membangun schema `rbcost`, tabel inti, helper keamanan, Storage, serta RPC awal; migration `005` menyiapkan hardening Storage dan helper privat.
+- Supabase browser bridge sekarang memakai SDK Supabase JS, Google OAuth PKCE, pemulihan sesi, sign-out, dan pemanggilan RPC.
+- Layar diagnostik pertama disiapkan untuk menampilkan identitas dan daftar proyek dari `public.rbcost_sesi`.
+- Cloudflare Worker menyiapkan `/api/config` dan `/health`; build menghasilkan `dist/index.html` untuk Workers Static Assets.
+- Live database `rbcost-v2` belum siap end-to-end: 19 tabel internal ada, tetapi migration history kosong, belum ada RPC RBCost di schema `public`, dan belum ada user Auth. Lihat dokumen Milestone 1.
+- Google OAuth provider, redirect allow-list, migration reconciliation, dan Cloudflare deployment masih perlu konfigurasi/pengujian.
 
 ## Struktur folder
 
@@ -52,10 +54,10 @@ Repository pengembangan RBCost untuk memigrasikan aplikasi dari Google Apps Scri
 Jalankan dari root repository:
 
 - `npm test` — menjalankan unit test aturan bisnis.
-- `npm run build:bundle` — menghasilkan bundel HTML lokal di `dist/worker-bundle.html`.
+- `npm run build:bundle` — menghasilkan static asset `dist/index.html` untuk Cloudflare.
 - `npm run preview` — menjalankan server preview lokal di `http://127.0.0.1:4173`.
 
-Build bundle saat ini belum menjadi bukti bahwa Cloudflare Worker sudah menyajikan hasil build. Konfigurasi deployment static assets harus diselesaikan dan diuji terpisah.
+Build lokal belum membuktikan deployment Cloudflare berhasil. Jalankan CI dan verifikasi preview deployment.
 
 ## Aturan perubahan database
 
@@ -67,4 +69,4 @@ Build bundle saat ini belum menjadi bukti bahwa Cloudflare Worker sudah menyajik
 6. Akses langsung ke tabel `rbcost.*` tetap dicabut dari role client.
 7. Jangan pernah menaruh service-role key di frontend.
 
-Lihat [dokumen implementasi Milestone 1](docs/MILESTONE_1_IMPLEMENTATION.md) untuk urutan kerja dan kriteria penerimaan.
+CI menjalankan `npm test` dan `npm run build:bundle`. Lihat [dokumen implementasi Milestone 1](docs/MILESTONE_1_IMPLEMENTATION.md) untuk blocker live dan kriteria penerimaan.
