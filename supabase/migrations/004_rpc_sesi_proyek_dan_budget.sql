@@ -294,6 +294,7 @@ DECLARE
   v_to         rbcost.kategori_budget%ROWTYPE;
   v_sisa       numeric(18,2);
   v_transfer_id uuid;
+  v_operation_id text := nullif(trim(coalesce(p_operation_id, '')), '');
 BEGIN
   IF NOT (
     rbcost.boleh_proyek(p_proyek_id, 'pemohon', v_uid)
@@ -312,10 +313,26 @@ BEGIN
     RAISE EXCEPTION 'Alasan transfer minimal 3 karakter.';
   END IF;
 
-  -- Idempotensi bila tombol terklik ganda
-  IF nullif(trim(coalesce(p_operation_id, '')), '') IS NOT NULL THEN
-    SELECT * INTO v_existing FROM rbcost.transfer_budget WHERE operation_id = p_operation_id;
+  -- Serialisasi berdasarkan idempotency key agar retry paralel tidak menggandakan transfer.
+  -- Key yang sama hanya boleh dipakai ulang untuk aktor, proyek, dan payload yang sama.
+  IF v_operation_id IS NOT NULL THEN
+    PERFORM pg_advisory_xact_lock(hashtextextended(v_operation_id, 0));
+
+    SELECT * INTO v_existing
+    FROM rbcost.transfer_budget
+    WHERE operation_id = v_operation_id;
+
     IF FOUND THEN
+      IF v_existing.proyek_id IS DISTINCT FROM p_proyek_id
+        OR v_existing.dibuat_oleh IS DISTINCT FROM v_uid
+        OR v_existing.dari_kategori_id IS DISTINCT FROM p_dari_kategori_id
+        OR v_existing.ke_kategori_id IS DISTINCT FROM p_ke_kategori_id
+        OR v_existing.jumlah IS DISTINCT FROM p_jumlah
+        OR v_existing.alasan IS DISTINCT FROM trim(p_alasan)
+      THEN
+        RAISE EXCEPTION 'Idempotency key sudah digunakan untuk operasi transfer yang berbeda.';
+      END IF;
+
       RETURN jsonb_build_object('ok', true, 'id', v_existing.id, 'idempotent', true);
     END IF;
   END IF;
@@ -347,7 +364,7 @@ BEGIN
   WHERE id = v_to.id;
 
   INSERT INTO rbcost.transfer_budget (proyek_id, dari_kategori_id, ke_kategori_id, jumlah, alasan, dibuat_oleh, operation_id)
-  VALUES (p_proyek_id, p_dari_kategori_id, p_ke_kategori_id, p_jumlah, trim(p_alasan), v_uid, nullif(trim(coalesce(p_operation_id, '')), ''))
+  VALUES (p_proyek_id, p_dari_kategori_id, p_ke_kategori_id, p_jumlah, trim(p_alasan), v_uid, v_operation_id)
   RETURNING id INTO v_transfer_id;
 
   PERFORM rbcost.catat_audit(
