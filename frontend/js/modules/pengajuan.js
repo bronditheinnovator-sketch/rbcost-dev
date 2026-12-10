@@ -49,6 +49,21 @@ export function renderPengajuan(state) {
     </section>
     <div id="prListState" class="box pr-list-state" aria-live="polite">Memuat pengajuan...</div>
     <div id="prList" class="pr-list"></div>
+    <dialog id="prRejectDialog" class="pr-reject-dialog" aria-labelledby="prRejectTitle">
+      <form id="prRejectForm" class="pr-reject-form" novalidate>
+        <div class="pr-reject-heading">
+          <span class="pr-reject-icon" aria-hidden="true">!</span>
+          <div><h2 id="prRejectTitle">Tolak Pengajuan</h2><p>Pengajuan akan ditandai sebagai ditolak. Tindakan ini tidak dapat dibatalkan.</p></div>
+        </div>
+        <label class="project-field" for="prRejectReason">Alasan penolakan <span>(wajib 3–500 karakter)</span></label>
+        <textarea id="prRejectReason" rows="4" maxlength="500" placeholder="Jelaskan alasan pengajuan ditolak..." required></textarea>
+        <p id="prRejectError" class="pr-reject-error" role="alert" hidden></p>
+        <div class="pr-reject-actions">
+          <button class="button secondary" id="prRejectCancel" type="button">Kembali</button>
+          <button class="button pr-button-danger" id="prRejectSubmit" type="submit">Tolak Pengajuan</button>
+        </div>
+      </form>
+    </dialog>
   `;
 }
 
@@ -246,18 +261,19 @@ export function bindPengajuan(state) {
     const id = button.dataset.id;
     let catatan = '';
     if (action === 'tolak') {
-      catatan = window.prompt('Masukkan alasan penolakan (wajib 3–500 karakter):', '') ?? '';
-      catatan = catatan.trim();
-      const reasonCheck = validateRejectionReason(catatan);
-      if (!reasonCheck.ok) { showNotice(reasonCheck.message); return; }
-      catatan = reasonCheck.value;
-      if (!window.confirm('Tolak pengajuan ini dengan alasan tersebut?')) return;
-    } else {
-      const confirmText = action === 'setujui'
-        ? 'Setujui pengajuan ini? Sisa budget akan diperiksa ulang dan komitmen bertambah.'
-        : 'Batalkan pengajuan ini?';
-      if (!window.confirm(confirmText)) return;
+      const dialog = $('prRejectDialog');
+      $('prRejectReason').value = '';
+      $('prRejectError').hidden = true;
+      $('prRejectError').textContent = '';
+      dialog.dataset.requestId = id;
+      dialog.showModal();
+      $('prRejectReason').focus();
+      return;
     }
+    const confirmText = action === 'setujui'
+      ? 'Setujui pengajuan ini? Sisa budget akan diperiksa ulang dan komitmen bertambah.'
+      : 'Batalkan pengajuan ini?';
+    if (!window.confirm(confirmText)) return;
     button.disabled = true;
     button.textContent = 'Memproses...';
     try {
@@ -270,6 +286,41 @@ export function bindPengajuan(state) {
       showNotice(error?.message || 'Aksi pengajuan gagal.');
       button.disabled = false;
       button.textContent = action === 'setujui' ? 'Setujui' : action === 'tolak' ? 'Tolak' : 'Batalkan';
+    }
+  });
+
+  const rejectDialog = $('prRejectDialog');
+  $('prRejectCancel')?.addEventListener('click', () => rejectDialog.close());
+  rejectDialog?.addEventListener('click', (event) => {
+    if (event.target === rejectDialog) rejectDialog.close();
+  });
+  $('prRejectForm')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const reasonCheck = validateRejectionReason($('prRejectReason').value);
+    if (!reasonCheck.ok) {
+      $('prRejectError').textContent = reasonCheck.message;
+      $('prRejectError').hidden = false;
+      $('prRejectReason').focus();
+      return;
+    }
+    const submit = $('prRejectSubmit');
+    submit.disabled = true;
+    submit.textContent = 'Memproses...';
+    try {
+      await state.bridge.callRpc(RBC_RPC.AKSI_PENGAJUAN, {
+        p_pengajuan_id: rejectDialog.dataset.requestId,
+        p_aksi: 'tolak',
+        p_catatan: reasonCheck.value
+      });
+      rejectDialog.close();
+      showNotice('Pengajuan ditolak.');
+      await refresh();
+    } catch (error) {
+      $('prRejectError').textContent = error?.message || 'Penolakan pengajuan gagal.';
+      $('prRejectError').hidden = false;
+    } finally {
+      submit.disabled = false;
+      submit.textContent = 'Tolak Pengajuan';
     }
   });
 
