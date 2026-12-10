@@ -64,6 +64,23 @@ export function renderPengajuan(state) {
         </div>
       </form>
     </dialog>
+    <dialog id="prApproveDialog" class="pr-reject-dialog" aria-labelledby="prApproveTitle">
+      <form id="prApproveForm" class="pr-reject-form" novalidate>
+        <div class="pr-reject-heading">
+          <span class="pr-approve-icon" aria-hidden="true">✓</span>
+          <div>
+            <h2 id="prApproveTitle">Setujui Pengajuan?</h2>
+            <p>Pengajuan akan disetujui, nilai budget menjadi komitmen, dan satu Pemesanan baru berstatus Open akan dibuat otomatis.</p>
+          </div>
+        </div>
+        <div id="prApproveSummary" class="pr-approve-summary"></div>
+        <p id="prApproveError" class="pr-reject-error" role="alert" hidden></p>
+        <div class="pr-reject-actions">
+          <button class="button secondary" id="prApproveCancel" type="button">Periksa Lagi</button>
+          <button class="button primary" id="prApproveSubmit" type="submit">Ya, Setujui</button>
+        </div>
+      </form>
+    </dialog>
   `;
 }
 
@@ -270,22 +287,64 @@ export function bindPengajuan(state) {
       $('prRejectReason').focus();
       return;
     }
-    const confirmText = action === 'setujui'
-      ? 'Setujui pengajuan ini? Sisa budget akan diperiksa ulang dan komitmen bertambah.'
-      : 'Batalkan pengajuan ini?';
-    if (!window.confirm(confirmText)) return;
+    if (action === 'setujui') {
+      const request = requests.find((item) => item.id === id);
+      $('prApproveSummary').innerHTML = `
+        <strong>${esc(request?.nomor || 'Pengajuan')}</strong>
+        <span>${esc(request?.nama_pemohon || request?.email_pemohon || '')}</span>
+        <span>${(request?.items || []).length} item · Total ${money(request?.total)}</span>
+      `;
+      $('prApproveError').hidden = true;
+      $('prApproveError').textContent = '';
+      $('prApproveDialog').dataset.requestId = id;
+      $('prApproveDialog').showModal();
+      return;
+    }
+    if (!window.confirm('Batalkan pengajuan ini?')) return;
     button.disabled = true;
     button.textContent = 'Memproses...';
     try {
       await state.bridge.callRpc(RBC_RPC.AKSI_PENGAJUAN, {
         p_pengajuan_id: id, p_aksi: action, p_catatan: catatan
       });
-      showNotice(action === 'setujui' ? 'Pengajuan disetujui dan budget dikomitmenkan.' : action === 'tolak' ? 'Pengajuan ditolak.' : 'Pengajuan dibatalkan.');
+      showNotice('Pengajuan berhasil dibatalkan.');
       await refresh();
     } catch (error) {
       showNotice(error?.message || 'Aksi pengajuan gagal.');
       button.disabled = false;
-      button.textContent = action === 'setujui' ? 'Setujui' : action === 'tolak' ? 'Tolak' : 'Batalkan';
+      button.textContent = 'Batalkan';
+    }
+  });
+
+  const approveDialog = $('prApproveDialog');
+  $('prApproveCancel')?.addEventListener('click', () => approveDialog.close());
+  approveDialog?.addEventListener('click', (event) => {
+    if (event.target === approveDialog) approveDialog.close();
+  });
+  $('prApproveForm')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const submit = $('prApproveSubmit');
+    const errorBox = $('prApproveError');
+    submit.disabled = true;
+    submit.textContent = 'Menyetujui...';
+    errorBox.hidden = true;
+    try {
+      const result = await state.bridge.callRpc(RBC_RPC.AKSI_PENGAJUAN, {
+        p_pengajuan_id: approveDialog.dataset.requestId,
+        p_aksi: 'setujui',
+        p_catatan: ''
+      });
+      approveDialog.close();
+      showNotice(result?.pemesanan_id
+        ? 'Pengajuan disetujui. Pemesanan baru berstatus Open berhasil dibuat.'
+        : 'Pengajuan disetujui.');
+      await refresh();
+    } catch (error) {
+      errorBox.textContent = error?.message || 'Persetujuan pengajuan gagal.';
+      errorBox.hidden = false;
+    } finally {
+      submit.disabled = false;
+      submit.textContent = 'Ya, Setujui';
     }
   });
 
