@@ -75,7 +75,7 @@ export function renderAdminMaster(state) {
 
     <section class="box project-list-box access-box">
       <h2>Akses Pengguna per Proyek</h2>
-      <p class="project-form-help">Tambahkan akun yang sudah pernah masuk ke RBCost menggunakan Google. Penetapan akses tidak mengirim undangan email.</p>
+      <p class="project-form-help">Daftarkan email pengguna sebelum atau sesudah login Google. Jika belum pernah login, akses akan berstatus menunggu hingga pengguna masuk dengan email Google yang sama dan terverifikasi.</p>
       <label class="project-field access-project-field" for="accessProjectSelect">
         <span>Pilih proyek</span>
         <select id="accessProjectSelect" ${projects.length ? '' : 'disabled'}>
@@ -212,7 +212,7 @@ export function bindAdminMaster(state) {
             <tr>
               <td><strong>${esc(row.nama || row.email)}</strong><span class="access-email">${esc(row.email)}</span></td>
               <td>${esc(row.peran)}</td>
-              <td><span class="tag ${row.aktif ? '' : 'wait'}">${row.aktif ? 'Aktif' : 'Nonaktif'}</span></td>
+              <td><span class="tag ${row.aktif ? '' : 'wait'}">${row.aktif ? (row.status || 'Aktif') : 'Nonaktif'}</span></td>
               <td><button type="button" class="button secondary access-toggle-button" data-email="${esc(row.email)}" data-name="${esc(row.nama || '')}" data-role="${esc(row.peran)}" data-active="${row.aktif ? 'true' : 'false'}">${row.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button></td>
             </tr>
           `).join('')
