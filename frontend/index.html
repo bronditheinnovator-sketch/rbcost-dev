@@ -3,14 +3,50 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f5f8f4">
   <title>RBCost — Development Ver</title>
   <link rel="stylesheet" href="./styles/main.css">
 </head>
 <body>
-  <div class="banner">KERANGKA DEVELOPMENT VER · MODULAR LOKAL · BELUM TERHUBUNG KE DATABASE</div>
+  <div class="banner">RBCOST V2 · INTERNAL APPLICATION · DEVELOPMENT</div>
   <header class="top">
     <div class="topin">
       <div class="brand"><span>RB</span>Cost</div>
+      <div class="auth-actions">
+        <div class="identity-block">
+          <strong id="userIdentity">Belum login</strong>
+          <span id="userRole">-</span>
+        </div>
+        <button type="button" id="signOutButton" class="button secondary" hidden>Keluar</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div id="notice" class="notice" role="status"></div>
+
+    <section id="authPanel" class="box auth-panel" aria-labelledby="authTitle">
+      <div class="eyebrow">Akses aplikasi</div>
+      <h1 id="authTitle">Masuk ke RBCost</h1>
+      <p id="authMessage" class="sub">Memeriksa konfigurasi aplikasi...</p>
+      <button type="button" id="signInButton" class="button primary">Masuk dengan Google</button>
+      <p id="authDetail" class="auth-detail" aria-live="polite"></p>
+    </section>
+
+    <section id="appPanel" hidden>
+      <section class="box diagnostics" aria-labelledby="diagnosticTitle">
+        <div>
+          <div class="eyebrow">Koneksi terautentikasi</div>
+          <h1 id="diagnosticTitle">Profil &amp; akses proyek</h1>
+          <p class="sub">Informasi berikut diambil dari RPC <code>public.rbcost_sesi</code>, bukan dari pilihan peran simulasi.</p>
+        </div>
+        <div class="diagnostic-grid">
+          <div><span>Identitas</span><strong id="diagnosticUser">-</strong></div>
+          <div><span>Jumlah proyek</span><strong id="diagnosticProjectCount">0</strong></div>
+        </div>
+        <ul id="projectList" class="project-list"></ul>
+      </section>
+
       <nav class="nav" aria-label="Navigasi modul">
         <button type="button" data-module="pengajuan" class="active">Pengajuan</button>
         <button type="button" data-module="pemesanan">Pemesanan</button>
@@ -19,23 +55,11 @@
         <button type="button" data-module="kalkulator">Kalkulator</button>
         <button type="button" data-module="admin">Admin &amp; Master</button>
       </nav>
-      <div class="role">
-        <label for="roleSelect">Simulasi peran</label>
-        <select id="roleSelect">
-          <option value="pemohon">Pemohon</option>
-          <option value="approver">Approver</option>
-          <option value="qc">QC</option>
-          <option value="admin">Admin</option>
-        </select>
-      </div>
-    </div>
-  </header>
-
-  <main class="wrap">
-    <div id="notice" class="notice" role="status"></div>
-    <section id="moduleRoot"></section>
+      <section id="moduleRoot"></section>
+    </section>
   </main>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
   <script type="module" src="./js/app.js"></script>
 </body>
 </html>
