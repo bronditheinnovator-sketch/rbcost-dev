@@ -484,3 +484,58 @@ h1 {
   .pr-submit-row { align-items: flex-start; flex-direction: column; }
   .pr-submit-row .button { width: 100%; }
 }
+
+
+/* Pemesanan module */
+.order-toolbar {
+  display: grid; grid-template-columns: minmax(220px, 1.5fr) minmax(150px, .7fr) auto;
+  gap: 12px; align-items: end; margin: 16px 0;
+}
+.order-toolbar input, .order-toolbar select {
+  width: 100%; min-height: 42px; padding: 9px 11px; border: 1px solid var(--line);
+  border-radius: 8px; background: #fff;
+}
+.order-summary {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px;
+}
+.order-stat {
+  display: grid; gap: 4px; padding: 13px 15px; border: 1px solid var(--line);
+  border-radius: 10px; background: #fff;
+}
+.order-stat span, .order-metrics span { color: var(--muted); font-size: 11px; }
+.order-stat strong { font-size: 20px; }
+.order-card { margin-bottom: 12px; }
+.order-card-head, .order-card-foot {
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 14px;
+}
+.order-card-head h2 { margin: 2px 0 3px; font-size: 17px; }
+.tag.review { background: #fff2d5; color: #8c5b0d; }
+.tag.closed { background: #e7f3e7; color: #0c6141; }
+.order-items { margin-top: 14px; border-top: 1px solid var(--line); }
+.order-item {
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 14px;
+  padding: 12px 0; border-bottom: 1px solid var(--line);
+}
+.order-item-price { text-align: right; white-space: nowrap; }
+.order-metrics { display: flex; flex-wrap: wrap; gap: 24px; }
+.order-metrics > div { display: grid; gap: 2px; }
+.order-metrics strong { font-size: 13px; }
+.order-return-note {
+  flex-basis: 100%; margin: 10px 0 0; padding: 10px 12px;
+  border-radius: 8px; background: #fff2d5; color: #80530d; font-size: 12px;
+}
+.pr-approve-icon {
+  display: grid; place-items: center; flex: 0 0 34px; height: 34px; border-radius: 50%;
+  background: #e7f3e7; color: var(--green); font-weight: 800; font-size: 18px;
+}
+.pr-approve-summary {
+  display: grid; gap: 4px; margin: 0 0 14px; padding: 13px 14px;
+  border: 1px solid var(--line); border-radius: 9px; background: var(--bg);
+}
+.pr-approve-summary span { color: var(--muted); font-size: 12px; }
+@media (max-width: 700px) {
+  .order-toolbar { grid-template-columns: 1fr; }
+  .order-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .order-card-head, .order-card-foot { flex-direction: column; }
+  .order-metrics { gap: 12px 20px; }
+}
