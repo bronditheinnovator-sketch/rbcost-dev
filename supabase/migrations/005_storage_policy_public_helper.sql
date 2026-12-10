@@ -10,6 +10,8 @@
 CREATE SCHEMA IF NOT EXISTS storage_private;
 REVOKE ALL ON SCHEMA storage_private FROM PUBLIC, anon;
 GRANT USAGE ON SCHEMA storage_private TO authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA storage_private
+  REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION storage_private.rbcost_storage_can_access_project(
   p_proyek_id uuid,
