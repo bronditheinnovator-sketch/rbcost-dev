@@ -51,7 +51,8 @@ Repository migrations do not prove the live Supabase project has the same schema
 - [x] Set runtime API schema to `public` and internal database schema to `rbcost`.
 - [x] Configure Cloudflare Workers Static Assets to serve `dist/index.html`.
 - [x] Add CI workflow for unit tests and static build.
-- [ ] Verify CI result and deployed preview.
+- [x] Verify GitHub Actions unit tests and static build.
+- [ ] Verify deployed preview.
 
 **Acceptance:** README, architecture docs, SQL migrations, RPC catalog, and runtime config agree on the internal schema and RPC location.
 
@@ -111,11 +112,11 @@ Do not expose internal tokens or secret values in the UI or console.
 
 ## Live project prerequisites
 
-The repository connection does not provide access to the user's Supabase project or Cloudflare account. Before applying SQL or configuring OAuth/deployment, obtain or connect:
-- Supabase project URL/ref and access to its SQL Editor or management tooling.
-- Confirmation of whether the target project is empty, staging, or already contains data.
-- Google OAuth provider configuration/authorized redirect access.
-- Cloudflare account/project access and intended hostname.
+Supabase access is connected and the active `rbcost-v2` project has been inspected read-only. Cloudflare account access is not yet connected. Before live changes:
+- Approve the migration-history reconciliation plan after reviewing the existing objects against migrations `001`–`003`.
+- Configure/confirm Google OAuth provider credentials and exact redirect allow-list.
+- Create the first Google Auth user, then bootstrap the first RBCost admin only after migration `004` is approved and applied.
+- Connect or provide Cloudflare account/project access and the intended hostname before deployment.
 
 Never paste a service-role key into chat or commit it to GitHub. Use the Supabase dashboard/secret manager for sensitive credentials.
 
