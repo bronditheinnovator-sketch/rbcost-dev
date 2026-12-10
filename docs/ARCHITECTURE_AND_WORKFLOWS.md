@@ -15,7 +15,7 @@ Dokumen ini menjadi acuan target arsitektur RBCost. Keputusan terbaru pada Miles
 | File | Supabase Storage bucket privat `rbcost-bukti` |
 | Client key | Supabase publishable key (atau anon key lama); tidak ada service-role key di browser |
 
-**Penting tentang schema:** `rbcost` adalah schema internal untuk tabel dan helper. Schema ini tidak perlu ditambahkan ke daftar exposed schemas PostgREST. Frontend memanggil fungsi RPC yang berada di `public`, misalnya `supabase.rpc('rbcost_sesi')`. Fungsi RPC yang disetujui menjalankan query ke `rbcost.*` dengan `SECURITY DEFINER`, validasi identitas, dan pemeriksaan role/proyek.
+**Penting tentang schema:** `rbcost` adalah schema internal untuk tabel dan helper; `storage_private` juga merupakan schema non-exposed untuk helper Storage. Keduanya tidak perlu ditambahkan ke daftar exposed schemas PostgREST. Frontend memanggil fungsi RPC yang berada di `public`, misalnya `supabase.rpc('rbcost_sesi')`. Fungsi RPC yang disetujui menjalankan query ke `rbcost.*` dengan `SECURITY DEFINER`, validasi identitas, dan pemeriksaan role/proyek.
 
 Alur koneksi:
 
@@ -52,6 +52,7 @@ Cloudflare bukan API proxy pada arsitektur ini. Jangan menaruh service-role key 
 - SQL migration `002` mencabut akses tabel langsung dan memasang helper keamanan/audit.
 - SQL migration `003` membuat bucket privat dan policy berbasis proyek.
 - SQL migration `004` membuat RPC awal pada schema `public`: sesi, proyek, akses proyek, daftar budget, dan transfer budget.
+- SQL migration `005` membuat helper Storage di schema non-exposed `storage_private`, mengganti policy awal, dan mengunci EXECUTE helper internal.
 - Frontend masih menggunakan simulasi role dan bridge RPC placeholder; belum ada alur login atau request RPC end-to-end.
 - Worker masih menyajikan HTML placeholder melalui `APP_HTML`; build output belum terhubung ke static asset deployment.
 - Keberadaan file migration di GitHub tidak membuktikan migration tersebut sudah diterapkan pada project Supabase live.
@@ -95,7 +96,7 @@ Cloudflare bukan API proxy pada arsitektur ini. Jangan menaruh service-role key 
 2. **Schema internal tidak diekspos ke PostgREST:** frontend menggunakan RPC `public.rbcost_*`; `rbcost` tetap menjadi schema internal.
 3. **Otorisasi di database:** setiap RPC memvalidasi `auth.uid()`, status akun, role, dan keanggotaan proyek. Menyembunyikan tombol di UI bukan kontrol keamanan.
 4. **SECURITY DEFINER:** gunakan hanya jika dibutuhkan; tetapkan `search_path` yang aman, validasi semua input, dan batasi EXECUTE kepada role yang tepat.
-5. **Storage RLS:** helper `rbcost.boleh_proyek` dan `rbcost.is_admin` yang dipakai policy harus mempunyai permission minimum yang diperlukan. Uji SELECT/INSERT/DELETE sebagai authenticated user; jangan mengasumsikan policy berhasil hanya karena migration berhasil dibuat.
+5. **Storage RLS:** policy menggunakan `storage_private.rbcost_storage_can_access_project`; helper tersebut memeriksa `auth.uid()` dan memanggil fungsi internal `rbcost.*` sebagai owner. Schema `storage_private` harus tetap non-exposed. Uji SELECT/INSERT/DELETE sebagai authenticated user; jangan mengasumsikan policy berhasil hanya karena migration berhasil dibuat.
 6. **Keuangan & konkurensi:** gunakan `NUMERIC`, transaksi atomik, row locking, validasi ulang di database, dan idempotency key yang terikat pada aktor/proyek/isi operasi.
 7. **Audit trail:** operasi penting harus menulis audit log; pengguna biasa tidak boleh mengubah atau menghapus log.
 8. **Secret:** publishable/anon key boleh digunakan di browser sesuai model Supabase; service-role key hanya di lingkungan server yang terlindungi.
