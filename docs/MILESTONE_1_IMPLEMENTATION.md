@@ -135,7 +135,7 @@ Never paste a service-role key into chat or commit it to GitHub. Use the Supabas
 ### What exists
 
 - Internal schema `rbcost` exists with 19 application tables.
-- Sampled core tables (`pengguna`, `proyek`, `akses_proyek`, `produk`, `kategori_budget`, `budget_item`, `pengajuan`, `pemesanan`, and `audit_log`) currently contain zero rows.
+- Supabase table inspection reports **0 rows for all 19 application tables** (`pengguna`, `proyek`, `akses_proyek`, `produk`, `kategori_budget`, `budget_item`, `pengajuan`, `pemesanan`, and the remaining core tables).
 - Supabase Auth currently has zero users.
 - Private Storage bucket `rbcost-bukti` exists, with a 10 MB limit and allowed MIME types JPG, PNG, WebP, and PDF.
 - Initial Storage policies exist for SELECT, INSERT, and DELETE.
