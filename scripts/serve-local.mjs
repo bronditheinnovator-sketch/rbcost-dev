@@ -16,8 +16,33 @@ const MIME = {
   '.svg': 'image/svg+xml'
 };
 
+const publicConfig = {
+  appEnv: 'local',
+  supabaseUrl: process.env.SUPABASE_URL || '',
+  supabasePublishableKey: process.env.SUPABASE_PUBLISHABLE_KEY || '',
+  apiSchema: process.env.SUPABASE_API_SCHEMA || 'public',
+  databaseSchema: process.env.SUPABASE_DATABASE_SCHEMA || 'rbcost',
+  storageBucket: process.env.STORAGE_BUCKET || 'rbcost-bukti'
+};
+
 const server = createServer((req, res) => {
   const reqPath = (req.url || '/').split('?')[0];
+
+  if (reqPath === '/api/config') {
+    res.writeHead(200, {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store'
+    });
+    res.end(JSON.stringify(publicConfig));
+    return;
+  }
+
+  if (reqPath === '/health') {
+    res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ ok: true, service: 'rbcost-local-preview', env: 'local' }));
+    return;
+  }
+
   let baseDir = FRONTEND;
   let relPath = reqPath === '/' ? 'index.html' : reqPath.replace(/^\/+/, '');
 
