@@ -2,8 +2,9 @@ import { esc, showNotice } from '../shared.js';
 import { RBC_RPC } from '../api/rbcost-rpc.js';
 
 /**
- * Modul Admin & Master Data.
- * Tahap pertama: manajemen proyek melalui RPC resmi public.rbcost_simpan_proyek.
+ * Modul Admin & Master Data:
+ * - Manajemen proyek
+ * - Penetapan dan aktivasi peran pengguna per proyek
  */
 export function renderAdminMaster(state) {
   if (!state.profile?.is_admin) {
@@ -15,10 +16,14 @@ export function renderAdminMaster(state) {
   }
 
   const projects = Array.isArray(state.profile.proyek) ? state.profile.proyek : [];
+  const projectOptions = projects.map((project) => `
+    <option value="${esc(project.id)}">${esc(project.kode)} — ${esc(project.nama)}</option>
+  `).join('');
+
   return `
     <div class="eyebrow">Pengaturan &amp; Master Data · Admin</div>
     <h1>Manajemen Proyek <span class="tag">Khusus Admin</span></h1>
-    <p class="sub">Buat dan ubah data dasar proyek. Perubahan disimpan melalui RPC Supabase dan dicatat pada audit log.</p>
+    <p class="sub">Kelola data proyek dan atur pengguna yang dapat mengakses setiap proyek.</p>
 
     <section class="box project-form-box">
       <h2 id="projectFormTitle">Tambah Proyek</h2>
@@ -67,6 +72,55 @@ export function renderAdminMaster(state) {
         </div>
       ` : '<p class="project-empty">Belum ada proyek. Gunakan formulir di atas untuk membuat proyek pertama.</p>'}
     </section>
+
+    <section class="box project-list-box access-box">
+      <h2>Akses Pengguna per Proyek</h2>
+      <p class="project-form-help">Tambahkan akun yang sudah pernah masuk ke RBCost menggunakan Google. Penetapan akses tidak mengirim undangan email.</p>
+      <label class="project-field access-project-field" for="accessProjectSelect">
+        <span>Pilih proyek</span>
+        <select id="accessProjectSelect" ${projects.length ? '' : 'disabled'}>
+          ${projectOptions || '<option value="">Belum ada proyek</option>'}
+        </select>
+      </label>
+
+      <form id="accessForm" class="access-form" novalidate>
+        <div class="access-form-grid">
+          <label class="project-field" for="accessEmail">
+            <span>Email akun Google</span>
+            <input id="accessEmail" type="email" maxlength="254" required autocomplete="off" placeholder="nama@perusahaan.com">
+          </label>
+          <label class="project-field" for="accessName">
+            <span>Nama pengguna</span>
+            <input id="accessName" maxlength="120" autocomplete="off" placeholder="Nama lengkap">
+          </label>
+          <label class="project-field" for="accessRole">
+            <span>Peran proyek</span>
+            <select id="accessRole" required>
+              <option value="pemohon">Pemohon</option>
+              <option value="approver">Approver</option>
+              <option value="qc">QC</option>
+            </select>
+          </label>
+        </div>
+        <div class="project-form-actions">
+          <button class="button primary" id="saveAccessButton" type="submit" ${projects.length ? '' : 'disabled'}>Simpan Akses</button>
+        </div>
+        <p class="project-form-help">Jika satu orang memiliki lebih dari satu tanggung jawab, tambahkan peran lainnya secara terpisah.</p>
+      </form>
+
+      <div class="access-list-heading">
+        <h3>Daftar akses</h3>
+        <span id="accessLoadState" class="project-form-help" aria-live="polite">${projects.length ? 'Memuat daftar akses...' : 'Pilih atau buat proyek terlebih dahulu.'}</span>
+      </div>
+      <div class="project-table-wrap">
+        <table class="project-table access-table">
+          <thead><tr><th>Pengguna</th><th>Peran</th><th>Status</th><th>Aksi</th></tr></thead>
+          <tbody id="accessTableBody">
+            <tr><td colspan="4" class="access-empty">Pilih proyek untuk melihat daftar akses.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
   `;
 }
 
@@ -82,7 +136,7 @@ export function bindAdminMaster(state) {
   const title = document.getElementById('projectFormTitle');
   const projects = Array.isArray(state.profile.proyek) ? state.profile.proyek : [];
 
-  function resetForm() {
+  function resetProjectForm() {
     form.reset();
     idInput.value = '';
     title.textContent = 'Tambah Proyek';
@@ -105,7 +159,7 @@ export function bindAdminMaster(state) {
     });
   });
 
-  cancelButton.addEventListener('click', resetForm);
+  cancelButton.addEventListener('click', resetProjectForm);
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -122,20 +176,112 @@ export function bindAdminMaster(state) {
     saveButton.textContent = 'Menyimpan...';
     try {
       await state.bridge.callRpc(RBC_RPC.SIMPAN_PROYEK, {
-        p_kode: kode,
-        p_nama: nama,
-        p_id: id || null
+        p_kode: kode, p_nama: nama, p_id: id || null
       });
       showNotice(id ? 'Perubahan proyek berhasil disimpan.' : 'Proyek baru berhasil dibuat.');
-      if (typeof state.refreshProfile === 'function') {
-        await state.refreshProfile();
-      } else {
-        window.location.reload();
-      }
+      if (typeof state.refreshProfile === 'function') await state.refreshProfile();
+      else window.location.reload();
     } catch (error) {
       showNotice(error?.message || 'Gagal menyimpan proyek.');
       saveButton.disabled = false;
       saveButton.textContent = id ? 'Simpan Perubahan' : 'Simpan Proyek';
     }
   });
+
+  const accessProject = document.getElementById('accessProjectSelect');
+  const accessForm = document.getElementById('accessForm');
+  const accessEmail = document.getElementById('accessEmail');
+  const accessName = document.getElementById('accessName');
+  const accessRole = document.getElementById('accessRole');
+  const saveAccessButton = document.getElementById('saveAccessButton');
+  const accessTableBody = document.getElementById('accessTableBody');
+  const accessLoadState = document.getElementById('accessLoadState');
+
+  async function loadAccessRows() {
+    const projectId = accessProject?.value;
+    if (!projectId || !accessTableBody) return;
+
+    accessLoadState.textContent = 'Memuat daftar akses...';
+    accessTableBody.innerHTML = '<tr><td colspan="4" class="access-empty">Sedang mengambil data...</td></tr>';
+    try {
+      const rows = await state.bridge.callRpc(RBC_RPC.DAFTAR_AKSES_PROYEK, {
+        p_proyek_id: projectId
+      });
+      accessTableBody.innerHTML = Array.isArray(rows) && rows.length
+        ? rows.map((row) => `
+            <tr>
+              <td><strong>${esc(row.nama || row.email)}</strong><span class="access-email">${esc(row.email)}</span></td>
+              <td>${esc(row.peran)}</td>
+              <td><span class="tag ${row.aktif ? '' : 'wait'}">${row.aktif ? 'Aktif' : 'Nonaktif'}</span></td>
+              <td><button type="button" class="button secondary access-toggle-button" data-email="${esc(row.email)}" data-name="${esc(row.nama || '')}" data-role="${esc(row.peran)}" data-active="${row.aktif ? 'true' : 'false'}">${row.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button></td>
+            </tr>
+          `).join('')
+        : '<tr><td colspan="4" class="access-empty">Belum ada pengguna yang ditugaskan ke proyek ini.</td></tr>';
+      accessLoadState.textContent = `${Array.isArray(rows) ? rows.length : 0} penetapan peran`;
+    } catch (error) {
+      accessTableBody.innerHTML = '<tr><td colspan="4" class="access-empty">Daftar akses gagal dimuat.</td></tr>';
+      accessLoadState.textContent = error?.message || 'Gagal memuat daftar akses.';
+    }
+  }
+
+  accessProject?.addEventListener('change', loadAccessRows);
+
+  accessForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const projectId = accessProject?.value;
+    const email = accessEmail.value.trim().toLowerCase();
+    const nama = accessName.value.trim();
+    const peran = accessRole.value;
+
+    if (!projectId || !email) {
+      showNotice('Pilih proyek dan isi email pengguna.');
+      return;
+    }
+
+    saveAccessButton.disabled = true;
+    saveAccessButton.textContent = 'Menyimpan...';
+    try {
+      await state.bridge.callRpc(RBC_RPC.SIMPAN_AKSES_PROYEK, {
+        p_proyek_id: projectId,
+        p_email: email,
+        p_nama: nama,
+        p_peran: peran,
+        p_aktif: true
+      });
+      showNotice('Akses pengguna berhasil disimpan.');
+      accessForm.reset();
+      await loadAccessRows();
+    } catch (error) {
+      showNotice(error?.message || 'Gagal menyimpan akses pengguna.');
+    } finally {
+      saveAccessButton.disabled = false;
+      saveAccessButton.textContent = 'Simpan Akses';
+    }
+  });
+
+  accessTableBody?.addEventListener('click', async (event) => {
+    const button = event.target.closest('.access-toggle-button');
+    if (!button) return;
+
+    const nextActive = button.dataset.active !== 'true';
+    button.disabled = true;
+    button.textContent = 'Menyimpan...';
+    try {
+      await state.bridge.callRpc(RBC_RPC.SIMPAN_AKSES_PROYEK, {
+        p_proyek_id: accessProject.value,
+        p_email: button.dataset.email,
+        p_nama: button.dataset.name || '',
+        p_peran: button.dataset.role,
+        p_aktif: nextActive
+      });
+      showNotice(nextActive ? 'Akses pengguna diaktifkan.' : 'Akses pengguna dinonaktifkan.');
+      await loadAccessRows();
+    } catch (error) {
+      showNotice(error?.message || 'Gagal mengubah status akses.');
+      button.disabled = false;
+      button.textContent = nextActive ? 'Aktifkan' : 'Nonaktifkan';
+    }
+  });
+
+  if (projects.length) loadAccessRows();
 }
