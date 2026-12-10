@@ -106,3 +106,10 @@ test('Budgeting: sisa, anti bagi-0, batas transfer, dan deteksi revisi stale', (
     true
   );
 });
+
+test('Pengajuan: alasan penolakan wajib 3–500 karakter setelah trim', () => {
+  assert.equal(validateRejectionReason('  ').ok, false);
+  assert.equal(validateRejectionReason('ab').ok, false);
+  assert.equal(validateRejectionReason('Harga tidak sesuai').ok, true);
+  assert.equal(validateRejectionReason('x'.repeat(501)).ok, false);
+});
