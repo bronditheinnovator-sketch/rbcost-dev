@@ -160,12 +160,12 @@ export function bindPengajuan(state) {
       const items = r.items || [];
       const statusLabel = { menunggu: 'Menunggu', disetujui: 'Disetujui', ditolak: 'Ditolak', dibatalkan: 'Dibatalkan' }[r.status] || r.status;
       const actions = r.status === 'menunggu' ? `
-        ${canApprove && !own ? `<button class="button primary pr-action" data-id="${esc(r.id)}" data-action="setujui">Setujui</button><button class="button secondary pr-action" data-id="${esc(r.id)}" data-action="tolak">Tolak</button>` : ''}
+        ${canApprove && !own ? `<button class="button primary pr-action" data-id="${esc(r.id)}" data-action="setujui">Setujui</button><button class="button pr-button-danger pr-action" data-id="${esc(r.id)}" data-action="tolak">Tolak</button>` : ''}
         ${own ? `<button class="button secondary pr-action" data-id="${esc(r.id)}" data-action="batalkan">Batalkan</button>` : ''}
       ` : '';
       return `
         <article class="box pr-card">
-          <div class="pr-card-head"><div><div class="eyebrow">${esc(dateLabel(r.dibuat_pada))} · ${esc(r.nama_pemohon || r.email_pemohon || '')}</div><h2>${esc(r.nomor || 'Pengajuan')}</h2></div><span class="tag ${r.status === 'menunggu' ? 'wait' : ''}">${esc(statusLabel)}</span></div>
+          <div class="pr-card-head"><div><div class="eyebrow">${esc(dateLabel(r.dibuat_pada))} · ${esc(r.nama_pemohon || r.email_pemohon || '')}</div><h2>${esc(r.nomor || 'Pengajuan')}</h2></div><span class="tag ${r.status === 'menunggu' ? 'wait' : r.status === 'ditolak' ? 'rejected' : ''}">${esc(statusLabel)}</span></div>
           <div class="pr-item-list">${items.map((i) => `<div class="pr-item-line"><div><strong>${esc(i.nama_item)}</strong><span class="pr-muted">${esc(i.kategori_nama)} · ${esc(ITEM_TYPES[i.jenis_item] || i.jenis_item)} · ${esc(i.qty)} ${esc(i.satuan)}</span>${i.keterangan_pekerjaan ? `<span class="pr-muted">${esc(i.keterangan_pekerjaan)}</span>` : ''}</div><strong>${money(i.subtotal)}</strong></div>`).join('')}</div>
           ${r.catatan ? `<p class="pr-muted">Catatan: ${esc(r.catatan)}</p>` : ''}
           ${r.alasan_penolakan ? `<p class="pr-rejection-note"><strong>Alasan penolakan:</strong> ${esc(r.alasan_penolakan)}</p>` : ''}
