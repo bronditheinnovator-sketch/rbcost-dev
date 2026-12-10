@@ -1,5 +1,6 @@
-import { showNotice } from './shared.js';
+import { esc, showNotice } from './shared.js';
 import { createSupabaseBridge } from './api/supabase-client.js';
+import { RBC_RPC } from './api/rbcost-rpc.js';
 import { renderPengajuan } from './modules/pengajuan.js';
 import { renderPemesanan } from './modules/pemesanan.js';
 import { renderQc } from './modules/qc.js';
@@ -10,7 +11,13 @@ import { renderAdminMaster } from './modules/admin-master.js';
 const state = {
   activeModule: 'pengajuan',
   role: 'pemohon',
-  bridge: createSupabaseBridge()
+  bridge: null,
+  session: null,
+  profile: null,
+  profileError: '',
+  configError: '',
+  profileRequest: 0,
+  authSubscription: null
 };
 
 const MODULES = {
@@ -22,34 +29,186 @@ const MODULES = {
   admin: renderAdminMaster
 };
 
+function setText(id, value) {
+  const element = document.getElementById(id);
+  if (element) element.textContent = value;
+}
+
+function renderSessionSummary() {
+  const profile = state.profile;
+  if (!profile) return;
+
+  const identity = document.getElementById('userIdentity');
+  if (identity) identity.textContent = profile.nama || profile.email || 'Pengguna RBCost';
+
+  const role = profile.is_admin
+    ? 'Admin'
+    : [...new Set((profile.proyek || []).flatMap((project) => project.peran || []))].join(', ') || 'Belum ada peran proyek';
+  setText('userRole', role);
+
+  const projectList = document.getElementById('projectList');
+  if (projectList) {
+    const projects = Array.isArray(profile.proyek) ? profile.proyek : [];
+    projectList.innerHTML = projects.length
+      ? projects.map((project) => {
+          const roles = Array.isArray(project.peran) ? project.peran.join(', ') : '';
+          return `<li><strong>${esc(project.kode)}</strong> — ${esc(project.nama)} <span class="project-role">${esc(roles)}</span></li>`;
+        }).join('')
+      : '<li>Belum ada proyek yang ditugaskan ke akun ini.</li>';
+  }
+
+  setText('diagnosticUser', profile.email || profile.user_id || '-');
+  setText('diagnosticProjectCount', String((profile.proyek || []).length));
+}
+
+function renderShell() {
+  const hasProfile = Boolean(state.profile);
+  const authPanel = document.getElementById('authPanel');
+  const appPanel = document.getElementById('appPanel');
+  const signInButton = document.getElementById('signInButton');
+  const signOutButton = document.getElementById('signOutButton');
+
+  if (authPanel) authPanel.hidden = hasProfile;
+  if (appPanel) appPanel.hidden = !hasProfile;
+  if (signInButton) {
+    signInButton.hidden = Boolean(state.session);
+    signInButton.disabled = Boolean(state.configError) || !state.bridge?.isConfigured();
+  }
+  if (signOutButton) signOutButton.hidden = !state.session;
+
+  if (state.configError) {
+    setText('authMessage', 'Aplikasi belum menerima konfigurasi Supabase dari Cloudflare.');
+    setText('authDetail', state.configError);
+  } else if (state.profileError) {
+    setText('authMessage', 'Login berhasil, tetapi profil RBCost belum dapat dimuat.');
+    setText('authDetail', state.profileError);
+  } else if (state.session && !hasProfile) {
+    setText('authMessage', 'Sesi login ditemukan. Sedang memuat profil dan daftar proyek...');
+    setText('authDetail', '');
+  } else {
+    setText('authMessage', 'Masuk menggunakan akun Google yang sudah didaftarkan oleh Admin RBCost.');
+    setText('authDetail', 'Akun Google yang berhasil login belum otomatis memperoleh akses aplikasi. Admin harus mengaktifkan akun dan memberikan akses proyek.');
+  }
+
+  if (hasProfile) renderSessionSummary();
+}
+
 function renderApp() {
   const root = document.getElementById('moduleRoot');
+  if (!root || !state.profile) return;
+
   const renderer = MODULES[state.activeModule] || renderPengajuan;
   root.innerHTML = renderer(state);
 
-  document.querySelectorAll('.nav button[data-module]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.module === state.activeModule);
+  document.querySelectorAll('.nav button[data-module]').forEach((button) => {
+    button.classList.toggle('active', button.dataset.module === state.activeModule);
   });
 }
 
-function initApp() {
-  document.querySelectorAll('.nav button[data-module]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.activeModule = btn.dataset.module;
+async function loadSessionProfile() {
+  if (!state.session || !state.bridge) return;
+  const requestId = ++state.profileRequest;
+  state.profile = null;
+  state.profileError = '';
+  renderShell();
+
+  try {
+    const profile = await state.bridge.callRpc(RBC_RPC.SESI);
+    if (requestId !== state.profileRequest) return;
+    state.profile = profile;
+    const firstRole = profile.is_admin
+      ? 'admin'
+      : profile.proyek?.[0]?.peran?.[0] || 'pemohon';
+    state.role = firstRole;
+    renderShell();
+    renderApp();
+  } catch (error) {
+    if (requestId !== state.profileRequest) return;
+    state.profileError = error?.message || 'Tidak dapat mengambil profil RBCost.';
+    renderShell();
+  }
+}
+
+async function loadPublicConfig() {
+  const response = await fetch('/api/config', { cache: 'no-store' });
+  if (!response.ok) {
+    throw new Error(`Endpoint konfigurasi Cloudflare mengembalikan HTTP ${response.status}.`);
+  }
+  return response.json();
+}
+
+async function handleSignIn() {
+  const button = document.getElementById('signInButton');
+  if (button) button.disabled = true;
+  try {
+    if (!state.bridge) throw new Error('Bridge Supabase belum siap.');
+    await state.bridge.signInWithGoogle(window.location.origin);
+  } catch (error) {
+    state.configError = error?.message || 'Google Sign-In gagal dimulai.';
+    renderShell();
+  } finally {
+    if (button && !state.session) button.disabled = !state.bridge?.isConfigured();
+  }
+}
+
+async function handleSignOut() {
+  try {
+    await state.bridge.signOut();
+  } catch (error) {
+    showNotice(error?.message || 'Gagal keluar dari RBCost.');
+  }
+}
+
+function bindInterface() {
+  document.querySelectorAll('.nav button[data-module]').forEach((button) => {
+    button.addEventListener('click', () => {
+      state.activeModule = button.dataset.module;
       renderApp();
     });
   });
 
-  const roleSelect = document.getElementById('roleSelect');
-  if (roleSelect) {
-    roleSelect.addEventListener('change', (e) => {
-      state.role = e.target.value;
-      renderApp();
-      showNotice(`Simulasi peran diganti ke: ${state.role}`);
-    });
-  }
+  document.getElementById('signInButton')?.addEventListener('click', handleSignIn);
+  document.getElementById('signOutButton')?.addEventListener('click', handleSignOut);
+}
 
-  renderApp();
+async function initApp() {
+  bindInterface();
+  renderShell();
+
+  try {
+    const config = await loadPublicConfig();
+    state.bridge = createSupabaseBridge(config);
+
+    if (!state.bridge.isConfigured()) {
+      throw new Error('SUPABASE_URL atau SUPABASE_PUBLISHABLE_KEY belum tersedia, atau SDK belum termuat.');
+    }
+
+    const { session } = await state.bridge.initialize();
+    state.session = session;
+
+    const subscriptionResult = state.bridge.onAuthStateChange((event, nextSession) => {
+      state.session = nextSession;
+
+      if (!nextSession) {
+        state.profileRequest += 1;
+        state.profile = null;
+        state.profileError = '';
+        renderShell();
+        return;
+      }
+
+      if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
+        window.setTimeout(() => loadSessionProfile(), 0);
+      }
+    });
+    state.authSubscription = subscriptionResult?.data?.subscription || null;
+
+    if (session) await loadSessionProfile();
+    else renderShell();
+  } catch (error) {
+    state.configError = error?.message || 'Gagal menginisialisasi koneksi Supabase.';
+    renderShell();
+  }
 }
 
 initApp();
