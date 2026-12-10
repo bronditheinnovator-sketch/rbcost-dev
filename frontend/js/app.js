@@ -11,6 +11,8 @@ import { renderAdminMaster, bindAdminMaster } from './modules/admin-master.js';
 const state = {
   activeModule: 'pengajuan',
   role: 'pemohon',
+  activeProjectId: '',
+  activeRole: '',
   bridge: null,
   session: null,
   profile: null,
@@ -38,9 +40,32 @@ function setText(id, value) {
   if (element) element.textContent = value;
 }
 
+function getActiveProject() {
+  const projects = Array.isArray(state.profile?.proyek) ? state.profile.proyek : [];
+  return projects.find((project) => project.id === state.activeProjectId) || projects[0] || null;
+}
+
+function syncActiveContext() {
+  const projects = Array.isArray(state.profile?.proyek) ? state.profile.proyek : [];
+  if (!projects.some((project) => project.id === state.activeProjectId)) {
+    state.activeProjectId = projects[0]?.id || '';
+  }
+
+  const project = getActiveProject();
+  const roles = Array.isArray(project?.peran) ? project.peran : [];
+  if (state.profile?.is_admin) {
+    state.activeRole = 'admin';
+    state.role = 'admin';
+  } else {
+    if (!roles.includes(state.activeRole)) state.activeRole = roles[0] || 'pemohon';
+    state.role = state.activeRole;
+  }
+}
+
 function renderSessionSummary() {
   const profile = state.profile;
   if (!profile) return;
+  syncActiveContext();
 
   const identity = document.getElementById('userIdentity');
   if (identity) identity.textContent = profile.nama || profile.email || 'Pengguna RBCost';
@@ -49,6 +74,26 @@ function renderSessionSummary() {
     ? 'Admin'
     : [...new Set((profile.proyek || []).flatMap((project) => project.peran || []))].join(', ') || 'Belum ada peran proyek';
   setText('userRole', role);
+
+  const projects = Array.isArray(profile.proyek) ? profile.proyek : [];
+  const projectSelect = document.getElementById('activeProjectSelect');
+  const roleSelect = document.getElementById('activeRoleSelect');
+  if (projectSelect) {
+    projectSelect.innerHTML = projects.map((project) =>
+      `<option value="${esc(project.id)}">${esc(project.kode)} — ${esc(project.nama)}</option>`
+    ).join('') || '<option value="">Tidak ada proyek</option>';
+    projectSelect.value = state.activeProjectId;
+    projectSelect.disabled = projects.length <= 1;
+  }
+  if (roleSelect) {
+    const activeProject = getActiveProject();
+    const roles = profile.is_admin ? ['admin'] : (activeProject?.peran || []);
+    roleSelect.innerHTML = roles.map((item) =>
+      `<option value="${esc(item)}">${esc(item)}</option>`
+    ).join('') || '<option value="">Tidak ada peran</option>';
+    roleSelect.value = state.activeRole;
+    roleSelect.disabled = profile.is_admin || roles.length <= 1;
+  }
 
   const projectList = document.getElementById('projectList');
   if (projectList) {
@@ -111,6 +156,22 @@ function renderApp() {
   const root = document.getElementById('moduleRoot');
   if (!root || !state.profile) return;
 
+  const nav = document.querySelector('#appPanel > .nav');
+  const projectCount = Array.isArray(state.profile.proyek) ? state.profile.proyek.length : 0;
+  const adminNav = document.querySelector('.nav button[data-module="admin"]');
+  if (adminNav) adminNav.hidden = !state.profile.is_admin;
+  if (nav) nav.hidden = !state.profile.is_admin && projectCount === 0;
+
+  if (!state.profile.is_admin && projectCount === 0) {
+    root.innerHTML = `
+      <section class="box">
+        <h2>Belum ada akses proyek</h2>
+        <p class="sub">Akun Anda sudah berhasil login, tetapi belum ditugaskan ke proyek aktif. Hubungi Admin RBCost untuk mendapatkan akses.</p>
+      </section>
+    `;
+    return;
+  }
+
   const renderer = MODULES[state.activeModule] || renderPengajuan;
   root.innerHTML = renderer(state);
   if (state.activeModule === 'admin') bindAdminMaster(state);
@@ -134,10 +195,7 @@ async function loadSessionProfile() {
     if (requestId !== state.profileRequest) return;
     state.profile = profile;
     state.profileLoading = false;
-    const firstRole = profile.is_admin
-      ? 'admin'
-      : profile.proyek?.[0]?.peran?.[0] || 'pemohon';
-    state.role = firstRole;
+    syncActiveContext();
     renderShell();
     renderApp();
   } catch (error) {
@@ -181,6 +239,21 @@ async function handleSignOut() {
 }
 
 function bindInterface() {
+  document.getElementById('activeProjectSelect')?.addEventListener('change', (event) => {
+    state.activeProjectId = event.target.value;
+    state.activeRole = '';
+    syncActiveContext();
+    renderSessionSummary();
+    renderApp();
+  });
+
+  document.getElementById('activeRoleSelect')?.addEventListener('change', (event) => {
+    state.activeRole = event.target.value;
+    state.role = state.activeRole;
+    renderSessionSummary();
+    renderApp();
+  });
+
   document.querySelectorAll('.nav button[data-module]').forEach((button) => {
     button.addEventListener('click', () => {
       state.activeModule = button.dataset.module;
