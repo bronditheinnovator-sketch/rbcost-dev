@@ -16,6 +16,7 @@ const state = {
   profile: null,
   profileError: '',
   configError: '',
+  authError: '',
   profileRequest: 0,
   authSubscription: null
 };
@@ -82,6 +83,9 @@ function renderShell() {
   } else if (state.profileError) {
     setText('authMessage', 'Login berhasil, tetapi profil RBCost belum dapat dimuat.');
     setText('authDetail', state.profileError);
+  } else if (state.authError) {
+    setText('authMessage', 'Google Sign-In tidak dapat dimulai.');
+    setText('authDetail', state.authError);
   } else if (state.session && !hasProfile) {
     setText('authMessage', 'Sesi login ditemukan. Sedang memuat profil dan daftar proyek...');
     setText('authDetail', '');
@@ -144,7 +148,7 @@ async function handleSignIn() {
     if (!state.bridge) throw new Error('Bridge Supabase belum siap.');
     await state.bridge.signInWithGoogle(window.location.origin);
   } catch (error) {
-    state.configError = error?.message || 'Google Sign-In gagal dimulai.';
+    state.authError = error?.message || 'Google Sign-In gagal dimulai.';
     renderShell();
   } finally {
     if (button && !state.session) button.disabled = !state.bridge?.isConfigured();
@@ -193,11 +197,13 @@ async function initApp() {
         state.profileRequest += 1;
         state.profile = null;
         state.profileError = '';
+        state.authError = '';
         renderShell();
         return;
       }
 
       if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
+        state.authError = '';
         window.setTimeout(() => loadSessionProfile(), 0);
       }
     });
