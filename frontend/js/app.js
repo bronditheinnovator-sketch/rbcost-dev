@@ -6,7 +6,7 @@ import { renderPemesanan } from './modules/pemesanan.js';
 import { renderQc } from './modules/qc.js';
 import { renderBudgeting } from './modules/budgeting.js';
 import { renderKalkulator } from './modules/kalkulator.js';
-import { renderAdminMaster } from './modules/admin-master.js';
+import { renderAdminMaster, bindAdminMaster } from './modules/admin-master.js';
 
 const state = {
   activeModule: 'pengajuan',
@@ -18,7 +18,8 @@ const state = {
   configError: '',
   authError: '',
   profileRequest: 0,
-  authSubscription: null
+  authSubscription: null,
+  refreshProfile: null
 };
 
 const MODULES = {
@@ -103,6 +104,7 @@ function renderApp() {
 
   const renderer = MODULES[state.activeModule] || renderPengajuan;
   root.innerHTML = renderer(state);
+  if (state.activeModule === 'admin') bindAdminMaster(state);
 
   document.querySelectorAll('.nav button[data-module]').forEach((button) => {
     button.classList.toggle('active', button.dataset.module === state.activeModule);
@@ -132,6 +134,8 @@ async function loadSessionProfile() {
     renderShell();
   }
 }
+
+state.refreshProfile = loadSessionProfile;
 
 async function loadPublicConfig() {
   const response = await fetch('/api/config', { cache: 'no-store' });
