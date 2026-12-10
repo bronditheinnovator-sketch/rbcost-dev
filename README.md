@@ -1,72 +1,70 @@
-# RBCost — Development Ver (Cloudflare Worker + Supabase)
+# RBCost — Development Ver (Cloudflare + Supabase)
 
-Folder ini adalah struktur kerja terpadu untuk memigrasikan **RBCost** dari **Google Apps Script + Google Sheets** (`AppScript Version/`) ke **Cloudflare Worker + Supabase** (`rbcost-supabase-uji` / schema `rbcost_uji`), sekaligus menampung alur kompleks dari 4 pratinjau UI terbaru.
+Repository pengembangan RBCost untuk memigrasikan aplikasi dari Google Apps Script + Google Sheets ke frontend yang di-host di Cloudflare dan backend Supabase.
 
-> **Status saat ini:** Struktur & aturan bisnis inti sudah tertata dan teruji unit test lokal, **belum** terhubung ke database Supabase atau Worker live.
+## Keputusan arsitektur yang berlaku
 
----
+- **Hosting frontend:** Cloudflare.
+- **Koneksi aplikasi:** browser berkomunikasi langsung dengan Supabase menggunakan Supabase JavaScript client dan sesi pengguna yang terautentikasi.
+- **Database:** PostgreSQL Supabase dengan schema internal **`rbcost`** sebagai schema kanonis.
+- **RPC untuk frontend:** fungsi yang diizinkan berada di schema **`public`**, dengan prefix `rbcost_*`. Fungsi tersebut menjalankan operasi pada tabel internal `rbcost.*` melalui `SECURITY DEFINER` dan pemeriksaan otorisasi.
+- **Storage:** bucket privat `rbcost-bukti`, dengan akses berdasarkan keanggotaan proyek.
+- **Secret:** service-role key tidak boleh masuk ke browser, repository, atau konfigurasi publik Cloudflare.
 
-## Struktur Folder
+> **Penting:** `rbcost` adalah schema database internal, bukan schema yang perlu diekspos ke PostgREST. Browser memanggil RPC seperti `supabase.rpc('rbcost_sesi')` pada schema API `public`. Nama `rbcost_uji` dan `rbcost-supabase-uji` adalah referensi dari rancangan/handoff lama dan bukan target kanonis baru.
+
+## Status implementasi
+
+- Aturan domain dan struktur modul frontend tersedia.
+- Migrasi SQL `001`–`004` membangun schema `rbcost`, tabel inti, helper keamanan, Storage, serta RPC awal.
+- Frontend masih berupa kerangka; autentikasi dan pemanggilan RPC belum diimplementasikan penuh.
+- Worker masih memiliki HTML placeholder. Integrasi static assets Cloudflare belum selesai.
+- Belum ada bukti bahwa migrasi di repository sudah diterapkan ke project Supabase live. Selalu periksa status database sebelum menjalankan migrasi.
+
+## Struktur folder
 
 ```text
-Development Ver/
-├── .gitignore
-├── package.json                           # Skrip: test, build:bundle, preview
-├── README.md                              # Panduan utama & status migrasi
+.
+├── README.md
 ├── docs/
-│   ├── ARCHITECTURE_AND_WORKFLOWS.md      # Peta migrasi Apps Script + 4 alur pratinjau + keamanan
-│   └── MODULE_OWNERSHIP.md                # Pembagian peran tiap folder agar kode tetap rapi
-├── domain/                                # Aturan bisnis murni (bisa diuji otomatis tanpa UI/DB)
-│   ├── request-rules.js                   # Aturan Pengajuan (barang & Upah/Subkon PM)
-│   ├── order-rules.js                     # Aturan Pemesanan (Open -> Need Review -> Closed)
-│   ├── qc-rules.js                        # Aturan QC & perbaikan 2 blocker (Subkon PM/Upah & Aktual)
-│   └── budget-rules.js                    # Rumus Sisa, transfer, revisi stale, anti bagi-0
-├── worker/
-│   ├── wrangler.toml.example              # Contoh konfigurasi Worker (tanpa secret)
-│   └── src/
-│       ├── index.js                       # Entry point Cloudflare Worker
-│       ├── config.js                      # Konfigurasi publik Supabase/Storage
-│       └── headers.js                     # Header keamanan HTTP & JSON helper
+│   ├── ARCHITECTURE_AND_WORKFLOWS.md
+│   ├── MODULE_OWNERSHIP.md
+│   └── MILESTONE_1_IMPLEMENTATION.md
+├── domain/                 # Aturan bisnis murni, tanpa DOM/database
 ├── frontend/
-│   ├── index.html                         # Shell aplikasi utama (6 tab modul)
-│   ├── styles/main.css                    # Gaya responsif desktop & mobile
+│   ├── index.html
+│   ├── styles/
 │   └── js/
-│       ├── app.js                         # Router modul & simulasi peran
-│       ├── shared.js                      # Helper format Rp, tanggal ID, escaping aman
-│       ├── api/
-│       │   ├── supabase-client.js         # Pembungkus koneksi Supabase PKCE & RPC
-│       │   └── rbcost-rpc.js              # Katalog terpusat `public.rbcost_uji_*`
-│       ├── services/
-│       │   └── rap-parser.js              # Port awal parser RAP dari RapParser.gs
-│       └── modules/
-│           ├── pengajuan.js               # Tahap 1: Pengajuan
-│           ├── pemesanan.js               # Tahap 2: Pemesanan
-│           ├── qc.js                      # Tahap 3: QC / Penerimaan Barang
-│           ├── budgeting.js               # Tahap 4: Budgeting (RAP, Transfer, Revisi, Reset)
-│           ├── kalkulator.js              # Kalkulator estimasi belanja (dari WebApp.gs)
-│           └── admin-master.js            # Akun, akses proyek, master Mekari, audit
+│       ├── api/            # Supabase client dan katalog RPC
+│       ├── services/      # Utilitas non-UI
+│       └── modules/       # Modul operasional
+├── worker/                 # Cloudflare Worker dan konfigurasi
 ├── supabase/
-│   ├── README.md                          # Aturan security definer & rollback test
-│   ├── schema/
-│   │   └── 00_objects_inventory.sql       # Peta tabel, helper, guard, audit & RPC `rbcost_uji`
-│   ├── migrations/
-│   │   ├── 001_blocker_qc_exclusion.sql   # Kerangka perbaikan Blocker #1
-│   │   └── 002_blocker_commitment_actual.sql # Kerangka perbaikan Blocker #2
-│   └── tests/
-│       └── rollback_check_template.sql    # Template uji aman (`BEGIN; ... ROLLBACK;`)
-├── scripts/
-│   ├── build-bundle.mjs                   # Menggabungkan domain + frontend menjadi `dist/worker-bundle.html`
-│   └── serve-local.mjs                    # Server pratinjau lokal
-└── tests/
-    ├── README.md                          # Panduan unit test & uji Playwright
-    └── domain.test.mjs                    # Unit test aturan bisnis (`npm test`)
+│   ├── migrations/         # Migrasi database berurutan
+│   ├── schema/             # Inventaris referensi historis
+│   └── tests/              # Uji SQL rollback
+├── scripts/                # Build dan preview lokal
+└── tests/                  # Unit test domain
 ```
 
----
+## Perintah lokal
 
-## Perintah Lokal yang Tersedia
+Jalankan dari root repository:
 
-Jalankan dari dalam folder `Development Ver/`:
-- `npm test` — menjalankan unit test aturan bisnis di `domain/`.
-- `npm run build:bundle` — menggabungkan `domain/` + `frontend/` menjadi satu file HTML di `dist/worker-bundle.html` dan menampilkan `SHA-256`-nya.
-- `npm run preview` — menjalankan server pratinjau lokal di `http://127.0.0.1:4173`.
+- `npm test` — menjalankan unit test aturan bisnis.
+- `npm run build:bundle` — menghasilkan bundel HTML lokal di `dist/worker-bundle.html`.
+- `npm run preview` — menjalankan server preview lokal di `http://127.0.0.1:4173`.
+
+Build bundle saat ini belum menjadi bukti bahwa Cloudflare Worker sudah menyajikan hasil build. Konfigurasi deployment static assets harus diselesaikan dan diuji terpisah.
+
+## Aturan perubahan database
+
+1. Jangan mengubah database live secara manual tanpa mencatat perubahan sebagai migration.
+2. Periksa project/ref dan migration history Supabase sebelum menerapkan SQL.
+3. Uji migration di environment non-production terlebih dahulu.
+4. Jangan menjalankan ulang migration baseline pada database yang sudah berisi data tanpa rencana rekonsiliasi.
+5. Setiap RPC harus memeriksa `auth.uid()`, status akun, role, dan akses proyek sesuai operasi.
+6. Akses langsung ke tabel `rbcost.*` tetap dicabut dari role client.
+7. Jangan pernah menaruh service-role key di frontend.
+
+Lihat [dokumen implementasi Milestone 1](docs/MILESTONE_1_IMPLEMENTATION.md) untuk urutan kerja dan kriteria penerimaan.
