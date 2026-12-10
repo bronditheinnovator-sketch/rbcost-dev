@@ -70,9 +70,12 @@ function renderSessionSummary() {
   const identity = document.getElementById('userIdentity');
   if (identity) identity.textContent = profile.nama || profile.email || 'Pengguna RBCost';
 
+  const activeProject = getActiveProject();
   const role = profile.is_admin
     ? 'Admin'
-    : [...new Set((profile.proyek || []).flatMap((project) => project.peran || []))].join(', ') || 'Belum ada peran proyek';
+    : activeProject
+      ? `${activeProject.kode} · ${state.activeRole}`
+      : 'Belum ada peran proyek';
   setText('userRole', role);
 
   const projects = Array.isArray(profile.proyek) ? profile.proyek : [];
