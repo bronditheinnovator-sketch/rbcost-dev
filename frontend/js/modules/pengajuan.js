@@ -145,7 +145,7 @@ export function bindPengajuan(state) {
       const items = r.items || [];
       const statusLabel = { menunggu: 'Menunggu', disetujui: 'Disetujui', ditolak: 'Ditolak', dibatalkan: 'Dibatalkan' }[r.status] || r.status;
       const actions = r.status === 'menunggu' ? `
-        ${canApprove && !own ? `<button class="button primary pr-action" data-id="${esc(r.id)}" data-action="setujui">Setujui</button><button class="button danger pr-action" data-id="${esc(r.id)}" data-action="tolak">Tolak</button>` : ''}
+        ${canApprove && !own ? `<button class="button primary pr-action" data-id="${esc(r.id)}" data-action="setujui">Setujui</button><button class="button secondary pr-action" data-id="${esc(r.id)}" data-action="tolak">Tolak</button>` : ''}
         ${own ? `<button class="button secondary pr-action" data-id="${esc(r.id)}" data-action="batalkan">Batalkan</button>` : ''}
       ` : '';
       return `
