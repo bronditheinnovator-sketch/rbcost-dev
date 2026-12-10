@@ -30,11 +30,14 @@ Supabase PostgreSQL
 - `002_security_and_helpers.sql`: revokes client table/schema access and creates helper functions.
 - `003_storage_bucket.sql`: creates private bucket and project-based Storage policies.
 - `004_rpc_sesi_proyek_dan_budget.sql`: creates initial RPC functions in `public` and grants selected functions to `authenticated`.
-- `005_storage_policy_public_helper.sql`: routes Storage RLS checks through a narrowly scoped `public` helper because client roles do not have `USAGE` on internal schema `rbcost`.
-- `frontend/js/api/supabase-client.js`: currently a placeholder; `callRpc` returns function metadata rather than making a network request.
-- `frontend/js/app.js`: currently uses simulated roles and does not restore a real Supabase session.
-- `worker/src/index.js`: currently serves `APP_HTML` or a placeholder; static asset integration is not configured.
-- `scripts/build-bundle.mjs`: currently emits `dist/worker-bundle.html`; this output is not yet connected to Cloudflare deployment.
+- `005_storage_policy_public_helper.sql`: adds a scoped helper in non-exposed `storage_private`, replaces Storage policies, revokes client EXECUTE on internal helpers, and fixes the audit trigger search_path.
+- `frontend/js/api/supabase-client.js`: now initializes Supabase JS with publishable key, API schema `public`, PKCE, persisted sessions, OAuth, sign-out, and RPC calls.
+- `frontend/js/app.js`: now restores sessions, removes simulated role selection, calls `public.rbcost_sesi`, and renders the first profile/project diagnostic screen.
+- `frontend/index.html`: includes Google sign-in, session diagnostics, and a gated module shell.
+- `worker/src/index.js` and `worker/src/config.js`: expose `/api/config` and `/health`; the publishable key is intentionally returned to the browser.
+- `worker/wrangler.toml.example`: configures Workers Static Assets from `../dist` and Worker-first routes for `/api/*` and `/health`.
+- `scripts/build-bundle.mjs`: now emits `dist/index.html`.
+- `.github/workflows/ci.yml`: runs domain tests and the frontend build.
 
 Repository migrations do not prove the live Supabase project has the same schema or migration history.
 
@@ -45,44 +48,51 @@ Repository migrations do not prove the live Supabase project has the same schema
 - [x] Adopt `rbcost` as the canonical internal schema in architecture documentation.
 - [x] Clarify that frontend RPC functions live in `public`.
 - [x] Identify `rbcost_uji` references as legacy inventory/handoff material.
-- [ ] Verify every active code/config reference and remove stale identifiers where safe.
-- [ ] Confirm the Cloudflare build/deploy method and configure static assets.
+- [x] Set runtime API schema to `public` and internal database schema to `rbcost`.
+- [x] Configure Cloudflare Workers Static Assets to serve `dist/index.html`.
+- [x] Add CI workflow for unit tests and static build.
+- [ ] Verify CI result and deployed preview.
 
 **Acceptance:** README, architecture docs, SQL migrations, RPC catalog, and runtime config agree on the internal schema and RPC location.
 
 ### 2. Database permission baseline
 
-- [ ] Inspect live Supabase project URL/ref and migration history.
-- [ ] Confirm API exposed schemas include `public` and do not include internal `rbcost`.
-- [ ] Confirm only intended `public.rbcost_*` functions are executable by `authenticated`.
-- [ ] Confirm `anon` cannot execute protected application RPCs.
-- [ ] Confirm direct table grants remain revoked.
-- [x] Add a scoped public helper for Storage policy checks (migration `005`; still requires live authenticated-user testing).
-- [ ] Verify users cannot access files in projects where they are not members.
+- [x] Inspect live Supabase project/ref and migration history.
+- [x] Confirm direct table grants remain revoked for `anon` and `authenticated`.
+- [x] Identify 19 tables with RLS disabled and record advisor finding.
+- [x] Identify internal helper functions with default EXECUTE grants.
+- [x] Inspect Storage bucket and policy definitions.
+- [ ] Reconcile live migration history with existing objects.
+- [ ] Confirm API exposed schemas; keep `rbcost` and `storage_private` non-exposed.
+- [ ] Apply and verify migration `004` to create public RPC API.
+- [ ] Apply and verify migration `005` to harden Storage and helper permissions.
+- [ ] Decide and test RLS defense-in-depth for all internal tables.
+- [ ] Verify Storage access with authenticated test users.
 
-**Permission design:** The browser should not need direct access to `rbcost.*` tables. Migration `005` adds a narrowly scoped `public.rbcost_storage_can_access_project` SECURITY DEFINER predicate for Storage RLS, avoiding direct client USAGE on `rbcost`. This is a repository change only; test it using authenticated sessions in staging before applying to production. Do not broadly grant access to all helper functions.
+**Permission design:** The browser must not directly access `rbcost.*` tables. Approved RPC functions in `public` perform identity and project checks. Storage policies use a narrowly scoped helper in non-exposed `storage_private`. Migration `005` is repository-only and must be tested with authenticated sessions before production.
 
 **Acceptance:** Authenticated users can call only approved application RPCs and access only files belonging to projects they are allowed to access. Direct table operations remain denied.
 
 ### 3. Authentication and RPC integration
 
-- [ ] Add/configure the Supabase JavaScript client.
-- [ ] Implement Google OAuth using PKCE and approved redirect URLs.
-- [ ] Restore session on page load and handle refresh/sign-out/expired sessions.
-- [ ] Call `public.rbcost_sesi` after authentication.
-- [ ] Remove simulated role selection as an authorization mechanism.
-- [ ] Implement standardized loading, success, and error states.
-- [ ] Never ship a service-role key to the browser.
+- [x] Implement Supabase JS client initialization with publishable key and API schema `public`.
+- [x] Implement Google OAuth PKCE sign-in call.
+- [x] Implement persisted session restoration, sign-out, and auto-refresh configuration.
+- [x] Implement RPC bridge restricted to `rbcost_*` function names.
+- [x] Remove simulated role selection as an authorization mechanism.
+- [ ] Configure Google provider and redirect allow-list in Supabase.
+- [ ] Create first Auth user and bootstrap the first RBCost admin.
+- [ ] Verify `public.rbcost_sesi` after migration `004` is applied.
+- [x] Implement initial loading and error states for authentication/profile.
+- [x] Ensure browser configuration uses only publishable key; never ship service-role key.
 
 **Acceptance:** A real authenticated test user can sign in, refresh the page without losing the session, call `rbcost_sesi`, and see only their own profile and authorized project list.
 
 ### 4. First end-to-end test screen
 
-Implement a small session/project diagnostic screen before building the operational modules. It should show:
-- authentication state (signed out / signed in),
-- user name/email returned by `rbcost_sesi`,
-- projects returned by the RPC,
-- a clear error if the user is not registered or has no project access.
+Implemented a first session/project diagnostic screen before building operational modules. It shows:
+- user identity and project list returned by `rbcost_sesi`,
+- a clear error if the RPC is unavailable or the user is not registered.
 
 Do not expose internal tokens or secret values in the UI or console.
 
@@ -90,11 +100,12 @@ Do not expose internal tokens or secret values in the UI or console.
 
 ### 5. Cloudflare delivery
 
-- [ ] Keep source modules in `frontend/`.
-- [ ] Choose and document one build output strategy.
-- [ ] Configure Cloudflare static assets to serve the build output.
-- [ ] Ensure public config contains only Supabase URL, publishable/anon key, and non-secret settings.
-- [ ] Verify root route and static assets in a deployed preview.
+- [x] Keep source modules in `frontend/`.
+- [x] Configure build output as `dist/index.html`.
+- [x] Configure Workers Static Assets and Worker-first routes for `/api/*` and `/health`.
+- [x] Expose only public bootstrap configuration from Worker.
+- [ ] Configure Cloudflare environment values and deploy preview.
+- [ ] Verify root route, `/api/config`, `/health`, and static assets.
 
 **Acceptance:** The deployed preview loads the same frontend build tested locally; no HTML secret injection or service-role key is used.
 
@@ -114,3 +125,30 @@ Never paste a service-role key into chat or commit it to GitHub. Use the Supabas
 - Migrating production data from Google Sheets.
 - Mekari integration.
 - Production rollout to all users.
+
+
+## Live Supabase inspection — 2026-12-10
+
+**Target inspected:** project `rbcost-v2`, ref `ukguintglygrjgznaxqv`, region `ap-southeast-2`, PostgreSQL 17.12, status `ACTIVE_HEALTHY`. A separate `rbcost-uji` project exists but is inactive and was not modified.
+
+### What exists
+
+- Internal schema `rbcost` exists with 19 application tables.
+- Sampled core tables (`pengguna`, `proyek`, `akses_proyek`, `produk`, `kategori_budget`, `budget_item`, `pengajuan`, `pemesanan`, and `audit_log`) currently contain zero rows.
+- Supabase Auth currently has zero users.
+- Private Storage bucket `rbcost-bukti` exists, with a 10 MB limit and allowed MIME types JPG, PNG, WebP, and PDF.
+- Initial Storage policies exist for SELECT, INSERT, and DELETE.
+
+### Blocking differences from intended baseline
+
+1. Supabase migration-history listing returns **zero migrations**, even though the 19 application tables and internal helper functions exist. Live objects may have been created outside tracked migrations or migration history has not been reconciled. Do not replay baseline migrations blindly.
+2. The live `public` schema currently has **zero functions**. `public.rbcost_sesi` and the RPCs in migration `004` do not exist, so the diagnostic flow cannot complete yet.
+3. `auth.users` and `rbcost.pengguna` are empty. Google OAuth provider configuration and first-admin bootstrap remain prerequisites.
+4. Live Storage policies still call `rbcost.boleh_proyek` and `rbcost.is_admin` directly. Migration `005` has not been applied.
+5. All 19 internal tables have RLS disabled. However, direct SQL inspection confirms `anon` and `authenticated` have neither USAGE on schema `rbcost` nor direct privileges on its tables. The Supabase advisor description of unrestricted table access does not match current grants. RLS remains a defense-in-depth gap and requires a deliberate policy decision.
+6. Internal helper functions currently inherit default EXECUTE privileges. Schema USAGE blocks direct client calls today; migration `005` explicitly revokes client EXECUTE as additional hardening.
+7. Supabase security scan reports mutable search_path on `rbcost.tolak_ubah_audit`; migration `005` sets it to `pg_catalog`.
+
+### Live changes made
+
+**None.** All live inspection queries were read-only. No migrations, RLS changes, Auth users, or Storage policy changes were applied.
