@@ -147,6 +147,7 @@ h1 {
 }
 
 .tag.wait { background: #fff2d5; color: #8c5b0d; }
+.tag.rejected { background: #fae9e7; color: #9f342f; }
 
 .notice {
   display: none;
