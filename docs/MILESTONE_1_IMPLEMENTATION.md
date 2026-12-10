@@ -29,7 +29,8 @@ Supabase PostgreSQL
 - `001_init_core_tables.sql`: creates schema `rbcost` and core tables.
 - `002_security_and_helpers.sql`: revokes client table/schema access and creates helper functions.
 - `003_storage_bucket.sql`: creates private bucket and project-based Storage policies.
-- `004_rpc_sesi_proyek_dan_budget.sql`: creates initial RPC functions in `public` and grants selected functions to `authenticated`.
+- `004_rpc_sesi_proyek_dan_budget.sql`: creates initial RPC functions in `public`; budget transfer idempotency is serialized with an advisory transaction lock and the key is validated against actor, project, categories, amount, and reason.
+- `supabase/tests/test_004_rpc_rollback.sql`: now covers same-payload retry and rejects reuse of an idempotency key with a different payload.
 - `005_storage_policy_public_helper.sql`: adds a scoped helper in non-exposed `storage_private`, replaces Storage policies, revokes client EXECUTE on internal helpers, and fixes the audit trigger search_path.
 - `frontend/js/api/supabase-client.js`: now initializes Supabase JS with publishable key, API schema `public`, PKCE, persisted sessions, OAuth, sign-out, and RPC calls.
 - `frontend/js/app.js`: now restores sessions, removes simulated role selection, calls `public.rbcost_sesi`, and renders the first profile/project diagnostic screen.
@@ -152,4 +153,4 @@ Never paste a service-role key into chat or commit it to GitHub. Use the Supabas
 
 ### Live changes made
 
-**None.** All live inspection queries were read-only. No migrations, RLS changes, Auth users, or Storage policy changes were applied.
+**None.** All live inspection queries were read-only. No migrations, RLS changes, Auth users, or Storage policy changes were applied. SQL rollback tests have not yet been run against the live project because the public RPC migration is not present.
