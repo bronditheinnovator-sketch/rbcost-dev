@@ -15,6 +15,8 @@ const state = {
   session: null,
   profile: null,
   profileError: '',
+  profileLoading: false,
+  authReady: false,
   configError: '',
   authError: '',
   profileRequest: 0,
@@ -73,12 +75,15 @@ function renderShell() {
   if (authPanel) authPanel.hidden = hasProfile;
   if (appPanel) appPanel.hidden = !hasProfile;
   if (signInButton) {
-    signInButton.hidden = Boolean(state.session);
+    signInButton.hidden = !state.authReady || Boolean(state.session);
     signInButton.disabled = Boolean(state.configError) || !state.bridge?.isConfigured();
   }
   if (signOutButton) signOutButton.hidden = !state.session;
 
-  if (state.configError) {
+  if (!state.authReady && !state.configError) {
+    setText('authMessage', 'Memeriksa sesi login...');
+    setText('authDetail', 'Menghubungkan ke Supabase dan memulihkan sesi yang tersimpan.');
+  } else if (state.configError) {
     setText('authMessage', 'Aplikasi belum menerima konfigurasi Supabase dari Cloudflare.');
     setText('authDetail', state.configError);
   } else if (state.profileError) {
@@ -88,7 +93,7 @@ function renderShell() {
     setText('authMessage', 'Google Sign-In tidak dapat dimulai.');
     setText('authDetail', state.authError);
   } else if (state.session && !hasProfile) {
-    setText('authMessage', 'Sesi login ditemukan. Sedang memuat profil dan daftar proyek...');
+    setText('authMessage', state.profileLoading ? 'Memulihkan sesi dan memuat profil...' : 'Sesi login ditemukan. Sedang memuat profil dan daftar proyek...');
     setText('authDetail', '');
   } else {
     setText('authMessage', 'Masuk menggunakan akun Google yang sudah didaftarkan oleh Admin RBCost.');
@@ -114,7 +119,9 @@ function renderApp() {
 async function loadSessionProfile() {
   if (!state.session || !state.bridge) return;
   const requestId = ++state.profileRequest;
-  state.profile = null;
+  // Keep an already-rendered profile visible during an explicit profile refresh.
+  // On first load, show a loading state instead of briefly presenting the sign-in form.
+  state.profileLoading = true;
   state.profileError = '';
   renderShell();
 
@@ -122,6 +129,7 @@ async function loadSessionProfile() {
     const profile = await state.bridge.callRpc(RBC_RPC.SESI);
     if (requestId !== state.profileRequest) return;
     state.profile = profile;
+    state.profileLoading = false;
     const firstRole = profile.is_admin
       ? 'admin'
       : profile.proyek?.[0]?.peran?.[0] || 'pemohon';
@@ -130,6 +138,7 @@ async function loadSessionProfile() {
     renderApp();
   } catch (error) {
     if (requestId !== state.profileRequest) return;
+    state.profileLoading = false;
     state.profileError = error?.message || 'Tidak dapat mengambil profil RBCost.';
     renderShell();
   }
@@ -193,6 +202,7 @@ async function initApp() {
 
     const { session } = await state.bridge.initialize();
     state.session = session;
+    state.authReady = true;
 
     const subscriptionResult = state.bridge.onAuthStateChange((event, nextSession) => {
       state.session = nextSession;
@@ -200,8 +210,10 @@ async function initApp() {
       if (!nextSession) {
         state.profileRequest += 1;
         state.profile = null;
+        state.profileLoading = false;
         state.profileError = '';
         state.authError = '';
+        state.authReady = true;
         renderShell();
         return;
       }
@@ -216,6 +228,7 @@ async function initApp() {
     if (session) await loadSessionProfile();
     else renderShell();
   } catch (error) {
+    state.authReady = true;
     state.configError = error?.message || 'Gagal menginisialisasi koneksi Supabase.';
     renderShell();
   }
