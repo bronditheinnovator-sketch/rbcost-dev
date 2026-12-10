@@ -396,3 +396,60 @@ h1 {
 @media (max-width: 650px) {
   .context-controls { grid-template-columns: 1fr; }
 }
+
+
+/* Pengajuan module */
+.pr-toolbar, .pr-section-head, .pr-card-head, .pr-card-foot, .pr-submit-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+}
+.pr-toolbar { margin: 14px 0; }
+.pr-muted { display: block; color: var(--muted); font-size: 12px; }
+.pr-filters {
+  display: grid; grid-template-columns: minmax(180px, 1.6fr) repeat(3, minmax(130px, .8fr));
+  gap: 12px; margin-bottom: 14px;
+}
+.pr-filters input, .pr-filters select, .pr-form-grid input, .pr-form-grid select, .pr-form-grid textarea,
+.pr-note textarea {
+  width: 100%; min-height: 42px; padding: 9px 11px; border: 1px solid var(--line);
+  border-radius: 8px; background: #fff;
+}
+.pr-form-panel { margin-bottom: 14px; }
+.pr-form-panel h2, .pr-card h2 { margin: 0; font-size: 17px; }
+.pr-form-grid {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; margin-top: 16px;
+}
+.pr-span-2 { grid-column: span 2; }
+.pr-form-grid textarea, .pr-note textarea { resize: vertical; }
+.pr-note { margin-top: 15px; }
+.pr-submit-row { margin-top: 15px; padding-top: 14px; border-top: 1px solid var(--line); }
+.pr-submit-row strong { font-size: 16px; }
+.pr-list-state { color: var(--muted); margin-bottom: 12px; }
+.pr-card { margin-bottom: 12px; }
+.pr-card-head { align-items: flex-start; }
+.pr-card-head h2 { margin-top: 3px; }
+.pr-item-list { margin-top: 14px; border-top: 1px solid var(--line); }
+.pr-item-line {
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 14px;
+  padding: 12px 0; border-bottom: 1px solid var(--line);
+}
+.pr-item-line > strong { white-space: nowrap; }
+.pr-card-foot { margin-top: 14px; }
+.pr-card-foot > strong { font-size: 15px; }
+.pr-actions { display: flex; gap: 8px; }
+.pr-actions .button, .pr-cart-table .button { padding: 7px 10px; font-size: 12px; }
+.pr-cart-table { min-width: 650px; }
+.pr-cart-table td { font-size: 12px; }
+.pr-section-head { align-items: flex-start; }
+@media (max-width: 850px) {
+  .pr-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pr-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .pr-toolbar, .pr-card-foot { align-items: flex-start; flex-direction: column; }
+  .pr-filters, .pr-form-grid { grid-template-columns: 1fr; }
+  .pr-span-2 { grid-column: auto; }
+  .pr-item-line { flex-direction: column; }
+  .pr-card-head { align-items: flex-start; }
+  .pr-submit-row { align-items: flex-start; flex-direction: column; }
+  .pr-submit-row .button { width: 100%; }
+}
