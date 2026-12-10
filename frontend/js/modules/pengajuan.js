@@ -121,6 +121,7 @@ export function bindPengajuan(state) {
     const total = cart.reduce((sum, item) => sum + item.qty * item.harga_satuan, 0);
     $('prCartTotal').textContent = `Total: ${money(total)}`;
     submitButton.disabled = cart.length === 0;
+    submitButton.textContent = 'Kirim Pengajuan';
   }
 
   function renderList() {
