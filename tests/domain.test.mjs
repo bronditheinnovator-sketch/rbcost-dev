@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { validateRequestItem, calculateRequestTotal } from '../domain/request-rules.js';
+import { validateRejectionReason } from '../domain/rejection-rules.js';
 import { deriveOrderStatus, validateOrderPriceEdit, validateEvidenceFile } from '../domain/order-rules.js';
 import { isExcludedFromQc, commitmentToActualStage, canApproveQcRecord } from '../domain/qc-rules.js';
 import {
