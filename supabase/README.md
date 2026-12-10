@@ -17,8 +17,8 @@ Folder ini berisi migration bertahap untuk database RBCost. Schema `rbcost` adal
 2. `migrations/002_security_and_helpers.sql` — mencabut akses tabel/schema langsung dari client, mengunci `audit_log`, dan memasang helper internal.
 3. `tests/test_001_002_rollback.sql` — uji aman tabel dan aturan `butuh_qc` (`BEGIN; ... ROLLBACK;`).
 4. `migrations/003_storage_bucket.sql` — membuat Storage bucket privat `rbcost-bukti` dan policy awal.
-5. `migrations/004_rpc_sesi_proyek_dan_budget.sql` — bootstrap admin awal dan RPC sesi, proyek, akses, serta transfer budget.
-6. `tests/test_004_rpc_rollback.sql` — uji aman simulasi login dan transfer budget.
+5. `migrations/004_rpc_sesi_proyek_dan_budget.sql` — bootstrap admin awal dan RPC sesi, proyek, akses, serta transfer budget. Transfer memakai advisory transaction lock untuk idempotency key dan memvalidasi aktor/proyek/payload saat retry.
+6. `tests/test_004_rpc_rollback.sql` — uji aman simulasi login, transfer budget, retry idempoten, dan penolakan payload berbeda dengan key yang sama.
 7. `migrations/005_storage_policy_public_helper.sql` — membuat helper di schema non-exposed `storage_private`, mengganti policy Storage, mencabut EXECUTE helper internal, dan menetapkan search_path untuk trigger audit.
 
 ## Catatan penerapan
