@@ -1,7 +1,7 @@
 import { esc, showNotice } from './shared.js';
 import { createSupabaseBridge } from './api/supabase-client.js';
 import { RBC_RPC } from './api/rbcost-rpc.js';
-import { renderPengajuan } from './modules/pengajuan.js';
+import { renderPengajuan, bindPengajuan } from './modules/pengajuan.js';
 import { renderPemesanan } from './modules/pemesanan.js';
 import { renderQc } from './modules/qc.js';
 import { renderBudgeting } from './modules/budgeting.js';
@@ -178,6 +178,7 @@ function renderApp() {
   const renderer = MODULES[state.activeModule] || renderPengajuan;
   root.innerHTML = renderer(state);
   if (state.activeModule === 'admin') bindAdminMaster(state);
+  if (state.activeModule === 'pengajuan') bindPengajuan(state);
 
   document.querySelectorAll('.nav button[data-module]').forEach((button) => {
     button.classList.toggle('active', button.dataset.module === state.activeModule);
