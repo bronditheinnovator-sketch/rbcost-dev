@@ -60,8 +60,8 @@ BEGIN
   BEGIN
     PERFORM public.rbcost_transfer_budget(v_proyek_id, v_k1, v_k2, 1000000, 'Payload berbeda', 'op-test-001');
     RAISE EXCEPTION 'Idempotency key conflict was not rejected.';
-  EXCEPTION WHEN OTHERS THEN
-    IF SQLERRM = 'Idempotency key conflict was not rejected.' THEN
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'Idempotency key sudah digunakan untuk operasi transfer yang berbeda.' THEN
       RAISE;
     END IF;
   END;
