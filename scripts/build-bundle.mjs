@@ -27,7 +27,7 @@ const BUNDLE_ORDER = [
 
 /**
  * Menghapus sintaks import/export ES module agar file modular dapat digabungkan
- * menjadi satu bundel HTML tunggal untuk Cloudflare Worker + verifikasi SHA-256.
+ * menjadi satu index.html untuk Cloudflare Workers Static Assets.
  */
 function stripModuleSyntax(source) {
   return source
@@ -47,11 +47,15 @@ const finalHtml = htmlTemplate
   .replace('<link rel="stylesheet" href="./styles/main.css">', `<style>\n${cssContent}\n</style>`)
   .replace('<script type="module" src="./js/app.js"></script>', `<script>\n(() => {\n${bundledJs}\n})();\n</script>`);
 
+if (finalHtml.includes('type="module" src="./js/app.js"')) {
+  throw new Error('Tag app.js belum berhasil diganti saat proses bundling.');
+}
+
 mkdirSync(DIST, { recursive: true });
-const outFile = resolve(DIST, 'worker-bundle.html');
+const outFile = resolve(DIST, 'index.html');
 writeFileSync(outFile, finalHtml, 'utf8');
 
 const sha256 = createHash('sha256').update(finalHtml, 'utf8').digest('hex');
-console.log(`Bundle selesai: ${outFile}`);
-console.log(`Ukuran        : ${Buffer.byteLength(finalHtml, 'utf8')} bytes`);
-console.log(`SHA-256       : ${sha256}`);
+console.log(`Static asset selesai: ${outFile}`);
+console.log(`Ukuran            : ${Buffer.byteLength(finalHtml, 'utf8')} bytes`);
+console.log(`SHA-256           : ${sha256}`);
