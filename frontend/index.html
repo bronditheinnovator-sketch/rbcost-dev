@@ -25,7 +25,13 @@
   <main class="wrap">
     <div id="notice" class="notice" role="status"></div>
 
-    <section id="authPanel" class="box auth-panel" aria-labelledby="authTitle">
+    <section id="startupPanel" class="box auth-panel" aria-live="polite">
+      <div class="eyebrow">RBCost</div>
+      <h1>Memeriksa sesi login...</h1>
+      <p class="sub">Menghubungkan ke Supabase dan memulihkan sesi yang tersimpan.</p>
+    </section>
+
+    <section id="authPanel" class="box auth-panel" aria-labelledby="authTitle" hidden>
       <div class="eyebrow">Akses aplikasi</div>
       <h1 id="authTitle">Masuk ke RBCost</h1>
       <p id="authMessage" class="sub">Memeriksa konfigurasi aplikasi...</p>
