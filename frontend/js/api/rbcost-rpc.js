@@ -10,5 +10,10 @@ export const RBC_RPC = Object.freeze({
   SIMPAN_AKSES_PROYEK: 'rbcost_simpan_akses_proyek',
   DAFTAR_AKSES_PROYEK: 'rbcost_daftar_akses_proyek',
   DAFTAR_BUDGET: 'rbcost_daftar_budget',
-  TRANSFER_BUDGET: 'rbcost_transfer_budget'
+  TRANSFER_BUDGET: 'rbcost_transfer_budget',
+  // Tahap 1: Pengajuan.
+  PENGAJUAN_DATA: 'rbcost_pengajuan_data',
+  DAFTAR_PENGAJUAN: 'rbcost_daftar_pengajuan',
+  SIMPAN_PENGAJUAN: 'rbcost_simpan_pengajuan',
+  AKSI_PENGAJUAN: 'rbcost_aksi_pengajuan'
 });
