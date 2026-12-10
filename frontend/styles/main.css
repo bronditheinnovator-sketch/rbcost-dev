@@ -437,6 +437,36 @@ h1 {
 .pr-card-foot > strong { font-size: 15px; }
 .pr-actions { display: flex; gap: 8px; }
 .pr-actions .button, .pr-cart-table .button { padding: 7px 10px; font-size: 12px; }
+.pr-button-danger {
+  background: #ae413b; border-color: #ae413b; color: #fff;
+}
+.pr-button-danger:hover { background: #92352f; border-color: #92352f; }
+.pr-reject-dialog {
+  width: min(480px, calc(100% - 32px)); padding: 0; border: 1px solid var(--line);
+  border-radius: 14px; color: var(--ink); background: #fff; box-shadow: 0 24px 70px #173b2f33;
+}
+.pr-reject-dialog::backdrop { background: #10251dcc; backdrop-filter: blur(2px); }
+.pr-reject-form { padding: 22px; }
+.pr-reject-heading { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 20px; }
+.pr-reject-icon {
+  display: grid; place-items: center; flex: 0 0 34px; height: 34px; border-radius: 50%;
+  background: #fae9e7; color: #ae413b; font-weight: 800; font-size: 18px;
+}
+.pr-reject-heading h2 { margin: 0; font-size: 18px; }
+.pr-reject-heading p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+.pr-reject-form label span { color: var(--muted); font-weight: 500; }
+.pr-reject-form textarea {
+  display: block; width: 100%; min-height: 104px; margin-top: 7px; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: 8px; resize: vertical; background: #fff;
+}
+.pr-reject-error { margin: 7px 0 0; color: #ae413b; font-size: 12px; }
+.pr-reject-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.pr-reject-actions .button { min-width: 112px; }
+@media (max-width: 560px) {
+  .pr-reject-form { padding: 18px; }
+  .pr-reject-actions { flex-direction: column-reverse; }
+  .pr-reject-actions .button { width: 100%; }
+}
 .pr-cart-table { min-width: 650px; }
 .pr-cart-table td { font-size: 12px; }
 .pr-section-head { align-items: flex-start; }
