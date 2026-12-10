@@ -67,12 +67,16 @@ function renderSessionSummary() {
 
 function renderShell() {
   const hasProfile = Boolean(state.profile);
+  const startupPanel = document.getElementById('startupPanel');
   const authPanel = document.getElementById('authPanel');
   const appPanel = document.getElementById('appPanel');
+  const showStartup = !state.authReady
+    || (Boolean(state.session) && !hasProfile && !state.profileError);
   const signInButton = document.getElementById('signInButton');
   const signOutButton = document.getElementById('signOutButton');
 
-  if (authPanel) authPanel.hidden = hasProfile;
+  if (startupPanel) startupPanel.hidden = !showStartup;
+  if (authPanel) authPanel.hidden = hasProfile || showStartup;
   if (appPanel) appPanel.hidden = !hasProfile;
   if (signInButton) {
     signInButton.hidden = !state.authReady || Boolean(state.session);
