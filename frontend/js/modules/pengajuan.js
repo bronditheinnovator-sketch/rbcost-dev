@@ -153,6 +153,7 @@ export function bindPengajuan(state) {
           <div class="pr-card-head"><div><div class="eyebrow">${esc(dateLabel(r.dibuat_pada))} · ${esc(r.nama_pemohon || r.email_pemohon || '')}</div><h2>${esc(r.nomor || 'Pengajuan')}</h2></div><span class="tag ${r.status === 'menunggu' ? 'wait' : ''}">${esc(statusLabel)}</span></div>
           <div class="pr-item-list">${items.map((i) => `<div class="pr-item-line"><div><strong>${esc(i.nama_item)}</strong><span class="pr-muted">${esc(i.kategori_nama)} · ${esc(ITEM_TYPES[i.jenis_item] || i.jenis_item)} · ${esc(i.qty)} ${esc(i.satuan)}</span>${i.keterangan_pekerjaan ? `<span class="pr-muted">${esc(i.keterangan_pekerjaan)}</span>` : ''}</div><strong>${money(i.subtotal)}</strong></div>`).join('')}</div>
           ${r.catatan ? `<p class="pr-muted">Catatan: ${esc(r.catatan)}</p>` : ''}
+          ${r.alasan_penolakan ? `<p class="pr-rejection-note"><strong>Alasan penolakan:</strong> ${esc(r.alasan_penolakan)}</p>` : ''}
           <div class="pr-card-foot"><strong>Total ${money(r.total)}</strong><div class="pr-actions">${actions}</div></div>
         </article>
       `;
