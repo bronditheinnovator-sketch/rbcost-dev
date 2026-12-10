@@ -24,7 +24,7 @@ export function renderPengajuan(state) {
     </div>
     <section class="box pr-filters">
       <label class="project-field"><span>Cari pengajuan</span><input id="prSearch" type="search" placeholder="Nomor, pemohon, nama item..."></label>
-      <label class="project-field"><span>Status</span><select id="prStatus"><option value="">Semua status</option><option value="menunggu">Menunggu</option><option value="disetujui">Disetujui</option><option value="dibatalkan">Dibatalkan</option></select></label>
+      <label class="project-field"><span>Status</span><select id="prStatus"><option value="">Semua status</option><option value="menunggu">Menunggu</option><option value="disetujui">Disetujui</option><option value="ditolak">Ditolak</option><option value="dibatalkan">Dibatalkan</option></select></label>
       <label class="project-field"><span>Dari tanggal</span><input id="prDateFrom" type="date"></label>
       <label class="project-field"><span>Sampai tanggal</span><input id="prDateTo" type="date"></label>
     </section>
@@ -142,10 +142,10 @@ export function bindPengajuan(state) {
     list.innerHTML = filtered.map((r) => {
       const own = r.pemohon_id === state.profile?.user_id;
       const items = r.items || [];
-      const statusLabel = { menunggu: 'Menunggu', disetujui: 'Disetujui', dibatalkan: 'Dibatalkan' }[r.status] || r.status;
+      const statusLabel = { menunggu: 'Menunggu', disetujui: 'Disetujui', ditolak: 'Ditolak', dibatalkan: 'Dibatalkan' }[r.status] || r.status;
       const actions = r.status === 'menunggu' ? `
-        ${canApprove && !own ? `<button class="button primary pr-action" data-id="${esc(r.id)}" data-action="setujui">Setujui</button>` : ''}
-        ${(own || canApprove) ? `<button class="button secondary pr-action" data-id="${esc(r.id)}" data-action="batalkan">Batalkan</button>` : ''}
+        ${canApprove && !own ? `<button class="button primary pr-action" data-id="${esc(r.id)}" data-action="setujui">Setujui</button><button class="button danger pr-action" data-id="${esc(r.id)}" data-action="tolak">Tolak</button>` : ''}
+        ${own ? `<button class="button secondary pr-action" data-id="${esc(r.id)}" data-action="batalkan">Batalkan</button>` : ''}
       ` : '';
       return `
         <article class="box pr-card">
@@ -242,22 +242,30 @@ export function bindPengajuan(state) {
     if (!button) return;
     const action = button.dataset.action;
     const id = button.dataset.id;
-    const confirmText = action === 'setujui'
-      ? 'Setujui pengajuan ini? Sisa budget akan diperiksa ulang dan komitmen bertambah.'
-      : 'Batalkan pengajuan ini?';
-    if (!window.confirm(confirmText)) return;
+    let catatan = '';
+    if (action === 'tolak') {
+      catatan = window.prompt('Masukkan alasan penolakan (wajib 3–500 karakter):', '') ?? '';
+      catatan = catatan.trim();
+      if (catatan.length < 3 || catatan.length > 500) { showNotice('Alasan penolakan wajib 3–500 karakter.'); return; }
+      if (!window.confirm('Tolak pengajuan ini dengan alasan tersebut?')) return;
+    } else {
+      const confirmText = action === 'setujui'
+        ? 'Setujui pengajuan ini? Sisa budget akan diperiksa ulang dan komitmen bertambah.'
+        : 'Batalkan pengajuan ini?';
+      if (!window.confirm(confirmText)) return;
+    }
     button.disabled = true;
     button.textContent = 'Memproses...';
     try {
       await state.bridge.callRpc(RBC_RPC.AKSI_PENGAJUAN, {
-        p_pengajuan_id: id, p_aksi: action, p_catatan: ''
+        p_pengajuan_id: id, p_aksi: action, p_catatan: catatan
       });
-      showNotice(action === 'setujui' ? 'Pengajuan disetujui dan budget dikomitmenkan.' : 'Pengajuan dibatalkan.');
+      showNotice(action === 'setujui' ? 'Pengajuan disetujui dan budget dikomitmenkan.' : action === 'tolak' ? 'Pengajuan ditolak.' : 'Pengajuan dibatalkan.');
       await refresh();
     } catch (error) {
       showNotice(error?.message || 'Aksi pengajuan gagal.');
       button.disabled = false;
-      button.textContent = action === 'setujui' ? 'Setujui' : 'Batalkan';
+      button.textContent = action === 'setujui' ? 'Setujui' : action === 'tolak' ? 'Tolak' : 'Batalkan';
     }
   });
 
