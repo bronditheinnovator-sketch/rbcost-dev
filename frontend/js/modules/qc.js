@@ -31,6 +31,7 @@ export function bindQc(state) {
   const canRecord = role === 'pemohon' || role === 'admin';
   const canReview = role === 'approver' || role === 'admin';
   let items = [];
+  let activeItemId = null;
 
   function detailHtml(item) {
     const receipts=item.penerimaan||[], available=Number(item.qty_tersedia)||0;
@@ -62,7 +63,7 @@ export function bindQc(state) {
 
   async function refresh() {
     listState.hidden=false; listState.textContent='Memuat daftar QC...';
-    try { items=await state.bridge.callRpc(RBC_RPC.DAFTAR_QC,{p_proyek_id:state.activeProjectId})||[]; render(); }
+    try { items=await state.bridge.callRpc(RBC_RPC.DAFTAR_QC,{p_proyek_id:state.activeProjectId})||[]; render(); if(detailDialog.open&&activeItemId){const current=items.find(x=>x.pemesanan_item_id===activeItemId);const content=detailDialog.querySelector('.qc-detail-content');if(current&&content)content.innerHTML=detailHtml(current);} }
     catch(error){ list.innerHTML=''; listState.hidden=false; listState.textContent=error?.message||'Daftar QC gagal dimuat.'; }
   }
 
@@ -86,6 +87,7 @@ export function bindQc(state) {
     if(!opener)return;
     const item=items[Number(opener.dataset.qcDetail)];
     if(!item)return;
+    activeItemId=item.pemesanan_item_id;
     detailDialog.innerHTML='<div class="qc-detail-shell"><header class="qc-detail-head"><div><small>QC / PENERIMAAN</small><h2>'+esc(item.nama_item)+'</h2><p>'+esc(item.nomor_pengajuan||'Pemesanan')+' · '+esc(item.kategori_nama)+'</p></div><button type="button" class="qc-detail-close" data-qc-close aria-label="Tutup">×</button></header><div class="qc-detail-content">'+detailHtml(item)+'</div></div>';
     detailDialog.showModal();
   });
