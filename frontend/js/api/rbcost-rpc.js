@@ -22,6 +22,8 @@ export const RBC_RPC = Object.freeze({
   TAMBAH_PEMBAYARAN: 'rbcost_tambah_pembayaran',
   CATAT_BUKTI_PEMESANAN: 'rbcost_catat_bukti_pemesanan',
   HAPUS_BUKTI_PEMESANAN: 'rbcost_hapus_bukti_pemesanan',
+  HAPUS_PEMESANAN: 'rbcost_hapus_pemesanan',
+  HAPUS_RIWAYAT_PEMBAYARAN: 'rbcost_hapus_riwayat_pembayaran',
   AJUKAN_PERUBAHAN_HARGA: 'rbcost_ajukan_perubahan_harga',
   PUTUSKAN_PERUBAHAN_HARGA: 'rbcost_putuskan_perubahan_harga',
   DAFTAR_PERUBAHAN_HARGA: 'rbcost_daftar_perubahan_harga',
