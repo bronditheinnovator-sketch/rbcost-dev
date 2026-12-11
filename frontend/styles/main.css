@@ -587,3 +587,49 @@ h1 {
 .order-staged-file .button { padding:4px 7px; font-size:10px; }
 .order-batch-actions { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:12px; }
 @media (max-width:700px) { .order-batch-actions { align-items:stretch; flex-direction:column; } }
+
+
+/* Payment proof preview cards and actions */
+.order-staged-files {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+.order-staged-preview-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+}
+.order-staged-preview-media {
+  display: block;
+  width: 100%;
+  height: 150px;
+  object-fit: contain;
+  background: #f1f4f1;
+}
+.order-staged-preview-pdf { border: 0; }
+.order-staged-preview-caption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  font-size: 11px;
+}
+.order-staged-preview-caption > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.order-staged-preview-caption small {
+  display: block;
+  color: var(--muted);
+}
+.order-proof-file-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.order-proof-file-actions .button { padding: 4px 8px; font-size: 11px; }
