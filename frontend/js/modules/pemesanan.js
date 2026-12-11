@@ -323,20 +323,20 @@ export function bindPemesanan(state) {
   }
 
   detailContent.addEventListener('click', async (event) => {
-    const remove = event.target.closest('.order-staged-remove');
+    const remove = event.target.closest('.order-staged-remove-icon');
     if (remove) {
       clearStagedPreviewUrls();
       stagedProofFiles[remove.dataset.type].splice(Number(remove.dataset.index), 1);
       renderStagedProofFiles();
       return;
     }
-    const deleteButton = event.target.closest('.order-proof-delete');
+    const deleteButton = event.target.closest('.order-proof-delete-icon');
     if (deleteButton) {
       const proofId = deleteButton.dataset.proofId;
       const proofName = deleteButton.dataset.proofName || 'file ini';
       if (!window.confirm('Hapus bukti "' + proofName + '"? File tidak lagi muncul sebagai bukti aktif.')) return;
       deleteButton.disabled = true;
-      deleteButton.textContent = 'Menghapus...';
+      deleteButton.textContent = '…';
       try {
         const result = await state.bridge.callRpc(RBC_RPC.HAPUS_BUKTI_PEMESANAN, { p_bukti_id: proofId });
         let storageWarning = '';
@@ -351,7 +351,7 @@ export function bindPemesanan(state) {
       } catch (error) {
         showNotice(error?.message || 'Bukti pembayaran gagal dihapus.');
         deleteButton.disabled = false;
-        deleteButton.textContent = 'Hapus';
+        deleteButton.textContent = '−';
       }
       return;
     }
