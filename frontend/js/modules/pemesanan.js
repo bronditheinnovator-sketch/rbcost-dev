@@ -167,12 +167,12 @@ export function bindPemesanan(state) {
           </form>
           <h3>Siapkan bukti untuk diunggah</h3>
           <div class="order-upload-grid">
-            \${PROOF_TYPES.map(([type,label]) => \`
-              <div class="order-proof-form" data-proof-type="\${type}">
-                <label class="project-field"><span>\${esc(label)}</span><input name="files" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf"></label>
-                <div class="order-staged-files" data-staged-type="\${type}"><span class="pr-muted">Belum ada file dipilih.</span></div>
+            ${PROOF_TYPES.map(([type,label]) => `
+              <div class="order-proof-form" data-proof-type="${type}">
+                <label class="project-field"><span>${esc(label)}</span><input name="files" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf"></label>
+                <div class="order-staged-files" data-staged-type="${type}"><span class="pr-muted">Belum ada file dipilih.</span></div>
               </div>
-            \`).join('')}
+            `).join('')}
           </div>
           <div class="order-batch-actions"><span id="orderBatchCount" class="pr-muted">0 file disiapkan</span><button class="button" id="orderUploadAll" type="button" disabled>Unggah Semua</button></div>
           <p class="pr-muted">Pilih beberapa file pada tiap kategori, lalu unggah sekaligus. Format JPG, PNG, WebP, atau PDF; maksimal 10 MB per file. Bukti lama tetap tersimpan.</p>
