@@ -34,7 +34,7 @@ export function renderPemesanan() {
       <div class="order-detail-shell">
         <div class="order-detail-header">
           <div><div class="eyebrow">Detail transaksi</div><h2 id="orderDetailTitle">Pemesanan</h2></div>
-          <button type="button" class="button secondary" id="orderDetailClose">Tutup</button>
+          <div class="order-detail-header-actions"><button type="button" class="button secondary" id="orderDeleteButton" hidden>Hapus Pemesanan</button><button type="button" class="button secondary" id="orderDetailClose">Tutup</button></div>
         </div>
         <div class="order-detail-workspace">
           <div id="orderDetailContent" class="order-detail-content-pane" aria-live="polite">Memuat detail...</div>
@@ -53,6 +53,7 @@ export function renderPemesanan() {
         <div class="order-proof-delete-actions"><button type="button" class="button secondary" id="orderPriceEditCancel">Batal</button><button type="submit" class="button">Ajukan untuk Persetujuan</button></div>
       </form>
     </dialog>
+    <dialog id="orderActionDeleteDialog" class="order-proof-delete-dialog"><form id="orderActionDeleteForm" class="order-proof-delete-content"><div class="order-proof-delete-heading"><span class="order-proof-delete-symbol">!</span><div><h2 id="orderActionDeleteTitle">Konfirmasi penghapusan</h2><p id="orderActionDeleteMessage"></p></div></div><label class="project-field"><span>Alasan</span><textarea id="orderActionDeleteReason" name="alasan" rows="3" minlength="3" maxlength="500" required placeholder="Tuliskan alasan minimal 3 karakter."></textarea></label><div class="order-proof-delete-actions"><button type="button" class="button secondary" id="orderActionDeleteCancel">Batal</button><button type="submit" class="button pr-button-danger" id="orderActionDeleteConfirm">Hapus</button></div></form></dialog>
     <dialog id="orderProofDeleteDialog" class="order-proof-delete-dialog">
       <div class="order-proof-delete-content">
         <div class="order-proof-delete-heading"><span class="order-proof-delete-symbol">!</span><div><h2>Hapus bukti pembayaran?</h2><p id="orderProofDeleteMessage">File ini akan dihapus dari daftar bukti aktif.</p></div></div>
@@ -75,6 +76,8 @@ export function bindPemesanan(state) {
   let activeOrderId = null;
   const canPay = state.role === 'pemohon' || state.role === 'admin';
   const canApprovePrice = state.role === 'approver' || state.role === 'admin';
+  const canDeleteOrder = state.role === 'pemohon' || state.role === 'approver' || state.role === 'admin';
+  const canDeletePayment = state.role === 'approver' || state.role === 'admin';
   let priceEditItemId = null;
 
   function renderList() {
@@ -165,6 +168,7 @@ export function bindPemesanan(state) {
     const changes = items.flatMap(item => (item.perubahan_harga || []).map(change => ({ ...change, nama_item: item.nama_item })));
     const pendingChanges = changes.filter(change => change.status === 'menunggu');
     const completedChanges = changes.filter(change => change.status !== 'menunggu');
+    $('orderDeleteButton').hidden = !(canDeleteOrder && payments.length === 0);
     detailContent.innerHTML = `
       <div class="order-detail-meta">
         <span class="tag ${esc(statusInfo.className)}">${esc(statusInfo.label)}</span>
@@ -185,7 +189,7 @@ export function bindPemesanan(state) {
               <td>${money(item.harga_pengajuan)}</td>
               <td><strong>${money(item.harga_aktual)}</strong></td>
               <td class="${difference > 0 ? 'order-delta-up' : difference < 0 ? 'order-delta-down' : ''}">${difference > 0 ? '+' : ''}${money(difference)}</td>
-              <td class="order-item-subtotal"><strong>${money(item.subtotal)}</strong>${(item.perubahan_harga || []).length ? `<span class="order-price-item-status">${item.perubahan_harga[0].status === 'menunggu' ? 'Menunggu' : item.perubahan_harga[0].status === 'ditolak' ? 'Ditolak' : 'Disetujui'}</span>` : ''}${canPay && data.status === 'open' && !(item.perubahan_harga || []).some(change => change.status === 'menunggu') ? '<button type="button" class="order-price-edit" data-item-id="' + esc(item.id) + '" data-item-name="' + esc(item.nama_item) + '" data-subtotal="' + esc(item.subtotal) + '" aria-label="Edit subtotal ' + esc(item.nama_item) + '" title="Ajukan perubahan subtotal">✎</button>' : ''}</td>
+              <td class="order-item-subtotal"><span class="order-item-subtotal-line"><strong>${money(item.subtotal)}</strong>${(item.perubahan_harga || []).length ? `<span class="order-price-item-status">${item.perubahan_harga[0].status === 'menunggu' ? 'Menunggu' : item.perubahan_harga[0].status === 'ditolak' ? 'Ditolak' : 'Disetujui'}</span>` : ''}${canPay && data.status === 'open' && !(item.perubahan_harga || []).some(change => change.status === 'menunggu') ? '<button type="button" class="order-price-edit" data-item-id="' + esc(item.id) + '" data-item-name="' + esc(item.nama_item) + '" data-subtotal="' + esc(item.subtotal) + '" aria-label="Edit subtotal ' + esc(item.nama_item) + '" title="Ajukan perubahan subtotal">✎</button>' : ''}</span></td>
             </tr>
 `;
           }).join('')}</tbody>
@@ -205,7 +209,7 @@ export function bindPemesanan(state) {
         </section>
       ` : '<p class="pr-muted">Mode lihat saja. Hanya Pemohon atau Admin dapat mencatat pembayaran dan mengunggah bukti saat status Open.</p>'}
       <h3>Riwayat pembayaran</h3>
-      ${payments.length ? `<div class="order-payment-history-wrap"><table class="order-payment-history"><thead><tr><th>Waktu</th><th>Keterangan</th><th>Nominal</th><th>Status</th></tr></thead><tbody>${payments.map(p => `<tr><td class="order-payment-time">${esc(dateLabel(p.dibuat_pada))}</td><td><strong>${esc(p.catatan || 'Tanpa catatan')}</strong><small>${esc(p.dibuat_oleh || '')}</small>${p.dibatalkan && p.alasan_batal ? `<small class="order-payment-cancel-reason">${esc(p.alasan_batal)}</small>` : ''}</td><td class="order-payment-amount">${money(p.jumlah)}</td><td>${p.dibatalkan ? '<span class="tag rejected">Dibatalkan</span>' : '<span class="tag closed">Tercatat</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="pr-muted">Belum ada transaksi pembayaran.</p>'}
+      ${payments.length ? `<div class="order-payment-history-wrap"><table class="order-payment-history"><thead><tr><th>Waktu</th><th>Keterangan</th><th>Nominal</th><th>Status</th></tr></thead><tbody>${payments.map(p => `<tr data-payment-id="${esc(p.id)}"><td class="order-payment-time">${esc(dateLabel(p.dibuat_pada))}</td><td><strong>${esc(p.catatan || 'Tanpa catatan')}</strong><small>${esc(p.dibuat_oleh || '')}</small>${p.dibatalkan && p.alasan_batal ? `<small class="order-payment-cancel-reason">${esc(p.alasan_batal)}</small>` : ''}</td><td class="order-payment-amount">${money(p.jumlah)}</td><td>${p.dibatalkan ? '<span class="tag rejected">Dibatalkan</span>' : '<span class="tag closed">Tercatat</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="pr-muted">Belum ada transaksi pembayaran.</p>'}
       <h3>Bukti pembayaran <span class="pr-muted">(${new Set(proofs.map(p => p.jenis_bukti)).size}/3 kategori · ${proofs.length} file)</span></h3>
       <div class="order-proof-list">
         ${PROOF_TYPES.map(([type, label]) => {
@@ -224,6 +228,19 @@ export function bindPemesanan(state) {
       </div>
     `;
     if (!dialog.open) dialog.showModal();
+    if (canDeletePayment) {
+      detailContent.querySelectorAll('[data-payment-id]').forEach(row => {
+        const statusCell = row.lastElementChild;
+        if (statusCell && !statusCell.textContent.includes('Dibatalkan')) {
+          const button = document.createElement('button');
+          button.type = 'button'; button.className = 'order-payment-delete';
+          button.textContent = '×'; button.title = 'Hapus riwayat pembayaran';
+          button.setAttribute('aria-label', 'Hapus riwayat pembayaran');
+          button.dataset.paymentId = row.dataset.paymentId;
+          statusCell.append(' ', button);
+        }
+      });
+    }
     hydrateProofGallery(proofs);
   }
 
@@ -282,12 +299,18 @@ export function bindPemesanan(state) {
     }
   }
 
+  $('orderDeleteButton')?.addEventListener('click', () => openActionDeleteDialog('order', activeOrderId, 'Hapus Pemesanan?', 'Pemesanan hanya bisa dihapus jika belum memiliki riwayat pembayaran.'));
   list.addEventListener('click', (event) => {
     const button = event.target.closest('.order-detail-open');
     if (button) openDetail(button.dataset.orderId);
   });
 
   detailContent.addEventListener('click', async (event) => {
+    const paymentDelete = event.target.closest('.order-payment-delete');
+    if (paymentDelete) {
+      openActionDeleteDialog('payment', paymentDelete.dataset.paymentId, 'Hapus riwayat pembayaran?', 'Catatan akan ditandai dibatalkan. Total dibayar dan sisa tagihan dihitung ulang.');
+      return;
+    }
     const edit = event.target.closest('.order-price-edit');
     if (edit) {
       priceEditItemId = edit.dataset.itemId;
@@ -444,6 +467,38 @@ export function bindPemesanan(state) {
       return;
     }
 
+  });
+  const actionDeleteDialog = $('orderActionDeleteDialog');
+  let pendingDeleteAction = null;
+  function openActionDeleteDialog(type, id, title, message) {
+    pendingDeleteAction = { type, id };
+    $('orderActionDeleteTitle').textContent = title;
+    $('orderActionDeleteMessage').textContent = message;
+    $('orderActionDeleteReason').value = '';
+    actionDeleteDialog.showModal();
+  }
+  $('orderActionDeleteCancel')?.addEventListener('click', () => actionDeleteDialog.close());
+  $('orderActionDeleteForm')?.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!pendingDeleteAction) return;
+    const submit = $('orderActionDeleteConfirm');
+    const reason = $('orderActionDeleteReason').value.trim();
+    if (reason.length < 3) { showNotice('Alasan minimal 3 karakter.'); return; }
+    submit.disabled = true; submit.textContent = 'Menghapus...';
+    try {
+      if (pendingDeleteAction.type === 'order') {
+        await state.bridge.callRpc(RBC_RPC.HAPUS_PEMESANAN, { p_pemesanan_id: pendingDeleteAction.id, p_alasan: reason });
+        actionDeleteDialog.close(); pendingDeleteAction = null; dialog.close();
+        showNotice('Pemesanan berhasil dihapus dari daftar aktif.');
+      } else {
+        await state.bridge.callRpc(RBC_RPC.HAPUS_RIWAYAT_PEMBAYARAN, { p_pembayaran_id: pendingDeleteAction.id, p_alasan: reason });
+        actionDeleteDialog.close(); pendingDeleteAction = null;
+        showNotice('Riwayat pembayaran berhasil dihapus/dibatalkan.');
+        await openDetail(activeOrderId);
+      }
+      await refresh();
+    } catch (error) { showNotice(error?.message || 'Penghapusan gagal.'); }
+    finally { submit.disabled = false; submit.textContent = 'Hapus'; }
   });
   const deleteDialog = $('orderProofDeleteDialog');
   let resolveDeleteConfirmation = null;
