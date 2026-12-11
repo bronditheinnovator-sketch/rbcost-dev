@@ -194,7 +194,7 @@ export function bindPengajuan(state) {
               <td>${esc(r.nama_pemohon || r.email_pemohon || '-')}</td>
               <td class="pr-board-items" title="${esc(items.map(i => i.nama_item).join(', '))}">${esc(itemPreview)}</td>
               <td class="pr-board-money"><strong>${money(r.total)}</strong></td>
-              <td><span class="tag ${r.status === 'menunggu' ? 'wait' : r.status === 'ditolak' ? 'rejected' : ''}">${esc(statusLabel)}</span></td>
+              <td><span class="tag ${r.status === 'menunggu' ? 'wait' : r.status === 'ditolak' ? 'rejected' : r.status === 'dibatalkan' ? 'cancelled' : ''}">${esc(statusLabel)}</span></td>
               <td><div class="pr-actions">${actions}</div></td>
             </tr>`;
           }).join('')}</tbody>
