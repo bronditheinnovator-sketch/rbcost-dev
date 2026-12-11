@@ -1394,3 +1394,80 @@ h1 {
   .order-summary-chevron { grid-column: 3; grid-row: 1 / span 3; }
   .order-card-expanded { padding-right: 12px; padding-left: 12px; }
 }
+
+
+/* Pemesanan board: compact transaction table */
+.order-list { display: block; min-width: 0; }
+.order-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+.order-board-table {
+  width: 100%;
+  min-width: 880px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.order-board-table th,
+.order-board-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: middle;
+}
+.order-board-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  white-space: nowrap;
+}
+.order-board-table tbody tr:last-child td { border-bottom: 0; }
+.order-board-table tbody tr:hover { background: #fafcfb; }
+.order-board-date {
+  min-width: 142px;
+  color: var(--muted);
+  white-space: nowrap;
+  font-size: 11px;
+}
+.order-board-number { min-width: 145px; }
+.order-board-number strong,
+.order-board-number small { display: block; }
+.order-board-number strong { font-size: 12px; }
+.order-board-number small {
+  max-width: 190px;
+  margin-top: 3px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.order-board-items {
+  max-width: 210px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.order-board-money {
+  text-align: right !important;
+  white-space: nowrap;
+}
+.order-board-action { text-align: right !important; white-space: nowrap; }
+.order-board-action .button {
+  min-height: 30px;
+  padding: 5px 10px;
+  font-size: 11px;
+}
+@media (max-width: 760px) {
+  .order-board-table { min-width: 820px; }
+  .order-board-table th,
+  .order-board-table td { padding: 9px 10px; }
+}
