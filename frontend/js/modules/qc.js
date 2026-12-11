@@ -22,6 +22,7 @@ export function bindQc(state) {
   if (!root || !state.activeProjectId) return;
   const $ = id => document.getElementById(id);
   const list = $('qcList'), listState = $('qcListState'), summary = $('qcSummary');
+  document.getElementById('qcDetailDialog')?.remove();
   const detailDialog = document.createElement('dialog');
   detailDialog.className = 'qc-detail-dialog';
   detailDialog.id = 'qcDetailDialog';
@@ -50,12 +51,12 @@ export function bindQc(state) {
     summary.innerHTML = `<div><strong>${items.length}</strong><span>Item perlu QC</span></div><div><strong>${pending}</strong><span>Menunggu review</span></div><div><strong>${remaining.toLocaleString('id-ID',{maximumFractionDigits:4})}</strong><span>Qty belum diajukan</span></div>`;
     if (!items.length) { list.innerHTML=''; listState.hidden=false; listState.textContent='Belum ada item QC. Item muncul setelah Pemesanan berstatus Closed.'; return; }
     listState.hidden=true;
-    list.innerHTML = '<div class="qc-table-wrap"><table class="qc-table"><thead><tr><th>Pengajuan / Material</th><th>Pesanan</th><th>Disetujui</th><th>Menunggu</th><th>Sisa</th><th>Status</th><th></th></tr></thead><tbody>' + items.map(item => {
+    list.innerHTML = '<div class="qc-table-wrap"><table class="qc-table"><thead><tr><th>Pengajuan / Material</th><th>Pesanan</th><th>Disetujui</th><th>Menunggu</th><th>Sisa</th><th>Status</th><th></th></tr></thead><tbody>' + items.map((item,index) => {
       const receipts=item.penerimaan||[], ordered=Number(item.qty_pesanan)||0, approved=Number(item.qty_disetujui)||0, pendingQty=Number(item.qty_menunggu)||0, available=Number(item.qty_tersedia)||0;
       const pct=ordered?Math.min(100,approved/ordered*100):0;
       const [statusLabel,statusClass]=available<=0?['Terpenuhi','closed']:pendingQty>0?['Menunggu review','wait']:['Perlu penerimaan','review'];
       
-      return '<tr><td class="qc-material-cell"><strong>'+esc(item.nama_item)+'</strong><small>'+esc(item.nomor_pengajuan||'Pemesanan')+' · '+esc(item.kategori_nama)+'</small><div class="qc-mini-progress"><span style="width:'+pct+'%"></span></div></td><td>'+ordered.toLocaleString('id-ID',{maximumFractionDigits:4})+' <small>'+esc(item.satuan)+'</small></td><td>'+approved.toLocaleString('id-ID',{maximumFractionDigits:4})+'</td><td>'+pendingQty.toLocaleString('id-ID',{maximumFractionDigits:4})+'</td><td><strong>'+available.toLocaleString('id-ID',{maximumFractionDigits:4})+'</strong> <small>'+esc(item.satuan)+'</small></td><td><span class="tag '+statusClass+'">'+statusLabel+'</span></td><td><button type="button" class="button secondary qc-detail-open" data-qc-detail="${items.indexOf(item)}">Detail</button></td></tr>';
+      return '<tr><td class="qc-material-cell"><strong>'+esc(item.nama_item)+'</strong><small>'+esc(item.nomor_pengajuan||'Pemesanan')+' · '+esc(item.kategori_nama)+'</small><div class="qc-mini-progress"><span style="width:'+pct+'%"></span></div></td><td>'+ordered.toLocaleString('id-ID',{maximumFractionDigits:4})+' <small>'+esc(item.satuan)+'</small></td><td>'+approved.toLocaleString('id-ID',{maximumFractionDigits:4})+'</td><td>'+pendingQty.toLocaleString('id-ID',{maximumFractionDigits:4})+'</td><td><strong>'+available.toLocaleString('id-ID',{maximumFractionDigits:4})+'</strong> <small>'+esc(item.satuan)+'</small></td><td><span class="tag '+statusClass+'">'+statusLabel+'</span></td><td><button type="button" class="button secondary qc-detail-open" data-qc-detail="'+index+'">Detail</button></td></tr>';
     }).join('')+'</tbody></table></div>';
   }
 
