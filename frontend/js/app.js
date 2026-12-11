@@ -178,7 +178,8 @@ function renderApp() {
   const renderer = MODULES[state.activeModule] || renderPengajuan;
   root.innerHTML = renderer(state);
   if (state.activeModule === 'admin') bindAdminMaster(state);
-  if (state.activeModule === 'pemesanan') bindPemesanan(state);\n  if (state.activeModule === 'qc') bindQc(state);
+  if (state.activeModule === 'pemesanan') bindPemesanan(state);
+  if (state.activeModule === 'qc') bindQc(state);
   if (state.activeModule === 'pengajuan') bindPengajuan(state);
 
   document.querySelectorAll('.nav button[data-module]').forEach((button) => {
