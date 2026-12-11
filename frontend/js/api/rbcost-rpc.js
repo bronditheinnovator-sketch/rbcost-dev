@@ -36,5 +36,6 @@ export const RBC_RPC = Object.freeze({
   CATAT_FOTO_PENERIMAAN_QC: 'rbcost_catat_foto_penerimaan_qc',
   PUTUSKAN_PENERIMAAN_QC: 'rbcost_putuskan_penerimaan_qc',
   CATAT_KETIDAKSESUAIAN_QC: 'rbcost_catat_ketidaksesuaian_qc',
-  PERBARUI_KETIDAKSESUAIAN_QC: 'rbcost_perbarui_ketidaksesuaian_qc'
+  PERBARUI_KETIDAKSESUAIAN_QC: 'rbcost_perbarui_ketidaksesuaian_qc',
+  CATAT_FOTO_KETIDAKSESUAIAN_QC: 'rbcost_catat_foto_ketidaksesuaian_qc'
 });
