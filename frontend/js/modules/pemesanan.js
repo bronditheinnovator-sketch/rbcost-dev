@@ -157,6 +157,35 @@ export function bindPemesanan(state) {
     `;
   }
 
+  async function handleOrderReviewAction(action) {
+    if (!activeOrderId) return;
+    let reason = '';
+    if (action === 'kembalikan') {
+      reason = window.prompt('Alasan mengembalikan Pemesanan (minimal 3 karakter):') || '';
+      if (reason.trim().length < 3) return;
+    } else if (action === 'tutup' && !window.confirm('Tutup Pemesanan ini? Statusnya akan menjadi Closed dan tidak dapat diubah melalui alur biasa.')) {
+      return;
+    }
+    const buttons = detailContent.querySelectorAll('[data-order-review-action]');
+    buttons.forEach(button => { button.disabled = true; });
+    try {
+      if (action === 'ajukan') {
+        await state.bridge.callRpc(RBC_RPC.AJUKAN_REVIEW_PEMESANAN, { p_pemesanan_id: activeOrderId });
+        showNotice('Pemesanan berhasil diajukan untuk review Approver.');
+      } else {
+        await state.bridge.callRpc(RBC_RPC.PUTUSKAN_REVIEW_PEMESANAN, {
+          p_pemesanan_id: activeOrderId, p_aksi: action, p_alasan: reason
+        });
+        showNotice(action === 'tutup' ? 'Pemesanan berhasil ditutup.' : 'Pemesanan dikembalikan ke Open.');
+      }
+      await openDetail(activeOrderId);
+      await refresh();
+    } catch (error) {
+      showNotice(error?.message || 'Status Pemesanan gagal diperbarui.');
+      buttons.forEach(button => { button.disabled = false; });
+    }
+  }
+
   function renderDetail(data) {
     activeOrderId = data.id;
     $('orderDetailTitle').textContent = data.nomor_pengajuan || 'Detail Pemesanan';
@@ -171,6 +200,14 @@ export function bindPemesanan(state) {
     const changes = items.flatMap(item => (item.perubahan_harga || []).map(change => ({ ...change, nama_item: item.nama_item })));
     const pendingChanges = changes.filter(change => change.status === 'menunggu');
     const completedChanges = changes.filter(change => change.status !== 'menunggu');
+    const proofKinds = new Set(proofs.map(proof => proof.jenis_bukti));
+    const allProofKindsPresent = PROOF_TYPES.every(([type]) => proofKinds.has(type));
+    const canSubmitReview = canPay && data.status === 'open' && paid + 0.005 >= total && allProofKindsPresent && !pendingChanges.length;
+    const reviewActionPanel = data.status === 'open' && canPay
+      ? `<section class="order-action-section order-review-action"><h3>Pengajuan Review</h3><p class="pr-muted">Pemesanan hanya dapat diajukan setelah pembayaran lunas, ketiga kategori bukti tersedia, dan tidak ada perubahan harga yang menunggu persetujuan.</p><button type="button" class="button" data-order-review-action="ajukan" ${canSubmitReview ? '' : 'disabled'}>Ajukan untuk Review</button></section>`
+      : data.status === 'need_review' && canApprovePrice
+        ? `<section class="order-action-section order-review-action"><h3>Review Pemesanan</h3><p class="pr-muted">Periksa nominal pembayaran dan bukti transaksi sebelum menutup Pemesanan.</p><div class="order-review-actions"><button type="button" class="button secondary" data-order-review-action="kembalikan">Kembalikan ke Pemohon</button><button type="button" class="button" data-order-review-action="tutup">Setujui &amp; Closed</button></div></section>`
+        : '';
     const isOrderOwner = data.pemohon_id && data.pemohon_id === state.profile?.user_id;
     const deleteOrderButton = $('orderDeleteButton');
     const mayDeleteThisOrder = canDeleteOrder && (activeRole !== 'pemohon' || isOrderOwner);
@@ -184,6 +221,7 @@ export function bindPemesanan(state) {
         <span>Pemohon: ${esc(data.nama_pemohon || data.email_pemohon || '-')}</span>
       </div>
       ${data.alasan_kembali ? `<p class="order-return-note"><strong>Catatan pengembalian:</strong> ${esc(data.alasan_kembali)}</p>` : ''}
+      ${reviewActionPanel}
       ${pendingChanges.length ? `<section class="order-price-approval-panel"><div class="order-price-approval-heading"><div><strong>Perlu Persetujuan</strong><span>${pendingChanges.length} perubahan harga menunggu keputusan</span></div><span class="tag wait">Menunggu</span></div>${pendingChanges.map(change => `<article class="order-price-approval-item"><div><strong>${esc(change.nama_item)}</strong><span>${money(change.subtotal_lama)} → ${money(change.subtotal_baru)}</span><p>${esc(change.alasan)}</p><small>Diajukan ${esc(change.diajukan_oleh || '')} · ${esc(dateLabel(change.dibuat_pada))}</small></div>${canApprovePrice ? `<div class="order-price-decision"><button type="button" class="button secondary order-price-decision-btn" data-change-id="${esc(change.id)}" data-decision="tolak">Tolak</button><button type="button" class="button order-price-decision-btn" data-change-id="${esc(change.id)}" data-decision="setujui">Setujui</button></div>` : ''}</article>`).join('')}</section>` : ''}
       <h3>Rincian item</h3>
       <div class="order-detail-table-wrap">
@@ -314,6 +352,11 @@ export function bindPemesanan(state) {
   });
 
   detailContent.addEventListener('click', async (event) => {
+    const reviewAction = event.target.closest('[data-order-review-action]');
+    if (reviewAction) {
+      await handleOrderReviewAction(reviewAction.dataset.orderReviewAction);
+      return;
+    }
     const paymentDelete = event.target.closest('.order-payment-delete');
     if (paymentDelete) {
       openActionDeleteDialog('payment', paymentDelete.dataset.paymentId, 'Hapus riwayat pembayaran?', 'Catatan akan ditandai dibatalkan. Total dibayar dan sisa tagihan dihitung ulang.');
