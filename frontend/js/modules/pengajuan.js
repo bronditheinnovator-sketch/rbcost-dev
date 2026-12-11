@@ -306,7 +306,7 @@ export function bindPengajuan(state) {
       </table></div>
       <div class="pr-detail-total"><span>Total pengajuan</span><strong>${money(request.total)}</strong></div>
       <section class="pr-detail-note"><h3>Catatan pengajuan</h3><p>${esc(request.catatan || request.catatan_pengajuan || 'Tidak ada catatan.')}</p></section>
-      ${request.catatan_keputusan || request.alasan_penolakan ? `<section class="pr-detail-note"><h3>Catatan keputusan</h3><p>${esc(request.catatan_keputusan || request.alasan_penolakan)}</p></section>` : ''}
+      ${request.alasan_pembatalan ? `<section class="pr-detail-note"><h3>Catatan pembatalan</h3><p>${esc(request.alasan_pembatalan)}</p></section>` : request.catatan_keputusan || request.alasan_penolakan ? `<section class="pr-detail-note"><h3>Catatan keputusan</h3><p>${esc(request.catatan_keputusan || request.alasan_penolakan)}</p></section>` : ''}
     `;
     const own = request.pemohon_id === state.profile?.user_id;
     const canDecide = request.status === 'menunggu' && canApprove && !own;
