@@ -2065,3 +2065,12 @@ h1 {
   .qc-detail-content .qc-record-form { grid-template-columns: 1fr; }
   .qc-detail-content .qc-record-form > small { grid-column: auto; }
 }
+
+
+.qc-issue-form { display:grid; gap:9px; margin-top:14px; padding:12px; border:1px dashed #c99b54; border-radius:9px; background:#fffdf8; }
+.qc-issue-form > strong { font-size:12px; }
+.qc-issue-fields { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; }
+.qc-issue-form input,.qc-issue-form select,.qc-issue-form textarea { width:100%; min-height:36px; padding:7px 9px; border:1px solid var(--line); border-radius:7px; background:#fff; }
+.qc-issue-form textarea { resize:vertical; }
+.qc-issue-form > small { color:var(--muted); font-size:10px; }
+@media(max-width:650px){.qc-issue-fields{grid-template-columns:1fr}}
