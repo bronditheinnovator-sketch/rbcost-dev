@@ -1932,3 +1932,71 @@ h1 {
     max-height: calc(100vh - 24px);
   }
 }
+
+
+/* Wide side-by-side Pemesanan detail with an inline proof preview */
+.order-detail-dialog.has-proof-preview {
+  width: min(1560px, 96vw);
+  max-width: 96vw;
+  max-height: 92vh;
+}
+.order-detail-dialog.has-proof-preview .order-detail-shell {
+  width: 100%;
+  max-height: 92vh;
+}
+.order-detail-dialog.has-proof-preview .order-detail-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(360px, .85fr);
+  align-items: stretch;
+  gap: 18px;
+  min-height: 0;
+}
+.order-detail-dialog.has-proof-preview .order-detail-content-pane {
+  width: auto;
+  max-height: calc(92vh - 110px);
+  min-width: 0;
+  overflow: auto;
+  padding-right: 10px;
+}
+.order-detail-dialog.has-proof-preview .order-proof-preview-panel {
+  position: relative;
+  inset: auto;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  min-height: 320px;
+  max-width: none;
+  max-height: calc(92vh - 110px);
+  resize: none;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  background: #fff;
+  box-shadow: none;
+}
+.order-detail-dialog.has-proof-preview .order-proof-preview-head { flex-wrap: wrap; }
+.order-detail-dialog.has-proof-preview .order-proof-preview-drag-handle {
+  cursor: default;
+  touch-action: auto;
+}
+.order-detail-dialog.has-proof-preview .order-proof-preview-body {
+  min-height: 0;
+  max-height: none;
+  height: auto;
+  flex: 1 1 auto;
+}
+.order-detail-dialog.has-proof-preview .order-proof-preview-media { min-height: 0; }
+@media (max-width: 900px) {
+  .order-detail-dialog.has-proof-preview {
+    width: calc(100vw - 20px);
+    max-width: calc(100vw - 20px);
+  }
+  .order-detail-dialog.has-proof-preview .order-detail-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(260px, auto) minmax(320px, 52vh);
+    gap: 12px;
+  }
+  .order-detail-dialog.has-proof-preview .order-detail-content-pane { max-height: 42vh; }
+  .order-detail-dialog.has-proof-preview .order-proof-preview-panel { max-height: 52vh; }
+}
