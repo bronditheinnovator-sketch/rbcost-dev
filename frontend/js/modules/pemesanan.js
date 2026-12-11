@@ -104,6 +104,7 @@ export function bindPemesanan(state) {
               <th>Item</th>
               <th>Pemohon</th>
               <th class="order-board-money">Total Aktual</th>
+              <th class="order-board-money">Sisa Tagihan</th>
               <th>Status</th>
               <th class="order-board-action">Aksi</th>
             </tr>
@@ -113,6 +114,8 @@ export function bindPemesanan(state) {
               const statusInfo = STATUS[order.status] || { label: order.status, className: '' };
               const items = order.items || [];
               const total = items.reduce((sum, item) => sum + Number(item.subtotal || 0), 0);
+              const paid = Number(order.total_dibayar || 0);
+              const remaining = Math.max(0, total - paid);
               const itemPreview = items.length
                 ? `${items[0].nama_item || 'Item'}${items.length > 1 ? ` + ${items.length - 1} item lainnya` : ''}`
                 : 'Belum ada rincian item';
@@ -126,6 +129,7 @@ export function bindPemesanan(state) {
                   <td class="order-board-items" title="${esc(items.map((item) => item.nama_item).join(', '))}">${esc(itemPreview)}</td>
                   <td>${esc(order.nama_pemohon || order.email_pemohon || '-')}</td>
                   <td class="order-board-money"><strong>${money(total)}</strong></td>
+                  <td class="order-board-money order-board-remaining"><strong>${money(remaining)}</strong></td>
                   <td><span class="tag ${esc(statusInfo.className)}">${esc(statusInfo.label)}</span></td>
                   <td class="order-board-action"><button class="button secondary order-detail-open" type="button" data-order-id="${esc(order.id)}">Detail</button></td>
                 </tr>
