@@ -162,6 +162,9 @@ export function bindPemesanan(state) {
     const paid = Number(data.total_dibayar || 0);
     const remaining = Math.max(0, total - paid);
     const statusInfo = STATUS[data.status] || { label: data.status, className: '' };
+    const changes = items.flatMap(item => (item.perubahan_harga || []).map(change => ({ ...change, nama_item: item.nama_item })));
+    const pendingChanges = changes.filter(change => change.status === 'menunggu');
+    const completedChanges = changes.filter(change => change.status !== 'menunggu');
     detailContent.innerHTML = `
       <div class="order-detail-meta">
         <span class="tag ${esc(statusInfo.className)}">${esc(statusInfo.label)}</span>
@@ -169,6 +172,7 @@ export function bindPemesanan(state) {
         <span>Pemohon: ${esc(data.nama_pemohon || data.email_pemohon || '-')}</span>
       </div>
       ${data.alasan_kembali ? `<p class="order-return-note"><strong>Catatan pengembalian:</strong> ${esc(data.alasan_kembali)}</p>` : ''}
+      ${pendingChanges.length ? `<section class="order-price-approval-panel"><div class="order-price-approval-heading"><div><strong>Perlu Persetujuan</strong><span>${pendingChanges.length} perubahan harga menunggu keputusan</span></div><span class="tag wait">Menunggu</span></div>${pendingChanges.map(change => `<article class="order-price-approval-item"><div><strong>${esc(change.nama_item)}</strong><span>${money(change.subtotal_lama)} → ${money(change.subtotal_baru)}</span><p>${esc(change.alasan)}</p><small>Diajukan ${esc(change.diajukan_oleh || '')} · ${esc(dateLabel(change.dibuat_pada))}</small></div>${canApprovePrice ? `<div class="order-price-decision"><button type="button" class="button secondary order-price-decision-btn" data-change-id="${esc(change.id)}" data-decision="tolak">Tolak</button><button type="button" class="button order-price-decision-btn" data-change-id="${esc(change.id)}" data-decision="setujui">Setujui</button></div>` : ''}</article>`).join('')}</section>` : ''}
       <h3>Rincian item</h3>
       <div class="order-detail-table-wrap">
         <table class="order-items-table">
@@ -183,11 +187,11 @@ export function bindPemesanan(state) {
               <td class="${difference > 0 ? 'order-delta-up' : difference < 0 ? 'order-delta-down' : ''}">${difference > 0 ? '+' : ''}${money(difference)}</td>
               <td class="order-item-subtotal"><strong>${money(item.subtotal)}</strong>${canPay && data.status === 'open' ? '<button type="button" class="order-price-edit" data-item-id="' + esc(item.id) + '" data-item-name="' + esc(item.nama_item) + '" data-subtotal="' + esc(item.subtotal) + '" aria-label="Edit subtotal ' + esc(item.nama_item) + '" title="Ajukan perubahan subtotal">✎</button>' : ''}</td>
             </tr>
-            ${(item.perubahan_harga || []).map(change => `<tr class="order-items-history"><td colspan="6"><div class="order-price-change-info"><span><strong>Perubahan ${esc(change.status)}</strong> · ${money(change.subtotal_lama)} → ${money(change.subtotal_baru)} · ${esc(change.alasan)} · ${esc(change.diajukan_oleh || '')} · ${esc(dateLabel(change.dibuat_pada))}</span>${change.status === 'menunggu' && canApprovePrice ? '<span class="order-price-decision"><button type="button" class="button secondary order-price-decision-btn" data-change-id="' + esc(change.id) + '" data-decision="tolak">Tolak</button><button type="button" class="button order-price-decision-btn" data-change-id="' + esc(change.id) + '" data-decision="setujui">Setujui</button></span>' : ''}</div></td></tr>`).join('')}
-            ${(item.riwayat_harga || []).map(h => `<tr class="order-items-history"><td colspan="6">Riwayat harga: ${money(h.harga_lama)} → ${money(h.harga_baru)} · ${esc(h.alasan)} · ${esc(h.diubah_oleh || '')} · ${esc(dateLabel(h.dibuat_pada))}</td></tr>`).join('')}`;
+`;
           }).join('')}</tbody>
         </table>
       </div>
+      ${completedChanges.length ? `<details class="order-price-history"><summary>Riwayat perubahan harga (${completedChanges.length})</summary><div>${completedChanges.map(change => `<p><strong>${esc(change.nama_item)}</strong> · ${change.status === 'disetujui' ? 'Disetujui' : 'Ditolak'} · ${money(change.subtotal_lama)} → ${money(change.subtotal_baru)} · ${esc(change.alasan)} · ${esc(dateLabel(change.diputuskan_pada || change.dibuat_pada))}</p>`).join('')}</div></details>` : ''}
       <div class="order-detail-totals"><div><span>Total transaksi</span><strong>${money(total)}</strong></div><div><span>Total dibayar</span><strong>${money(paid)}</strong></div><div><span>Sisa tagihan</span><strong>${money(remaining)}</strong></div></div>
       ${canPay && data.status === 'open' ? `
         <section class="order-action-section">
