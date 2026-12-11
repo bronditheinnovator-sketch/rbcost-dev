@@ -4,7 +4,7 @@ import { RBC_RPC } from './api/rbcost-rpc.js';
 import { renderPengajuan, bindPengajuan } from './modules/pengajuan.js';
 import { renderPemesanan, bindPemesanan } from './modules/pemesanan.js';
 import { renderQc, bindQc } from './modules/qc.js';
-import { renderBudgeting } from './modules/budgeting.js';
+import { renderBudgeting, bindBudgeting } from './modules/budgeting.js';
 import { renderKalkulator } from './modules/kalkulator.js';
 import { renderAdminMaster, bindAdminMaster } from './modules/admin-master.js';
 
@@ -183,6 +183,7 @@ function renderApp() {
   if (state.activeModule === 'pemesanan') bindPemesanan(state);
   if (state.activeModule === 'qc') bindQc(state);
   if (state.activeModule === 'pengajuan') bindPengajuan(state);
+  if (state.activeModule === 'budgeting') bindBudgeting(state);
 
   document.querySelectorAll('.nav button[data-module]').forEach((button) => {
     button.classList.toggle('active', button.dataset.module === state.activeModule);
