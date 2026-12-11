@@ -168,7 +168,8 @@ export function bindPemesanan(state) {
     const changes = items.flatMap(item => (item.perubahan_harga || []).map(change => ({ ...change, nama_item: item.nama_item })));
     const pendingChanges = changes.filter(change => change.status === 'menunggu');
     const completedChanges = changes.filter(change => change.status !== 'menunggu');
-    $('orderDeleteButton').hidden = !(canDeleteOrder && payments.length === 0);
+    const isOrderOwner = data.pemohon_id && data.pemohon_id === state.profile?.user_id;
+    $('orderDeleteButton').hidden = !(canDeleteOrder && (state.role !== 'pemohon' || isOrderOwner) && payments.length === 0);
     detailContent.innerHTML = `
       <div class="order-detail-meta">
         <span class="tag ${esc(statusInfo.className)}">${esc(statusInfo.label)}</span>
