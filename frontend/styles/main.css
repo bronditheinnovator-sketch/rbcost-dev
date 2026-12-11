@@ -1619,3 +1619,34 @@ h1 {
   .order-board-table th, .order-board-table td { padding: 5px 3px; }
   .order-board-action .button { padding: 3px 5px; font-size: 9px; }
 }
+
+
+/* Per-item subtotal edit and price-change approval */
+.order-item-subtotal { white-space: nowrap !important; }
+.order-price-edit {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: 5px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  vertical-align: middle;
+}
+.order-price-edit:hover { color: var(--green); border-color: var(--green); background: var(--bg); }
+.order-price-change-info { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.order-price-decision { display: inline-flex; gap: 6px; flex: 0 0 auto; }
+.order-price-decision .button { min-height: 26px; padding: 4px 8px; font-size: 10px; }
+#orderPriceEditForm { display: grid; gap: 14px; }
+#orderPriceEditForm .project-field { display: grid; gap: 6px; }
+#orderPriceEditForm textarea { width: 100%; resize: vertical; }
+@media (max-width: 560px) {
+  .order-price-edit { width: 22px; height: 22px; margin-left: 2px; }
+  .order-price-change-info { align-items: flex-start; }
+}
