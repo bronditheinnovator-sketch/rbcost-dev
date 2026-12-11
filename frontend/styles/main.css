@@ -719,3 +719,19 @@ h1 {
 @media (min-width: 560px) {
   .order-proof-file { grid-template-columns: minmax(0, 1fr); }
 }
+
+
+.order-proof-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(138px, 1fr));
+  gap: 10px;
+  width: 100%;
+  margin-top: 10px;
+}
+.order-proof-gallery .order-proof-file {
+  margin: 0;
+  min-width: 0;
+  align-content: start;
+}
+.order-proof-row > div { flex: 1; }
+.order-proof-row > .tag { flex: 0 0 auto; }
