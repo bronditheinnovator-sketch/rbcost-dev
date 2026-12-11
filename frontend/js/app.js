@@ -323,8 +323,7 @@ async function initApp() {
 let moduleSyncInProgress = false;
 window.setInterval(async () => {
   if (moduleSyncInProgress || !state.session || !state.profile || document.hidden || typeof state.refreshActiveModule !== 'function') return;
-  // Never replace an open dialog or a form while the user is interacting with it.
-  if (document.querySelector('dialog[open]')) return;
+  // Keep background detail dialogs fresh; pause only while an editable control is focused.
   const active = document.activeElement;
   if (active && (active.matches('input,textarea,select') || active.isContentEditable)) return;
   moduleSyncInProgress = true;
