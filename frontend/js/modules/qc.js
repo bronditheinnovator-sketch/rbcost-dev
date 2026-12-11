@@ -23,7 +23,7 @@ export function bindQc(state) {
   const $ = id => document.getElementById(id);
   const list = $('qcList'), listState = $('qcListState'), summary = $('qcSummary');
   const role = state.profile?.is_admin ? 'admin' : (state.activeRole || state.role);
-  const canRecord = role === 'qc' || role === 'admin';
+  const canRecord = role === 'pemohon' || role === 'admin';
   const canReview = role === 'approver' || role === 'admin';
   let items = [];
 
