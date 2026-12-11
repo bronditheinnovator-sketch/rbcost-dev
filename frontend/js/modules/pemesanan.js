@@ -313,7 +313,7 @@ export function bindPemesanan(state) {
           if (!stagedPreviewUrls.has(key)) stagedPreviewUrls.set(key, URL.createObjectURL(file));
           preview = '<iframe class="order-staged-preview-media order-staged-preview-pdf" src="' + stagedPreviewUrls.get(key) + '" title="Preview ' + esc(file.name) + '"></iframe>';
         }
-        return '<article class="order-staged-preview-card">' + preview + '<div class="order-staged-preview-caption"><span>' + esc(file.name) + '<small>' + (file.size / 1048576).toFixed(2) + ' MB</small></span><button type="button" class="button secondary order-staged-remove" data-type="' + type + '" data-index="' + index + '">Hapus</button></div></article>';
+        return '<article class="order-staged-preview-card">' + preview + '<div class="order-staged-preview-caption"><span>' + esc(file.name) + '<small>' + (file.size / 1048576).toFixed(2) + ' MB</small></span><button type="button" class="order-staged-remove-icon" data-type="' + type + '" data-index="' + index + '" aria-label="Hapus file" title="Hapus file">−</button></div></article>';
       }).join('') : '<span class="pr-muted">Belum ada file dipilih.</span>';
     });
     const countNode = detailContent.querySelector('#orderBatchCount');
