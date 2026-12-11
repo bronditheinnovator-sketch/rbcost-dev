@@ -1751,3 +1751,87 @@ h1 {
   .order-detail-header-actions { gap: 5px; }
   .order-item-subtotal-line { gap: 4px; }
 }
+
+
+/* Keep the price status and edit icon in fixed columns on every item row */
+.order-item-subtotal-line {
+  display: inline-grid;
+  grid-template-columns: max-content 88px 26px;
+  align-items: center;
+  justify-content: start;
+  column-gap: 7px;
+  min-height: 28px;
+  white-space: nowrap;
+}
+.order-price-item-status-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 88px;
+  min-width: 88px;
+  min-height: 20px;
+}
+.order-price-item-status {
+  box-sizing: border-box;
+  min-width: 72px;
+  min-height: 20px;
+  margin: 0;
+  padding: 3px 6px;
+  line-height: 14px;
+  text-align: center;
+  white-space: nowrap;
+}
+.order-item-subtotal-line .order-price-edit,
+.order-item-subtotal-line .order-price-edit-placeholder {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  margin: 0;
+}
+.order-item-subtotal-line .order-price-edit-placeholder { visibility: hidden; }
+
+/* Preview floats over the detail instead of squeezing the item table */
+.order-detail-dialog.has-proof-preview .order-detail-workspace {
+  display: block;
+  position: relative;
+}
+.order-detail-dialog.has-proof-preview .order-detail-content-pane {
+  width: 100%;
+  max-height: calc(90vh - 86px);
+  padding-right: 3px;
+}
+.order-detail-dialog.has-proof-preview .order-proof-preview-panel {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(44%, 520px);
+  min-width: 320px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 12px 34px rgba(15, 23, 42, .2);
+}
+.order-detail-dialog.has-proof-preview .order-detail-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.order-detail-dialog.has-proof-preview .order-items-table {
+  min-width: 880px;
+}
+@media (max-width: 760px) {
+  .order-item-subtotal-line { grid-template-columns: max-content 80px 24px; column-gap: 4px; }
+  .order-price-item-status-slot { width: 80px; min-width: 80px; }
+  .order-detail-dialog.has-proof-preview .order-proof-preview-panel {
+    top: 10px;
+    right: 10px;
+    bottom: 10px;
+    width: calc(100% - 20px);
+    min-width: 0;
+  }
+}
