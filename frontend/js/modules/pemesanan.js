@@ -122,6 +122,7 @@ export function bindPemesanan(state) {
           <tbody>
             ${filtered.map((order) => {
               const statusInfo = STATUS[order.status] || { label: order.status, className: '' };
+              const pendingPrice = Number(order.perubahan_harga_menunggu || 0);
               const items = order.items || [];
               const total = items.reduce((sum, item) => sum + Number(item.subtotal || 0), 0);
               const paid = Number(order.total_dibayar || 0);
@@ -140,7 +141,7 @@ export function bindPemesanan(state) {
                   <td>${esc(order.nama_pemohon || order.email_pemohon || '-')}</td>
                   <td class="order-board-money"><strong>${money(total)}</strong></td>
                   <td class="order-board-money order-board-remaining"><strong>${money(remaining)}</strong></td>
-                  <td><span class="tag ${esc(statusInfo.className)}">${esc(statusInfo.label)}</span></td>
+                  <td><div class="order-board-status"><span class="tag ${esc(statusInfo.className)}">${esc(statusInfo.label)}</span>${pendingPrice ? `<span class="order-price-pending-flag">${pendingPrice} perubahan harga menunggu</span>` : ""}</div></td>
                   <td class="order-board-action"><button class="button secondary order-detail-open" type="button" data-order-id="${esc(order.id)}">Detail</button></td>
                 </tr>
               `;
@@ -264,6 +265,9 @@ export function bindPemesanan(state) {
     list.innerHTML = '';
     try {
       orders = await state.bridge.callRpc(RBC_RPC.DAFTAR_PEMESANAN, { p_proyek_id: state.activeProjectId }) || [];
+      const priceSummary = await state.bridge.callRpc(RBC_RPC.RINGKASAN_PERUBAHAN_HARGA, { p_proyek_id: state.activeProjectId }) || [];
+      const pendingByOrder = new Map(priceSummary.map(row => [row.pemesanan_id, Number(row.jumlah_menunggu || 0)]));
+      orders = orders.map(order => ({ ...order, perubahan_harga_menunggu: pendingByOrder.get(order.id) || 0 }));
       renderList();
     } catch (error) {
       listState.hidden = false;
