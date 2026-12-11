@@ -1,4 +1,4 @@
-import { esc, formatRupiah } from '../shared.js';
+import { esc, formatRupiah, showNotice } from '../shared.js';
 import { RBC_RPC } from '../api/rbcost-rpc.js';
 
 const money = (value) => formatRupiah(Number(value) || 0);
@@ -11,6 +11,11 @@ const STATUS = {
   need_review: { label: 'Need Review', className: 'review' },
   closed: { label: 'Closed', className: 'closed' }
 };
+const PROOF_TYPES = [
+  ['dana_masuk', 'Bukti dana masuk'],
+  ['transfer_vendor', 'Bukti transfer vendor'],
+  ['kuitansi', 'Kuitansi']
+];
 
 export function renderPemesanan() {
   return `
@@ -25,6 +30,15 @@ export function renderPemesanan() {
     <div id="orderSummary" class="order-summary"></div>
     <div id="orderListState" class="box pr-list-state" aria-live="polite">Memuat Pemesanan...</div>
     <div id="orderList" class="order-list"></div>
+    <dialog id="orderDetailDialog" class="order-detail-dialog">
+      <div class="order-detail-shell">
+        <div class="order-detail-header">
+          <div><div class="eyebrow">Detail transaksi</div><h2 id="orderDetailTitle">Pemesanan</h2></div>
+          <button type="button" class="button secondary" id="orderDetailClose">Tutup</button>
+        </div>
+        <div id="orderDetailContent" aria-live="polite">Memuat detail...</div>
+      </div>
+    </dialog>
   `;
 }
 
@@ -35,7 +49,11 @@ export function bindPemesanan(state) {
   const list = $('orderList');
   const listState = $('orderListState');
   const summary = $('orderSummary');
+  const dialog = $('orderDetailDialog');
+  const detailContent = $('orderDetailContent');
   let orders = [];
+  let activeOrderId = null;
+  const canPay = state.role === 'pemohon' || state.role === 'admin';
 
   function renderList() {
     const query = ($('orderSearch')?.value || '').trim().toLowerCase();
@@ -83,14 +101,8 @@ export function bindPemesanan(state) {
           <div class="order-items">
             ${items.map((item) => `
               <div class="order-item">
-                <div>
-                  <strong>${esc(item.nama_item)}</strong>
-                  <span class="pr-muted">${esc(item.kategori_nama || '')} · ${esc(item.jenis_item || '')} · ${esc(item.qty)} ${esc(item.satuan)}</span>
-                </div>
-                <div class="order-item-price">
-                  <strong>${money(item.subtotal)}</strong>
-                  <span class="pr-muted">${money(item.harga_aktual)} / satuan</span>
-                </div>
+                <div><strong>${esc(item.nama_item)}</strong><span class="pr-muted">${esc(item.kategori_nama || '')} · ${esc(item.jenis_item || '')} · ${esc(item.qty)} ${esc(item.satuan)}</span></div>
+                <div class="order-item-price"><strong>${money(item.subtotal)}</strong><span class="pr-muted">${money(item.harga_aktual)} / satuan</span></div>
               </div>
             `).join('')}
           </div>
@@ -102,9 +114,81 @@ export function bindPemesanan(state) {
             </div>
             ${order.alasan_kembali ? `<p class="order-return-note"><strong>Catatan pengembalian:</strong> ${esc(order.alasan_kembali)}</p>` : ''}
           </div>
+          <div class="order-card-actions"><button class="button secondary order-detail-open" type="button" data-order-id="${esc(order.id)}">Lihat Detail & Transaksi</button></div>
         </article>
       `;
     }).join('');
+  }
+
+  function renderDetail(data) {
+    activeOrderId = data.id;
+    $('orderDetailTitle').textContent = data.nomor_pengajuan || 'Detail Pemesanan';
+    const items = data.items || [];
+    const payments = data.pembayaran || [];
+    const proofs = data.bukti || [];
+    const total = Number(data.total || 0);
+    const paid = Number(data.total_dibayar || 0);
+    const remaining = Math.max(0, total - paid);
+    const statusInfo = STATUS[data.status] || { label: data.status, className: '' };
+    detailContent.innerHTML = `
+      <div class="order-detail-meta">
+        <span class="tag ${esc(statusInfo.className)}">${esc(statusInfo.label)}</span>
+        <span>${esc(data.kode_proyek || '')} — ${esc(data.nama_proyek || '')}</span>
+        <span>Pemohon: ${esc(data.nama_pemohon || data.email_pemohon || '-')}</span>
+      </div>
+      ${data.alasan_kembali ? `<p class="order-return-note"><strong>Catatan pengembalian:</strong> ${esc(data.alasan_kembali)}</p>` : ''}
+      <h3>Rincian item</h3>
+      <div class="order-detail-table">
+        ${items.map(item => `
+          <div class="order-detail-row">
+            <div><strong>${esc(item.nama_item)}</strong><span class="pr-muted">${esc(item.qty)} ${esc(item.satuan)} · ${esc(item.kategori_nama || '')}</span></div>
+            <div><span class="pr-muted">Pengajuan: ${money(item.harga_pengajuan)}</span><strong>Aktual: ${money(item.harga_aktual)}</strong><span class="pr-muted">Subtotal: ${money(item.subtotal)}</span></div>
+          </div>
+          ${(item.riwayat_harga || []).map(h => `<div class="order-history-note">Perubahan harga: ${money(h.harga_lama)} → ${money(h.harga_baru)} · ${esc(h.alasan)} · ${esc(dateLabel(h.dibuat_pada))}</div>`).join('')}
+        `).join('')}
+      </div>
+      <div class="order-detail-totals"><div><span>Total transaksi</span><strong>${money(total)}</strong></div><div><span>Total dibayar</span><strong>${money(paid)}</strong></div><div><span>Sisa tagihan</span><strong>${money(remaining)}</strong></div></div>
+      <h3>Riwayat pembayaran</h3>
+      ${payments.length ? `<div class="order-history-list">${payments.map(p => `<div class="order-history-row"><div><strong>${money(p.jumlah)} ${p.dibatalkan ? '<span class="tag rejected">Dibatalkan</span>' : ''}</strong><span class="pr-muted">${esc(p.catatan || 'Tanpa catatan')} · ${esc(p.dibuat_oleh || '')}</span></div><span class="pr-muted">${esc(dateLabel(p.dibuat_pada))}</span></div>${p.dibatalkan && p.alasan_batal ? `<p class="order-history-note">${esc(p.alasan_batal)}</p>` : ''}`).join('')}</div>` : '<p class="pr-muted">Belum ada transaksi pembayaran.</p>'}
+      <h3>Bukti pembayaran <span class="pr-muted">(${proofs.length}/3)</span></h3>
+      <div class="order-proof-list">${PROOF_TYPES.map(([type,label]) => {
+        const proof = proofs.find(p => p.jenis_bukti === type);
+        return `<div class="order-proof-row"><div><strong>${esc(label)}</strong><span class="pr-muted">${proof ? esc(proof.nama_file) : 'Belum diunggah'}</span></div>${proof ? `<button type="button" class="button secondary order-proof-view" data-path="${esc(proof.storage_path)}">Lihat file</button>` : '<span class="tag wait">Belum ada</span>'}</div>`;
+      }).join('')}</div>
+      ${canPay && data.status === 'open' ? `
+        <section class="order-action-section">
+          <h3>Tambah transaksi pembayaran</h3>
+          <form id="orderPaymentForm" class="order-payment-form">
+            <label class="project-field"><span>Nominal pembayaran (Rp)</span><input name="jumlah" type="number" min="1" max="${remaining}" step="0.01" required placeholder="Contoh: 500000"></label>
+            <label class="project-field"><span>Catatan (opsional)</span><input name="catatan" maxlength="500" placeholder="Keterangan pembayaran"></label>
+            <button class="button" type="submit" ${remaining <= 0 ? 'disabled' : ''}>Simpan Pembayaran</button>
+          </form>
+          <h3>Unggah / ganti bukti</h3>
+          <div class="order-upload-grid">
+            ${PROOF_TYPES.map(([type,label]) => `
+              <form class="order-proof-form" data-proof-type="${type}">
+                <label class="project-field"><span>${esc(label)}</span><input name="file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" required></label>
+                <button class="button secondary" type="submit">Unggah</button>
+              </form>
+            `).join('')}
+          </div>
+          <p class="pr-muted">Format JPG, PNG, WebP, atau PDF. Maksimal 10 MB per file. Satu bukti aktif untuk setiap jenis.</p>
+        </section>
+      ` : '<p class="pr-muted">Mode lihat saja. Hanya Pemohon atau Admin dapat mencatat pembayaran dan mengunggah bukti saat status Open.</p>'}
+    `;
+    dialog.showModal();
+  }
+
+  async function openDetail(orderId) {
+    detailContent.textContent = 'Memuat detail Pemesanan...';
+    $('orderDetailTitle').textContent = 'Memuat...';
+    if (!dialog.open) dialog.showModal();
+    try {
+      const data = await state.bridge.callRpc(RBC_RPC.DETAIL_PEMESANAN, { p_pemesanan_id: orderId });
+      renderDetail(data);
+    } catch (error) {
+      detailContent.textContent = error?.message || 'Detail Pemesanan gagal dimuat.';
+    }
   }
 
   async function refresh() {
@@ -114,9 +198,7 @@ export function bindPemesanan(state) {
     listState.textContent = 'Mengambil data Pemesanan dari database...';
     list.innerHTML = '';
     try {
-      orders = await state.bridge.callRpc(RBC_RPC.DAFTAR_PEMESANAN, {
-        p_proyek_id: state.activeProjectId
-      }) || [];
+      orders = await state.bridge.callRpc(RBC_RPC.DAFTAR_PEMESANAN, { p_proyek_id: state.activeProjectId }) || [];
       renderList();
     } catch (error) {
       listState.hidden = false;
@@ -127,6 +209,94 @@ export function bindPemesanan(state) {
     }
   }
 
+  list.addEventListener('click', (event) => {
+    const button = event.target.closest('.order-detail-open');
+    if (button) openDetail(button.dataset.orderId);
+  });
+
+  detailContent.addEventListener('submit', async (event) => {
+    const form = event.target;
+    if (form.id === 'orderPaymentForm') {
+      event.preventDefault();
+      const submit = form.querySelector('button[type="submit"]');
+      const values = new FormData(form);
+      submit.disabled = true;
+      submit.textContent = 'Menyimpan...';
+      try {
+        await state.bridge.callRpc(RBC_RPC.TAMBAH_PEMBAYARAN, {
+          p_pemesanan_id: activeOrderId,
+          p_jumlah: Number(values.get('jumlah')),
+          p_catatan: String(values.get('catatan') || ''),
+          p_operation_id: crypto.randomUUID()
+        });
+        showNotice('Transaksi pembayaran berhasil disimpan.');
+        await openDetail(activeOrderId);
+        await refresh();
+      } catch (error) {
+        showNotice(error?.message || 'Pembayaran gagal disimpan.');
+        submit.disabled = false;
+        submit.textContent = 'Simpan Pembayaran';
+      }
+      return;
+    }
+
+    if (form.matches('.order-proof-form')) {
+      event.preventDefault();
+      const submit = form.querySelector('button[type="submit"]');
+      const file = form.querySelector('input[name="file"]')?.files?.[0];
+      const type = form.dataset.proofType;
+      if (!file) return;
+      if (file.size > 10485760) {
+        showNotice('Ukuran file melebihi 10 MB.');
+        return;
+      }
+      if (!['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(file.type)) {
+        showNotice('Format file harus JPG, PNG, WebP, atau PDF.');
+        return;
+      }
+      submit.disabled = true;
+      submit.textContent = 'Mengunggah...';
+      let uploadedPath = '';
+      try {
+        const safeName = file.name.replace(/[^A-Za-z0-9._-]/g, '_').slice(-100) || 'bukti';
+        uploadedPath = `${state.activeProjectId}/pemesanan/${activeOrderId}/${crypto.randomUUID()}-${safeName}`;
+        await state.bridge.uploadStorage(uploadedPath, file);
+        await state.bridge.callRpc(RBC_RPC.CATAT_BUKTI_PEMESANAN, {
+          p_pemesanan_id: activeOrderId,
+          p_jenis_bukti: type,
+          p_nama_file: file.name.slice(0, 255),
+          p_mime_type: file.type,
+          p_ukuran_byte: file.size,
+          p_storage_path: uploadedPath
+        });
+        showNotice('Bukti berhasil diunggah.');
+        await openDetail(activeOrderId);
+        await refresh();
+      } catch (error) {
+        showNotice(error?.message || 'Bukti gagal diunggah atau dicatat.');
+        submit.disabled = false;
+        submit.textContent = 'Unggah';
+      }
+    }
+  });
+
+  detailContent.addEventListener('click', async (event) => {
+    const button = event.target.closest('.order-proof-view');
+    if (!button) return;
+    button.disabled = true;
+    try {
+      const url = await state.bridge.createSignedStorageUrl(button.dataset.path, 300);
+      window.open(url, '_blank', 'noopener');
+    } catch (error) {
+      showNotice(error?.message || 'File bukti tidak dapat dibuka.');
+      button.disabled = false;
+    }
+  });
+
+  $('orderDetailClose')?.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog) dialog.close();
+  });
   $('orderRefresh')?.addEventListener('click', refresh);
   $('orderSearch')?.addEventListener('input', renderList);
   $('orderStatus')?.addEventListener('change', renderList);
