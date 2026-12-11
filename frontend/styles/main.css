@@ -2000,3 +2000,9 @@ h1 {
   .order-detail-dialog.has-proof-preview .order-detail-content-pane { max-height: 42vh; }
   .order-detail-dialog.has-proof-preview .order-proof-preview-panel { max-height: 52vh; }
 }
+
+
+/* Pemesanan review / closure actions */
+.order-review-action { display:flex; flex-direction:column; align-items:flex-start; gap:10px; }
+.order-review-actions { display:flex; flex-wrap:wrap; gap:8px; }
+@media (max-width:560px) { .order-review-actions { width:100%; flex-direction:column; } .order-review-actions .button { width:100%; } }
