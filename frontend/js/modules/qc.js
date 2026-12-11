@@ -4,6 +4,9 @@ import { RBC_RPC } from '../api/rbcost-rpc.js';
 const money = value => formatRupiah(Number(value) || 0);
 const dateLabel = value => value ? new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short'}).format(new Date(value)) : '-';
 const STATUS = { menunggu_review:['Menunggu review','wait'], disetujui:['Disetujui','closed'], dikembalikan:['Dikembalikan','rejected'], persetujuan_dibatalkan:['Persetujuan dibatalkan','cancelled'] };
+const ISSUE_TYPE = { jumlah_kurang:'Jumlah kurang', spesifikasi:'Spesifikasi tidak sesuai', rusak:'Barang rusak', salah_barang:'Barang salah', lainnya:'Lainnya' };
+const ISSUE_ACTION = { kirim_susulan:'Minta pengiriman susulan', penggantian:'Minta penggantian', retur:'Retur barang', potong_tagihan:'Potong tagihan', lainnya:'Lainnya' };
+const ISSUE_STATUS = { menunggu_vendor:['Menunggu vendor','wait'], dalam_proses:['Dalam proses','review'], selesai:['Selesai','closed'] };
 
 export function renderQc(state) {
   const role = state.profile?.is_admin ? 'admin' : (state.activeRole || state.role);
@@ -43,7 +46,10 @@ export function bindQc(state) {
       }).join('');
     const form=canRecord&&available>0?'<form class="qc-record-form" data-item-id="'+esc(item.pemesanan_item_id)+'"><label class="project-field"><span>Jumlah diterima (maks. '+available.toLocaleString('id-ID',{maximumFractionDigits:4})+' '+esc(item.satuan)+')</span><input name="qty" type="number" min="0.0001" max="'+available+'" step="0.0001" required></label><label class="project-field"><span>Catatan (opsional)</span><textarea name="catatan" rows="2" maxlength="1000" placeholder="Kondisi barang atau catatan penerimaan..."></textarea></label><label class="project-field"><span>Foto penerimaan (minimal 1)</span><input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple required></label><button type="submit" class="button">Simpan Penerimaan</button><small class="pr-muted">JPG, PNG, WebP · maks. 10 MB per foto</small></form>':'';
     const history=receipts.length?'<div class="qc-history"><strong>Riwayat penerimaan ('+receipts.length+')</strong><div class="qc-receipts">'+receiptHtml+'</div></div>':'<p class="pr-muted qc-no-history">Belum ada riwayat penerimaan.</p>';
-    return '<div class="qc-detail-meta"><span>Harga aktual: '+money(item.harga_aktual)+' / '+esc(item.satuan)+'</span><span>Nilai diterapkan: '+money(item.nilai_aktual_diterapkan)+'</span></div>'+form+history;
+    const issues=item.ketidaksesuaian||[];
+    const issueForm=canRecord&&available>0?'<form class="qc-issue-form" data-item-id="'+esc(item.pemesanan_item_id)+'"><strong>Catat ketidaksesuaian barang</strong><div class="qc-issue-fields"><label class="project-field"><span>Jumlah bermasalah ('+esc(item.satuan)+')</span><input name="qty" type="number" min="0.0001" max="'+available+'" step="0.0001" required></label><label class="project-field"><span>Jenis masalah</span><select name="jenis" required>'+Object.entries(ISSUE_TYPE).map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join('')+'</select></label><label class="project-field"><span>Tindak lanjut</span><select name="tindak_lanjut" required>'+Object.entries(ISSUE_ACTION).map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join('')+'</select></label></div><label class="project-field"><span>Catatan / detail ketidaksesuaian</span><textarea name="catatan" rows="2" minlength="3" maxlength="1000" placeholder="Contoh: 5 sak semen basah dan kemasan rusak..." required></textarea></label><button type="submit" class="button secondary">Simpan Ketidaksesuaian</button><small class="pr-muted">Jumlah ini ditahan dari sisa penerimaan sampai tindak lanjut diselesaikan.</small></form>':'';
+    const issueHtml=issues.length?'<div class="qc-history"><strong>Ketidaksesuaian & tindak lanjut ('+issues.length+')</strong><div class="qc-receipts">'+issues.map(k=>{const [sl,sc]=ISSUE_STATUS[k.status]||['Status tidak dikenal',''];const canUpdate=(role==='pemohon'||canReview)&&k.status!=='selesai';return '<div class="qc-receipt"><div class="qc-receipt-top"><div><strong>'+Number(k.qty_bermasalah).toLocaleString('id-ID',{maximumFractionDigits:4})+' '+esc(item.satuan)+' · '+esc(ISSUE_TYPE[k.jenis]||k.jenis)+'</strong><small>'+esc(k.dicatat_oleh||'-')+' · '+dateLabel(k.dibuat_pada)+'</small></div><span class="tag '+sc+'">'+sl+'</span></div><p><b>Tindak lanjut:</b> '+esc(ISSUE_ACTION[k.tindak_lanjut]||k.tindak_lanjut)+'</p><p>'+esc(k.catatan)+'</p>'+(k.catatan_penyelesaian?'<p class="qc-return-note">Penyelesaian: '+esc(k.catatan_penyelesaian)+'</p>':'')+(canUpdate?'<div class="qc-actions">'+(k.status==='menunggu_vendor'?'<button type="button" class="button secondary" data-issue-action="dalam_proses" data-id="'+esc(k.id)+'">Tandai dalam proses</button>':'')+'<button type="button" class="button" data-issue-action="selesai" data-id="'+esc(k.id)+'">Tandai selesai</button></div>':'')+'</div>';}).join('')+'</div></div>':'<p class="pr-muted qc-no-history">Belum ada catatan ketidaksesuaian.</p>';
+    return '<div class="qc-detail-meta"><span>Harga aktual: '+money(item.harga_aktual)+' / '+esc(item.satuan)+'</span><span>Nilai diterapkan: '+money(item.nilai_aktual_diterapkan)+'</span></div>'+form+issueForm+history+issueHtml;
   }
 
   function render() {
@@ -92,6 +98,8 @@ export function bindQc(state) {
     detailDialog.showModal();
   });
   detailDialog.addEventListener('submit',async event=>{
+    const issueForm=event.target.closest('.qc-issue-form');
+    if(issueForm){event.preventDefault();const submit=issueForm.querySelector('button[type="submit"]');submit.disabled=true;try{await state.bridge.callRpc(RBC_RPC.CATAT_KETIDAKSESUAIAN_QC,{p_pemesanan_item_id:issueForm.dataset.itemId,p_qty_bermasalah:Number(issueForm.elements.qty.value),p_jenis:issueForm.elements.jenis.value,p_tindak_lanjut:issueForm.elements.tindak_lanjut.value,p_catatan:issueForm.elements.catatan.value.trim()});showNotice('Ketidaksesuaian tersimpan. Jumlah ditahan dari sisa penerimaan.');await refresh();}catch(error){showNotice(error?.message||'Ketidaksesuaian gagal disimpan.');submit.disabled=false;}return;}
     const form=event.target.closest('.qc-record-form'); if(!form)return; event.preventDefault();
     const submit=form.querySelector('button[type="submit"]'), qty=Number(form.elements.qty.value), files=Array.from(form.elements.photos.files||[]);
     if(!Number.isFinite(qty)||qty<=0||!files.length){showNotice('Jumlah dan minimal satu foto wajib diisi.');return;}
@@ -107,6 +115,8 @@ export function bindQc(state) {
   });
 
   detailDialog.addEventListener('click',async event=>{
+    const issueAction=event.target.closest('[data-issue-action]');
+    if(issueAction){const status=issueAction.dataset.issueAction;const note=status==='selesai'?window.prompt('Catatan penyelesaian (minimal 3 karakter):'):'';if(status==='selesai'&&(note===null||note.trim().length<3))return;issueAction.disabled=true;try{await state.bridge.callRpc(RBC_RPC.PERBARUI_KETIDAKSESUAIAN_QC,{p_ketidaksesuaian_id:issueAction.dataset.id,p_status:status,p_catatan_penyelesaian:note||''});showNotice(status==='selesai'?'Tindak lanjut ditandai selesai.':'Status tindak lanjut diperbarui.');await refresh();}catch(error){showNotice(error?.message||'Status tindak lanjut gagal diperbarui.');issueAction.disabled=false;}return;}
     const action=event.target.closest('[data-qc-action]');
     if(action&&canReview){
       const actionType=action.dataset.qcAction;
