@@ -141,7 +141,7 @@ export function bindPemesanan(state) {
                   <td>${esc(order.nama_pemohon || order.email_pemohon || '-')}</td>
                   <td class="order-board-money"><strong>${money(total)}</strong></td>
                   <td class="order-board-money order-board-remaining"><strong>${money(remaining)}</strong></td>
-                  <td><div class="order-board-status"><span class="tag ${esc(statusInfo.className)}">${esc(statusInfo.label)}</span>${pendingPrice ? `<span class="order-price-pending-flag">${pendingPrice} perubahan harga menunggu</span>` : ""}</div></td>
+                  <td><div class="order-board-status"><span class="tag ${esc(statusInfo.className)}">${esc(statusInfo.label)}</span>${pendingPrice ? `<span class="order-price-pending-flag" title="${pendingPrice} perubahan harga menunggu persetujuan" aria-label="${pendingPrice} perubahan harga menunggu persetujuan"><span aria-hidden="true">✎</span> ${pendingPrice}</span>` : ""}</div></td>
                   <td class="order-board-action"><button class="button secondary order-detail-open" type="button" data-order-id="${esc(order.id)}">Detail</button></td>
                 </tr>
               `;
