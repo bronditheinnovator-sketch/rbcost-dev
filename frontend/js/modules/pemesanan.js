@@ -100,34 +100,33 @@ export function bindPemesanan(state) {
       const total = items.reduce((sum, item) => sum + Number(item.subtotal || 0), 0);
       const paid = Number(order.total_dibayar || 0);
       const proofCount = Number(order.jumlah_bukti || 0);
+      const itemPreview = items.length
+        ? `${items[0].nama_item || 'Item'}${items.length > 1 ? ` + ${items.length - 1} item lainnya` : ''}`
+        : 'Belum ada rincian item';
       return `
-        <article class="box order-card">
-          <div class="order-card-head">
-            <div>
-              <div class="eyebrow">${esc(dateLabel(order.dibuat_pada))} · ${esc(order.nama_pemohon || order.email_pemohon || '')}</div>
-              <h2>${esc(order.nomor_pengajuan || 'Pemesanan')}</h2>
-              <span class="pr-muted">${esc(order.kode_proyek || '')} — ${esc(order.nama_proyek || '')}</span>
-            </div>
+        <details class="box order-card">
+          <summary class="order-card-summary">
+            <span class="order-summary-date">${esc(dateLabel(order.dibuat_pada))}</span>
+            <span class="order-summary-title"><strong>${esc(order.nomor_pengajuan || 'Pemesanan')}</strong><small>${esc(order.kode_proyek || '')} — ${esc(order.nama_proyek || '')}</small></span>
+            <span class="order-summary-items" title="${esc(items.map((item) => item.nama_item).join(', '))}">${esc(itemPreview)}</span>
             <span class="tag ${esc(statusInfo.className)}">${esc(statusInfo.label)}</span>
-          </div>
-          <div class="order-items">
-            ${items.map((item) => `
-              <div class="order-item">
-                <div><strong>${esc(item.nama_item)}</strong><span class="pr-muted">${esc(item.kategori_nama || '')} · ${esc(item.jenis_item || '')} · ${esc(item.qty)} ${esc(item.satuan)}</span></div>
-                <div class="order-item-price"><strong>${money(item.subtotal)}</strong><span class="pr-muted">${money(item.harga_aktual)} / satuan</span></div>
-              </div>
-            `).join('')}
-          </div>
-          <div class="order-card-foot">
-            <div class="order-metrics">
-              <div><span>Total transaksi</span><strong>${money(total)}</strong></div>
-              <div><span>Sudah dibayar</span><strong>${money(paid)}</strong></div>
-              <div><span>Bukti terunggah</span><strong>${proofCount} / 3</strong></div>
+            <span class="order-summary-total"><small>Total aktual</small><strong>${money(total)}</strong></span>
+            <span class="order-summary-chevron" aria-hidden="true">⌄</span>
+          </summary>
+          <div class="order-card-expanded">
+            <div class="order-card-meta"><span>Pemohon: ${esc(order.nama_pemohon || order.email_pemohon || '-')}</span><span>Sudah dibayar: ${money(paid)}</span><span>Bukti terunggah: ${proofCount} / 3</span></div>
+            <div class="order-items">
+              ${items.map((item) => `
+                <div class="order-item">
+                  <div><strong>${esc(item.nama_item)}</strong><span class="pr-muted">${esc(item.kategori_nama || '')} · ${esc(item.jenis_item || '')} · ${esc(item.qty)} ${esc(item.satuan)}</span></div>
+                  <div class="order-item-price"><strong>${money(item.subtotal)}</strong><span class="pr-muted">${money(item.harga_aktual)} / satuan</span></div>
+                </div>
+              `).join('')}
             </div>
             ${order.alasan_kembali ? `<p class="order-return-note"><strong>Catatan pengembalian:</strong> ${esc(order.alasan_kembali)}</p>` : ''}
+            <div class="order-card-actions"><button class="button secondary order-detail-open" type="button" data-order-id="${esc(order.id)}">Lihat Detail & Transaksi</button></div>
           </div>
-          <div class="order-card-actions"><button class="button secondary order-detail-open" type="button" data-order-id="${esc(order.id)}">Lihat Detail & Transaksi</button></div>
-        </article>
+        </details>
       `;
     }).join('');
   }
