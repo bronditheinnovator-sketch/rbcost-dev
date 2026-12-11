@@ -81,6 +81,22 @@ export function createSupabaseBridge(config = {}) {
       const { data, error } = await getClient().rpc(fnName, params);
       if (error) throw error;
       return data;
+    },
+
+    async uploadStorage(path, file) {
+      const { data, error } = await getClient().storage
+        .from(storageBucket)
+        .upload(path, file, { contentType: file.type, upsert: false });
+      if (error) throw error;
+      return data;
+    },
+
+    async createSignedStorageUrl(path, expiresIn = 300) {
+      const { data, error } = await getClient().storage
+        .from(storageBucket)
+        .createSignedUrl(path, expiresIn);
+      if (error) throw error;
+      return data.signedUrl;
     }
   };
 }
