@@ -79,6 +79,7 @@ export function bindPemesanan(state) {
   const canApprovePrice = activeRole === 'approver' || activeRole === 'admin';
   const canDeleteOrder = activeRole === 'pemohon' || activeRole === 'approver' || activeRole === 'admin';
   const canDeletePayment = activeRole === 'approver' || activeRole === 'admin';
+  const canDeleteProof = activeRole === 'pemohon' || activeRole === 'approver' || activeRole === 'admin';
   let priceEditItemId = null;
 
   function renderList() {
@@ -227,7 +228,7 @@ export function bindPemesanan(state) {
                 <div><strong>${esc(label)}</strong><span class="pr-muted">${categoryProofs.length ? categoryProofs.length + ' file' : 'Belum diunggah'}</span></div>
                 ${categoryProofs.length ? '<span class="tag">Tersedia</span>' : '<span class="tag wait">Belum ada</span>'}
               </div>
-              <div class="order-proof-gallery">${categoryProofs.map(proof => `<div class="order-proof-file"><span>${esc(proof.nama_file)}</span><div class="order-proof-file-actions"><button type="button" class="order-proof-view" data-path="${esc(proof.storage_path)}" data-mime="${esc(proof.mime_type || '')}" aria-label="Lihat ${esc(proof.nama_file)}">${String(proof.mime_type || '').startsWith('image/') ? '<span class="order-proof-thumb-placeholder">Memuat preview...</span>' : '<span class="order-proof-pdf-thumb"><strong>PDF</strong><small>Klik untuk buka</small></span>'}</button>${canPay && data.status === 'open' ? `<button type="button" class="order-proof-delete-icon" data-proof-id="${esc(proof.id)}" data-proof-name="${esc(proof.nama_file)}" aria-label="Hapus ${esc(proof.nama_file)}" title="Hapus bukti">−</button>` : ''}</div></div>`).join('')}${canPay && data.status === 'open' ? `<button type="button" class="order-proof-add" data-proof-type="${type}" aria-label="Tambah ${esc(label)}"><strong>+</strong><span>Tambah</span></button>` : ''}</div>
+              <div class="order-proof-gallery">${categoryProofs.map(proof => `<div class="order-proof-file"><span>${esc(proof.nama_file)}</span><div class="order-proof-file-actions"><button type="button" class="order-proof-view" data-path="${esc(proof.storage_path)}" data-mime="${esc(proof.mime_type || '')}" aria-label="Lihat ${esc(proof.nama_file)}">${String(proof.mime_type || '').startsWith('image/') ? '<span class="order-proof-thumb-placeholder">Memuat preview...</span>' : '<span class="order-proof-pdf-thumb"><strong>PDF</strong><small>Klik untuk buka</small></span>'}</button>${canDeleteProof && data.status === 'open' ? `<button type="button" class="order-proof-delete-icon" data-proof-id="${esc(proof.id)}" data-proof-name="${esc(proof.nama_file)}" aria-label="Hapus ${esc(proof.nama_file)}" title="Hapus bukti">−</button>` : ''}</div></div>`).join('')}${canPay && data.status === 'open' ? `<button type="button" class="order-proof-add" data-proof-type="${type}" aria-label="Tambah ${esc(label)}"><strong>+</strong><span>Tambah</span></button>` : ''}</div>
               ${canPay && data.status === 'open' ? `<input class="order-proof-input" data-proof-type="${type}" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" hidden><span class="order-proof-upload-status" data-upload-status="${type}" aria-live="polite"></span>` : ''}
             </div>
           </div>`;
@@ -451,6 +452,9 @@ export function bindPemesanan(state) {
     if (deleteButton) {
       const proofId = deleteButton.dataset.proofId;
       const proofName = deleteButton.dataset.proofName || 'file ini';
+      openActionDeleteDialog('proof', proofId, 'Hapus bukti transaksi?', 'File bukti akan dikeluarkan dari daftar aktif. Riwayat penghapusan dan alasannya tetap tercatat.');
+      return;
+      /* legacy confirmation flow retained temporarily */
       const confirmed = await askDeleteProofConfirmation(proofName);
       if (!confirmed) return;
       deleteButton.disabled = true;
@@ -497,10 +501,18 @@ export function bindPemesanan(state) {
         await state.bridge.callRpc(RBC_RPC.HAPUS_PEMESANAN, { p_pemesanan_id: pendingDeleteAction.id, p_alasan: reason });
         actionDeleteDialog.close(); pendingDeleteAction = null; dialog.close();
         showNotice('Pemesanan berhasil dihapus dari daftar aktif.');
-      } else {
+      } else if (pendingDeleteAction.type === 'payment') {
         await state.bridge.callRpc(RBC_RPC.HAPUS_RIWAYAT_PEMBAYARAN, { p_pembayaran_id: pendingDeleteAction.id, p_alasan: reason });
         actionDeleteDialog.close(); pendingDeleteAction = null;
         showNotice('Riwayat pembayaran berhasil dihapus/dibatalkan.');
+        await openDetail(activeOrderId);
+      } else if (pendingDeleteAction.type === 'proof') {
+        const result = await state.bridge.callRpc(RBC_RPC.HAPUS_BUKTI_PEMESANAN, { p_bukti_id: pendingDeleteAction.id, p_alasan: reason });
+        let storageWarning = '';
+        try { if (result?.storage_path) await state.bridge.removeStorage(result.storage_path); }
+        catch (storageError) { storageWarning = ' File fisik gagal dibersihkan dari Storage: ' + (storageError?.message || 'kesalahan tidak diketahui'); }
+        actionDeleteDialog.close(); pendingDeleteAction = null;
+        showNotice('Bukti transaksi berhasil dihapus.' + storageWarning);
         await openDetail(activeOrderId);
       }
       await refresh();
