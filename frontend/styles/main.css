@@ -1471,3 +1471,58 @@ h1 {
   .order-board-table th,
   .order-board-table td { padding: 9px 10px; }
 }
+
+
+/* Unified compact tables: Pengajuan board and Pemesanan item breakdown */
+.pr-board-table-wrap, .order-detail-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+.pr-board-table, .order-items-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.pr-board-table { min-width: 900px; }
+.order-items-table { min-width: 880px; }
+.pr-board-table th, .pr-board-table td,
+.order-items-table th, .order-items-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: middle;
+}
+.pr-board-table th, .order-items-table th {
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.pr-board-table tbody tr:last-child td,
+.order-items-table tbody tr:last-child td { border-bottom: 0; }
+.pr-board-table tbody tr:hover,
+.order-items-table tbody tr:hover { background: #fafcfb; }
+.pr-board-date { min-width: 120px; color: var(--muted); white-space: nowrap; }
+.pr-board-items { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-board-money { white-space: nowrap; }
+.pr-board-table .pr-actions { flex-wrap: nowrap; }
+.pr-board-table .button { padding: 6px 9px; font-size: 11px; white-space: nowrap; }
+.order-items-table td:first-child { min-width: 180px; }
+.order-items-table td:first-child strong,
+.order-items-table td:first-child small { display: block; }
+.order-items-table td:first-child small { margin-top: 3px; color: var(--muted); font-size: 10px; }
+.order-items-qty { white-space: nowrap; }
+.order-items-table td:nth-child(n+3) { white-space: nowrap; }
+.order-delta-up { color: #a33d35; font-weight: 700; }
+.order-delta-down { color: #187247; font-weight: 700; }
+.order-items-history td {
+  padding-top: 6px;
+  padding-bottom: 9px;
+  background: #fbfcfb;
+  color: var(--muted);
+  font-size: 10px;
+}
