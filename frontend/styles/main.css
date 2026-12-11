@@ -545,7 +545,7 @@ h1 {
 .order-card-actions { display:flex; justify-content:flex-end; margin-top:14px; }
 .order-detail-dialog {
   width:min(900px, calc(100vw - 28px)); max-width:900px; max-height:90vh; padding:0;
-  border:1px solid var(--line); border-radius:14px; color:var(--text); background:var(--surface);
+  border:1px solid var(--line); border-radius:14px; color:var(--ink); background:#fff;
   box-shadow:0 24px 80px rgba(0,0,0,.25);
 }
 .order-detail-dialog::backdrop { background:rgba(15,23,42,.58); }
