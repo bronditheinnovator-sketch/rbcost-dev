@@ -1158,3 +1158,87 @@ h1 {
 .order-proof-preview-body img.order-proof-preview-media { user-select: none; -webkit-user-drag: none; }
 .order-proof-preview-body.is-dragging { cursor: grabbing; }
 .order-proof-preview-body.is-dragging img.order-proof-preview-media { cursor: grabbing !important; }
+
+
+/* RBCost detail layout polish: remove empty proof-row space and prioritize payment entry */
+.order-proof-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+}
+.order-proof-row > div:first-child {
+  width: 100%;
+  flex: 1 1 auto;
+}
+.order-proof-row > .tag {
+  align-self: flex-start;
+  margin-top: 1px;
+}
+.order-payment-history-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+}
+.order-payment-history {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.order-payment-history th,
+.order-payment-history td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.order-payment-history th {
+  color: var(--muted);
+  background: var(--bg);
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.order-payment-history tbody tr:last-child td { border-bottom: 0; }
+.order-payment-history td small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 10px;
+}
+.order-payment-history .order-payment-time {
+  min-width: 118px;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 11px;
+}
+.order-payment-history .order-payment-amount {
+  text-align: right;
+  white-space: nowrap;
+  font-weight: 700;
+}
+.order-payment-cancel-reason { color: #ae413b !important; }
+.order-proof-preview-head {
+  align-items: flex-start;
+  padding: 8px 4px 12px;
+  gap: 12px;
+}
+.order-proof-preview-head > strong {
+  flex: 1 1 150px;
+  min-width: 120px;
+  padding: 3px 0 3px 4px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.order-proof-preview-tools { flex-wrap: wrap; }
+.order-proof-preview-body {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.order-proof-preview-body::-webkit-scrollbar { display: none; }
+@media (max-width: 560px) {
+  .order-payment-history { min-width: 520px; }
+  .order-proof-preview-head > strong { width: 100%; }
+}
