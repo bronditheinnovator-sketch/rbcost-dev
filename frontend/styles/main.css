@@ -963,3 +963,122 @@ h1 {
   }
   .order-proof-preview-media { min-height: 200px; }
 }
+
+
+/* RBCost proof gallery: equal thumbnail tiles and anchored remove control */
+.order-proof-gallery {
+  grid-template-columns: repeat(auto-fill, 96px);
+  grid-auto-rows: 1fr;
+  align-items: stretch;
+  gap: 7px;
+}
+.order-proof-gallery .order-proof-file {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 96px;
+  height: 104px;
+  box-sizing: border-box;
+  padding: 4px;
+  gap: 4px;
+  overflow: hidden;
+}
+.order-proof-gallery .order-proof-file-actions {
+  position: relative;
+  display: block;
+  width: 100%;
+  flex: 0 0 62px;
+}
+.order-proof-gallery .order-proof-view {
+  display: grid;
+  width: 100%;
+  height: 62px;
+  min-height: 62px;
+  border-radius: 5px;
+}
+.order-proof-gallery .order-proof-thumb,
+.order-proof-gallery .order-proof-thumb-placeholder,
+.order-proof-gallery .order-proof-pdf-thumb {
+  display: grid;
+  width: 100%;
+  height: 62px;
+  min-height: 62px;
+  object-fit: cover;
+}
+.order-proof-gallery .order-proof-file > span {
+  display: -webkit-box;
+  order: 2;
+  min-height: 0;
+  max-height: 26px;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 9px;
+  line-height: 1.25;
+}
+.order-proof-gallery .order-proof-delete-icon {
+  position: absolute;
+  z-index: 2;
+  top: 3px;
+  right: 3px;
+  flex: 0 0 21px;
+  width: 21px;
+  height: 21px;
+  padding: 0;
+  border: 1px solid #fff;
+  box-shadow: 0 1px 4px #0003;
+  font-size: 15px;
+}
+
+/* Proof full preview zoom controls */
+.order-proof-preview-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 0 0 auto;
+  gap: 5px;
+}
+.order-proof-preview-tools .button {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 4px 7px;
+  font-size: 11px;
+}
+.order-proof-preview-tools #orderProofZoomReset {
+  min-width: 48px;
+  font-variant-numeric: tabular-nums;
+}
+.order-proof-preview-tools .button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+.order-proof-preview-body {
+  display: block;
+  text-align: center;
+  overflow: auto;
+}
+.order-proof-preview-media {
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  margin: 0 auto;
+}
+.order-proof-preview-pdf {
+  width: 100%;
+  height: 100%;
+  min-height: 420px;
+}
+@media (max-width: 560px) {
+  .order-proof-preview-head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .order-proof-preview-tools {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}
