@@ -1685,3 +1685,31 @@ h1 {
   .order-price-approval-item { align-items: flex-start; flex-direction: column; }
   .order-price-approval-heading { align-items: flex-start; }
 }
+
+
+/* Inline Open status and pending price-change count */
+.order-board-status {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 5px;
+  white-space: nowrap;
+}
+.order-price-pending-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: none;
+  padding: 2px 5px;
+  border: 1px solid #ead9aa;
+  border-radius: 5px;
+  background: #fff8e8;
+  color: #8c5b0d;
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.order-price-pending-flag span {
+  font-size: 11px;
+  line-height: 1;
+}
