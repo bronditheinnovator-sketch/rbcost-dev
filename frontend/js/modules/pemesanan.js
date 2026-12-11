@@ -308,9 +308,11 @@ export function bindPemesanan(state) {
     }));
   }
 
-  async function openDetail(orderId) {
-    detailContent.textContent = 'Memuat detail Pemesanan...';
-    $('orderDetailTitle').textContent = 'Memuat...';
+  async function openDetail(orderId, silent = false) {
+    if (!silent) {
+      detailContent.textContent = 'Memuat detail Pemesanan...';
+      $('orderDetailTitle').textContent = 'Memuat...';
+    }
     if (!dialog.open) dialog.showModal();
     try {
       const data = await state.bridge.callRpc(RBC_RPC.DETAIL_PEMESANAN, { p_pemesanan_id: orderId });
@@ -320,7 +322,7 @@ export function bindPemesanan(state) {
       data.items = (data.items || []).map(item => ({ ...item, perubahan_harga: byItem.get(item.id) || [] }));
       renderDetail(data);
     } catch (error) {
-      detailContent.textContent = error?.message || 'Detail Pemesanan gagal dimuat.';
+      if (!silent) detailContent.textContent = error?.message || 'Detail Pemesanan gagal dimuat.';
     }
   }
 
@@ -338,6 +340,8 @@ export function bindPemesanan(state) {
       const pendingByOrder = new Map(priceSummary.map(row => [row.pemesanan_id, Number(row.jumlah_menunggu || 0)]));
       orders = orders.map(order => ({ ...order, perubahan_harga_menunggu: pendingByOrder.get(order.id) || 0 }));
       renderList();
+      // Refresh the open detail popup without showing a loading state.
+      if (dialog.open && activeOrderId) await openDetail(activeOrderId, true);
     } catch (error) {
       listState.hidden = false;
       listState.textContent = error?.message || 'Data Pemesanan gagal dimuat.';
