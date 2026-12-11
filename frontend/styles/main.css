@@ -1082,3 +1082,79 @@ h1 {
     justify-content: flex-start;
   }
 }
+
+
+/* RBCost proof gallery: direct add/upload and custom delete confirmation */
+.order-proof-gallery .order-proof-add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 96px;
+  height: 104px;
+  box-sizing: border-box;
+  padding: 6px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--green);
+  cursor: pointer;
+}
+.order-proof-gallery .order-proof-add:hover {
+  border-color: var(--green);
+  background: #edf5ef;
+}
+.order-proof-gallery .order-proof-add:disabled {
+  opacity: .55;
+  cursor: wait;
+}
+.order-proof-add strong { font-size: 28px; font-weight: 400; line-height: 1; }
+.order-proof-add span { color: var(--muted); font-size: 10px; }
+.order-proof-upload-status {
+  grid-column: 1 / -1;
+  min-height: 16px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.order-proof-add.is-uploading strong { animation: proof-upload-pulse 1s ease-in-out infinite alternate; }
+@keyframes proof-upload-pulse { to { opacity: .35; } }
+
+.order-proof-delete-dialog {
+  width: min(440px, calc(100vw - 32px));
+  max-width: 440px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: var(--ink);
+  background: #fff;
+  box-shadow: 0 24px 70px rgba(0,0,0,.25);
+}
+.order-proof-delete-dialog::backdrop { background: rgba(15,23,42,.58); backdrop-filter: blur(2px); }
+.order-proof-delete-content { padding: 22px; }
+.order-proof-delete-heading { display: flex; align-items: flex-start; gap: 12px; }
+.order-proof-delete-heading h2 { margin: 0; font-size: 17px; }
+.order-proof-delete-heading p { margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.order-proof-delete-symbol {
+  display: grid;
+  place-items: center;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #fff2d5;
+  color: #8c5b0d;
+  font-weight: 800;
+}
+.order-proof-delete-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px; }
+@media (max-width: 480px) {
+  .order-proof-delete-content { padding: 18px; }
+  .order-proof-delete-actions { flex-direction: column-reverse; }
+  .order-proof-delete-actions .button { width: 100%; }
+}
+
+/* Drag-to-pan for zoomed proof images */
+.order-proof-preview-body { cursor: default; user-select: none; }
+.order-proof-preview-body img.order-proof-preview-media { user-select: none; -webkit-user-drag: none; }
+.order-proof-preview-body.is-dragging { cursor: grabbing; }
+.order-proof-preview-body.is-dragging img.order-proof-preview-media { cursor: grabbing !important; }
