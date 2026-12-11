@@ -172,37 +172,32 @@ export function bindPengajuan(state) {
       list.innerHTML = '<div class="box pr-list-state">Belum ada pengajuan yang cocok dengan filter.</div>';
       return;
     }
-    list.innerHTML = filtered.map((r) => {
-      const own = r.pemohon_id === state.profile?.user_id;
-      const items = r.items || [];
-      const statusLabel = { menunggu: 'Menunggu', disetujui: 'Disetujui', ditolak: 'Ditolak', dibatalkan: 'Dibatalkan' }[r.status] || r.status;
-      const itemPreview = items.length
-        ? `${items[0].nama_item || 'Item'}${items.length > 1 ? ` + ${items.length - 1} item lainnya` : ''}`
-        : 'Belum ada rincian item';
-      const actions = r.status === 'menunggu' ? `
-        ${canApprove && !own ? `<button class="button primary pr-action" data-id="${esc(r.id)}" data-action="setujui">Setujui</button><button class="button pr-button-danger pr-action" data-id="${esc(r.id)}" data-action="tolak">Tolak</button>` : ''}
-        ${own ? `<button class="button secondary pr-action" data-id="${esc(r.id)}" data-action="batalkan">Batalkan</button>` : ''}
-      ` : '';
-      return `
-        <details class="box pr-card">
-          <summary class="pr-card-summary">
-            <span class="pr-summary-date">${esc(dateLabel(r.dibuat_pada))}</span>
-            <span class="pr-summary-title"><strong>${esc(r.nomor || 'Pengajuan')}</strong><small>${esc(r.nama_pemohon || r.email_pemohon || '')}</small></span>
-            <span class="pr-summary-items" title="${esc(items.map((i) => i.nama_item).join(', '))}">${esc(itemPreview)}</span>
-            <span class="tag ${r.status === 'menunggu' ? 'wait' : r.status === 'ditolak' ? 'rejected' : ''}">${esc(statusLabel)}</span>
-            <span class="pr-summary-total"><small>Subtotal</small><strong>${money(r.total)}</strong></span>
-            <span class="pr-summary-chevron" aria-hidden="true">⌄</span>
-          </summary>
-          <div class="pr-card-details">
-            <div class="pr-card-detail-meta"><span>Nomor: ${esc(r.nomor || '-')}</span><span>Pemohon: ${esc(r.nama_pemohon || r.email_pemohon || '-')}</span></div>
-            <div class="pr-item-list">${items.map((i) => `<div class="pr-item-line"><div><strong>${esc(i.nama_item)}</strong><span class="pr-muted">${esc(i.kategori_nama)} · ${esc(ITEM_TYPES[i.jenis_item] || i.jenis_item)} · ${esc(i.qty)} ${esc(i.satuan)}</span>${i.keterangan_pekerjaan ? `<span class="pr-muted">${esc(i.keterangan_pekerjaan)}</span>` : ''}</div><strong>${money(i.subtotal)}</strong></div>`).join('')}</div>
-            ${r.catatan ? `<p class="pr-muted">Catatan: ${esc(r.catatan)}</p>` : ''}
-            ${r.alasan_penolakan ? `<p class="pr-rejection-note"><strong>Alasan penolakan:</strong> ${esc(r.alasan_penolakan)}</p>` : ''}
-            <div class="pr-card-foot"><strong>Total ${money(r.total)}</strong><div class="pr-actions">${actions}</div></div>
-          </div>
-        </details>
-      `;
-    }).join('');
+    list.innerHTML = `
+      <div class="pr-board-table-wrap">
+        <table class="pr-board-table">
+          <thead><tr><th>Tanggal</th><th>No. Pengajuan</th><th>Pemohon</th><th>Item</th><th>Total Pengajuan</th><th>Status</th><th>Aksi</th></tr></thead>
+          <tbody>${filtered.map((r) => {
+            const own = r.pemohon_id === state.profile?.user_id;
+            const items = r.items || [];
+            const statusLabel = { menunggu: 'Menunggu', disetujui: 'Disetujui', ditolak: 'Ditolak', dibatalkan: 'Dibatalkan' }[r.status] || r.status;
+            const itemPreview = items.length ? `${items[0].nama_item || 'Item'}${items.length > 1 ? ` + ${items.length - 1} item lainnya` : ''}` : 'Belum ada item';
+            const actions = r.status === 'menunggu' ? `
+              ${canApprove && !own ? `<button class="button primary pr-action" data-id="${esc(r.id)}" data-action="setujui">Setujui</button><button class="button pr-button-danger pr-action" data-id="${esc(r.id)}" data-action="tolak">Tolak</button>` : ''}
+              ${own ? `<button class="button secondary pr-action" data-id="${esc(r.id)}" data-action="batalkan">Batalkan</button>` : ''}
+            ` : '<span class="pr-muted">—</span>';
+            return `<tr>
+              <td class="pr-board-date">${esc(dateLabel(r.dibuat_pada))}</td>
+              <td><strong>${esc(r.nomor || 'Pengajuan')}</strong></td>
+              <td>${esc(r.nama_pemohon || r.email_pemohon || '-')}</td>
+              <td class="pr-board-items" title="${esc(items.map(i => i.nama_item).join(', '))}">${esc(itemPreview)}</td>
+              <td class="pr-board-money"><strong>${money(r.total)}</strong></td>
+              <td><span class="tag ${r.status === 'menunggu' ? 'wait' : r.status === 'ditolak' ? 'rejected' : ''}">${esc(statusLabel)}</span></td>
+              <td><div class="pr-actions">${actions}</div></td>
+            </tr>`;
+          }).join('')}</tbody>
+        </table>
+      </div>`;
+
   }
 
   $('prNewButton')?.addEventListener('click', () => { formPanel.hidden = false; formPanel.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
