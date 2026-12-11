@@ -410,8 +410,9 @@ export function bindPemesanan(state) {
       image.style.height = 'auto';
     }
     if (reset) reset.textContent = Math.round(previewZoom * 100) + '%';
-    $('orderProofZoomOut').disabled = previewZoom <= 1;
-    $('orderProofZoomIn').disabled = previewZoom >= 3;
+    $('orderProofZoomOut').disabled = !image || previewZoom <= 1;
+    $('orderProofZoomIn').disabled = !image || previewZoom >= 3;
+    reset.disabled = !image || previewZoom === 1;
   }
 
   async function openProofPreview(button) {
