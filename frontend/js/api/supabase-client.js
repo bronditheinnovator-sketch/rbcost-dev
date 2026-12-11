@@ -91,6 +91,14 @@ export function createSupabaseBridge(config = {}) {
       return data;
     },
 
+    async removeStorage(path) {
+      const { data, error } = await getClient().storage
+        .from(storageBucket)
+        .remove([path]);
+      if (error) throw error;
+      return data;
+    },
+
     async createSignedStorageUrl(path, expiresIn = 300) {
       const { data, error } = await getClient().storage
         .from(storageBucket)
