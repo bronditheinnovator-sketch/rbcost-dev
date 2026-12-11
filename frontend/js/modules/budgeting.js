@@ -41,6 +41,15 @@ export function renderBudgeting(state) {
       <div class="budget-stat"><span>Komitmen</span><strong>—</strong></div>
       <div class="budget-stat"><span>Sisa Anggaran</span><strong>—</strong></div>
     </section>
+    <dialog id="budgetDetailDialog" class="budget-detail-dialog">
+      <div class="budget-detail-shell">
+        <header class="budget-detail-head">
+          <div><div class="eyebrow">Drill-down anggaran · LV3</div><h2 id="budgetDetailTitle">Detail kategori</h2><p id="budgetDetailSubtitle"></p></div>
+          <button type="button" class="button secondary" id="budgetDetailClose">Tutup</button>
+        </header>
+        <div id="budgetDetailContent" class="budget-detail-content">Pilih kategori untuk melihat detail.</div>
+      </div>
+    </dialog>
     <section class="box budget-panel">
       <div class="budget-panel-head">
         <div><h2>Rincian Anggaran</h2><p class="project-form-help">Indentasi dan tanda panah menunjukkan hubungan parent–subkategori.</p></div>
@@ -64,6 +73,8 @@ export function bindBudgeting(state) {
   const stateEl = $('budgetState');
   const treeEl = $('budgetTree');
   const summary = $('budgetSummary');
+  const detailDialog = $('budgetDetailDialog');
+  const detailContent = $('budgetDetailContent');
   let categories = [];
   render.collapsedLv1 = new Set();
   render.collapsedLv2 = new Set();
@@ -135,7 +146,7 @@ export function bindBudgeting(state) {
               : amount(item, 'sisa')
           };
           return `<tr class="budget-row-lv3" data-budget-parent-lv1="${currentLv1}" data-budget-parent-lv2="${lv2Key}" ${lv1Closed || lv2Closed ? 'hidden' : ''}>
-            <td><span class="budget-tree-branch" aria-hidden="true">↳</span><span class="budget-lv3-name">${esc(item.nama || 'Kategori tanpa nama')}</span><span class="budget-level-tag">LV3</span>${item.kode_akun ? `<small>Kode: ${esc(item.kode_akun)}</small>` : ''}</td>
+            <td><span class="budget-tree-branch" aria-hidden="true">↳</span><button class="budget-lv3-open" type="button" data-budget-detail="${esc(item.id)}" title="Lihat rincian item dan transaksi">${esc(item.nama || 'Kategori tanpa nama')}</button><span class="budget-level-tag">LV3</span>${item.kode_akun ? `<small>Kode: ${esc(item.kode_akun)}</small>` : ''}</td>
             <td>${money(values.budget)}</td><td>${money(values.aktual)}</td><td>${money(values.komitmen)}</td>
             <td class="${values.sisa < 0 ? 'budget-negative' : ''}"><strong>${money(values.sisa)}</strong></td>
           </tr>`;
@@ -192,7 +203,66 @@ export function bindBudgeting(state) {
     });
     render();
   });
+  async function openCategoryDetail(categoryId) {
+    detailDialog.showModal();
+    $('budgetDetailTitle').textContent = 'Memuat detail kategori...';
+    $('budgetDetailSubtitle').textContent = '';
+    detailContent.innerHTML = '<p class="pr-muted">Mengambil item RAB, komitmen Pemesanan, dan realisasi Aktual...</p>';
+    try {
+      const data = await state.bridge.callRpc(RBC_RPC.DETAIL_BUDGET_KATEGORI, { p_kategori_id: categoryId });
+      const category = data?.kategori || {};
+      const rabItems = data?.rab_items || [];
+      const transactions = data?.transaksi || [];
+      $('budgetDetailTitle').textContent = category.nama || 'Detail kategori';
+      $('budgetDetailSubtitle').textContent = [category.kelompok, category.subkelompok, category.kode_akun ? 'Kode: ' + category.kode_akun : ''].filter(Boolean).join(' · ');
+      const rabTotal = rabItems.reduce((sum, item) => sum + Number(item.nilai_total || 0), 0);
+      const transactionTotal = transactions.reduce((sum, item) => sum + Number(item.nilai_total || 0), 0);
+      const transactionActual = transactions.reduce((sum, item) => sum + Number(item.nilai_aktual || 0), 0);
+      const transactionCommitment = transactions.reduce((sum, item) => sum + Number(item.nilai_komitmen || 0), 0);
+      const date = value => value ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(value)) : '-';
+      const statusLabel = value => ({ open: 'Open', need_review: 'Need Review', closed: 'Closed' }[value] || value || '-');
+      const statusClass = value => ({ open: 'wait', need_review: 'review', closed: 'closed' }[value] || '');
+      detailContent.innerHTML = `
+        <section class="budget-detail-summary">
+          <div><span>Budget kategori</span><strong>${money(category.nilai_budget)}</strong></div>
+          <div><span>Aktual kategori</span><strong>${money(category.nilai_aktual)}</strong></div>
+          <div><span>Komitmen kategori</span><strong>${money(category.nilai_komitmen)}</strong></div>
+          <div><span>Sisa kategori</span><strong>${money(category.sisa)}</strong></div>
+        </section>
+        <section class="budget-detail-section">
+          <div class="budget-detail-section-head"><div><h3>Item RAB</h3><p>Rincian penyusun budget awal kategori ini.</p></div><strong>${money(rabTotal)}</strong></div>
+          ${rabItems.length ? `<div class="budget-detail-table-wrap"><table class="budget-detail-table"><thead><tr><th>Nama item</th><th>Volume</th><th>Satuan</th><th>Nilai RAB</th></tr></thead><tbody>${rabItems.map(item => `<tr><td>${esc(item.nama_item)}</td><td>${Number(item.qty || 0).toLocaleString('id-ID')}</td><td>${esc(item.satuan || '-')}</td><td>${money(item.nilai_total)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="budget-detail-empty">Belum ada rincian item RAB yang tercatat untuk kategori ini.</p>'}
+        </section>
+        <section class="budget-detail-section">
+          <div class="budget-detail-section-head"><div><h3>Asal transaksi & pengeluaran</h3><p>Setiap baris berasal dari item Pemesanan yang terhubung ke LV3 ini.</p></div><strong>${money(transactionTotal)}</strong></div>
+          <div class="budget-detail-mini-totals"><span>Aktual tercatat <strong>${money(transactionActual)}</strong></span><span>Komitmen tersisa <strong>${money(transactionCommitment)}</strong></span></div>
+          ${transactions.length ? `<div class="budget-detail-transactions">${transactions.map(item => `
+            <article class="budget-detail-transaction">
+              <div class="budget-detail-transaction-head">
+                <div><strong>${esc(item.nama_item || 'Item tanpa nama')}</strong><small>${esc(item.nomor_pengajuan || 'Pengajuan')} · ${esc(item.nama_pemohon || 'Pemohon tidak diketahui')} · ${date(item.tanggal)}</small></div>
+                <span class="tag ${statusClass(item.status_pemesanan)}">${esc(statusLabel(item.status_pemesanan))}</span>
+              </div>
+              <div class="budget-detail-transaction-meta"><span>Qty: ${Number(item.qty || 0).toLocaleString('id-ID')} ${esc(item.satuan || '')}</span><span>Harga aktual: ${money(item.harga_aktual)}</span><span>Total item: <strong>${money(item.nilai_total)}</strong></span></div>
+              <div class="budget-detail-transaction-values"><span>Aktual <strong>${money(item.nilai_aktual)}</strong></span><span>Komitmen <strong>${money(item.nilai_komitmen)}</strong></span></div>
+              ${Number(item.perubahan_harga_menunggu || 0) ? `<p class="budget-detail-note">${item.perubahan_harga_menunggu} perubahan harga menunggu persetujuan.</p>` : ''}
+              ${(item.penerimaan || []).length ? `<details class="budget-detail-receipts"><summary>Riwayat QC / penerimaan (${item.penerimaan.length})</summary><div>${item.penerimaan.map(receipt => `<p><span class="tag ${receipt.status === 'disetujui' ? 'closed' : receipt.status === 'menunggu_review' ? 'wait' : 'rejected'}">${esc(receipt.status)}</span> ${Number(receipt.qty_diterima || 0).toLocaleString('id-ID')} ${esc(item.satuan || '')} · ${money(receipt.nilai)} · ${date(receipt.dibuat_pada)}${receipt.catatan ? ' · ' + esc(receipt.catatan) : ''}${receipt.alasan_kembali ? ' · Alasan: ' + esc(receipt.alasan_kembali) : ''}</p>`).join('')}</div></details>` : ''}
+            </article>`).join('')}</div>` : '<p class="budget-detail-empty">Belum ada transaksi Pemesanan yang terhubung ke kategori ini.</p>'}
+        </section>
+        <p class="budget-detail-footnote">Catatan: Aktual adalah nilai yang sudah diterapkan ke anggaran melalui persetujuan penerimaan QC. Komitmen adalah sisa nilai item Pemesanan yang belum dipindahkan ke Aktual. Pembayaran vendor tidak disamakan dengan realisasi biaya.</p>
+      `;
+    } catch (error) {
+      detailContent.innerHTML = `<p class="budget-detail-error">${esc(error?.message || 'Detail kategori gagal dimuat.')}</p>`;
+    }
+  }
+
+  $('budgetDetailClose')?.addEventListener('click', () => detailDialog.close());
+  detailDialog?.addEventListener('click', event => { if (event.target === detailDialog) detailDialog.close(); });
   treeEl.addEventListener('click', (event) => {
+    const detailButton = event.target.closest('[data-budget-detail]');
+    if (detailButton) {
+      openCategoryDetail(detailButton.dataset.budgetDetail);
+      return;
+    }
     const toggle = event.target.closest('[data-budget-toggle]');
     if (!toggle) return;
     const level = toggle.dataset.budgetToggle;
