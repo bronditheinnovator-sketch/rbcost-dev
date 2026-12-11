@@ -2099,3 +2099,42 @@ h1 {
   .budget-toolbar { align-items:flex-start; flex-direction:column; }
   .budget-stat strong { font-size:16px; }
 }
+
+
+/* Budgeting LV1 > LV2 > LV3 hierarchy */
+.budget-tree { display:grid; gap:10px; }
+.budget-lv1,.budget-lv2 { border:1px solid var(--line); border-radius:10px; background:#fff; overflow:hidden; }
+.budget-lv1 > summary,.budget-lv2 > summary {
+  display:flex; align-items:center; justify-content:space-between; gap:18px;
+  padding:13px 15px; cursor:pointer; list-style:none;
+}
+.budget-lv1 > summary::-webkit-details-marker,.budget-lv2 > summary::-webkit-details-marker { display:none; }
+.budget-lv1 > summary::before,.budget-lv2 > summary::before {
+  content:'›'; flex:0 0 12px; color:var(--muted); font-size:20px; line-height:1;
+  transform:rotate(0); transition:transform .15s ease;
+}
+.budget-lv1[open] > summary::before,.budget-lv2[open] > summary::before { transform:rotate(90deg); }
+.budget-lv1 > summary { background:#f7faf7; }
+.budget-lv2-list { display:grid; gap:8px; padding:0 12px 12px 26px; }
+.budget-lv2 > summary { padding:10px 12px; background:#fff; }
+.budget-node-title { display:grid; grid-template-columns:auto 1fr; align-items:center; gap:2px 8px; min-width:150px; flex:1; }
+.budget-node-title small { grid-row:1 / span 2; align-self:center; color:var(--green); font-size:9px; font-weight:800; letter-spacing:.06em; }
+.budget-node-title strong { font-size:13px; }
+.budget-node-title em { color:var(--muted); font-size:10px; font-style:normal; }
+.budget-node-values { display:grid; grid-template-columns:repeat(4,minmax(95px,1fr)); gap:12px; text-align:right; font-size:11px; font-variant-numeric:tabular-nums; }
+.budget-node-values > span:first-child::before { content:'Budget '; color:var(--muted); font-size:9px; }
+.budget-node-values > span:nth-child(2)::before { content:'Aktual '; color:var(--muted); font-size:9px; }
+.budget-node-values > span:nth-child(3)::before { content:'Komitmen '; color:var(--muted); font-size:9px; }
+.budget-node-values > strong::before { content:'Sisa '; color:var(--muted); font-size:9px; font-weight:500; }
+.budget-leaf-table-wrap { padding:0 10px 10px 28px; overflow-x:auto; }
+.budget-leaf-table-wrap .budget-table { min-width:700px; }
+.budget-leaf-table-wrap .budget-table td:first-child small { display:block; color:var(--muted); font-size:10px; }
+@media(max-width:900px) {
+  .budget-node-values { grid-template-columns:repeat(2,minmax(90px,1fr)); gap:5px 10px; }
+}
+@media(max-width:600px) {
+  .budget-lv1 > summary,.budget-lv2 > summary { align-items:flex-start; flex-direction:column; gap:8px; }
+  .budget-node-values { width:100%; }
+  .budget-lv2-list { padding-left:10px; }
+  .budget-leaf-table-wrap { padding-left:10px; }
+}
