@@ -1713,3 +1713,41 @@ h1 {
   font-size: 11px;
   line-height: 1;
 }
+
+
+/* Consistent inline alignment for subtotal, price status, and edit action */
+.order-item-subtotal-line {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 7px;
+  white-space: nowrap;
+  min-height: 26px;
+}
+.order-price-item-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 19px;
+  margin: 0;
+  padding: 2px 7px;
+  line-height: 1;
+  vertical-align: middle;
+}
+.order-price-item-status.status-disetujui { background: #eaf5ed; color: #287344; }
+.order-price-item-status.status-menunggu { background: #fff2d5; color: #8c5b0d; }
+.order-price-item-status.status-ditolak { background: #fdecec; color: #a33a3a; }
+.order-detail-header-actions { display: inline-flex; align-items: center; gap: 8px; }
+.order-payment-status-actions { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.order-payment-delete {
+  display: inline-grid; place-items: center; width: 22px; height: 22px;
+  border: 1px solid #e6caca; border-radius: 5px; background: #fff;
+  color: #a33a3a; font-size: 16px; line-height: 1; cursor: pointer;
+}
+.order-payment-delete:hover { background: #fdecec; border-color: #d99; }
+#orderActionDeleteForm { display: grid; gap: 14px; }
+#orderActionDeleteForm textarea { width: 100%; resize: vertical; }
+@media (max-width: 560px) {
+  .order-detail-header-actions { gap: 5px; }
+  .order-item-subtotal-line { gap: 4px; }
+}
