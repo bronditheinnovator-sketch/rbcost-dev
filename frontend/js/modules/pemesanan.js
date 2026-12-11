@@ -167,7 +167,7 @@ export function bindPemesanan(state) {
             <div>
               <strong>${esc(label)}</strong>
               <span class="pr-muted">${categoryProofs.length ? categoryProofs.length + ' file' : 'Belum diunggah'}</span>
-              ${categoryProofs.map(proof => `<div class="order-proof-file"><span>${esc(proof.nama_file)}</span><div class="order-proof-file-actions"><button type="button" class="button secondary order-proof-view" data-path="${esc(proof.storage_path)}">Lihat file</button>${canPay && data.status === 'open' ? `<button type="button" class="button pr-button-danger order-proof-delete" data-proof-id="${esc(proof.id)}" data-proof-name="${esc(proof.nama_file)}">Hapus</button>` : ''}</div></div>`).join('')}
+              ${categoryProofs.map(proof => `<div class="order-proof-file"><span>${esc(proof.nama_file)}</span><div class="order-proof-file-actions"><button type="button" class="order-proof-view" data-path="${esc(proof.storage_path)}" data-mime="${esc(proof.mime_type || '')}" aria-label="Lihat ${esc(proof.nama_file)}"><span class="order-proof-thumb-placeholder">Memuat preview...</span></button>${canPay && data.status === 'open' ? `<button type="button" class="order-proof-delete-icon" data-proof-id="${esc(proof.id)}" data-proof-name="${esc(proof.nama_file)}" aria-label="Hapus ${esc(proof.nama_file)}" title="Hapus bukti">−</button>` : ''}</div></div>`).join('')}
             </div>
             ${categoryProofs.length ? '<span class="tag">Tersedia</span>' : '<span class="tag wait">Belum ada</span>'}
           </div>`;
@@ -196,6 +196,25 @@ export function bindPemesanan(state) {
       ` : '<p class="pr-muted">Mode lihat saja. Hanya Pemohon atau Admin dapat mencatat pembayaran dan mengunggah bukti saat status Open.</p>'}
     `;
     if (!dialog.open) dialog.showModal();
+    hydrateProofGallery(proofs);
+  }
+
+  async function hydrateProofGallery(proofs) {
+    const imageProofs = proofs.filter(proof => String(proof.mime_type || '').startsWith('image/'));
+    await Promise.all(imageProofs.map(async proof => {
+      const button = Array.from(detailContent.querySelectorAll('.order-proof-view')).find(node => node.dataset.path === proof.storage_path);
+      if (!button) return;
+      try {
+        const url = await state.bridge.createSignedStorageUrl(proof.storage_path, 300);
+        const image = document.createElement('img');
+        image.className = 'order-proof-thumb';
+        image.src = url;
+        image.alt = proof.nama_file || 'Preview bukti';
+        button.replaceChildren(image);
+      } catch {
+        button.textContent = 'Preview tidak tersedia';
+      }
+    }));
   }
 
   async function openDetail(orderId) {
