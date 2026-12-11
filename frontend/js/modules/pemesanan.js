@@ -279,6 +279,39 @@ export function bindPemesanan(state) {
     if (button) openDetail(button.dataset.orderId);
   });
 
+  detailContent.addEventListener('click', async (event) => {
+    const edit = event.target.closest('.order-price-edit');
+    if (edit) {
+      priceEditItemId = edit.dataset.itemId;
+      $('orderPriceEditItemName').textContent = edit.dataset.itemName || 'Item Pemesanan';
+      $('orderPriceNewSubtotal').value = edit.dataset.subtotal || '';
+      $('orderPriceReason').value = '';
+      $('orderPriceEditDialog').showModal();
+      return;
+    }
+    const decision = event.target.closest('.order-price-decision-btn');
+    if (decision) {
+      const action = decision.dataset.decision;
+      const note = action === 'tolak' ? window.prompt('Alasan penolakan (minimal 3 karakter):') : '';
+      if (action === 'tolak' && (!note || note.trim().length < 3)) return;
+      decision.disabled = true;
+      try {
+        await state.bridge.callRpc(RBC_RPC.PUTUSKAN_PERUBAHAN_HARGA, { p_perubahan_id: decision.dataset.changeId, p_aksi: action, p_catatan: note || '' });
+        showNotice(action === 'setujui' ? 'Perubahan harga disetujui.' : 'Perubahan harga ditolak.');
+        await openDetail(activeOrderId); await refresh();
+      } catch (error) { showNotice(error?.message || 'Keputusan perubahan harga gagal disimpan.'); decision.disabled = false; }
+    }
+  });
+  $('orderPriceEditCancel')?.addEventListener('click', () => $('orderPriceEditDialog').close());
+  $('orderPriceEditForm')?.addEventListener('submit', async (event) => {
+    event.preventDefault(); const form = event.currentTarget; const submit = form.querySelector('button[type="submit"]'); const values = new FormData(form);
+    submit.disabled = true; submit.textContent = 'Mengirim...';
+    try {
+      await state.bridge.callRpc(RBC_RPC.AJUKAN_PERUBAHAN_HARGA, { p_pemesanan_item_id: priceEditItemId, p_subtotal_baru: Number(values.get('subtotal')), p_alasan: String(values.get('alasan') || '') });
+      $('orderPriceEditDialog').close(); showNotice('Perubahan subtotal dikirim untuk persetujuan Approver.'); await openDetail(activeOrderId); await refresh();
+    } catch (error) { showNotice(error?.message || 'Pengajuan perubahan harga gagal.'); }
+    finally { submit.disabled = false; submit.textContent = 'Ajukan untuk Persetujuan'; }
+  });
   detailContent.addEventListener('submit', async (event) => {
     const form = event.target;
     if (form.id === 'orderPaymentForm') {
