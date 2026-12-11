@@ -12,7 +12,7 @@ export function renderQc(state) {
     <h1>QC / Penerimaan Barang</h1>
     <p class="sub">Catat penerimaan bertahap untuk item Pemesanan yang sudah Closed. Nilai Aktual bertambah setelah Approver menyetujui penerimaan.</p>
     <div class="qc-toolbar"><div class="qc-summary" id="qcSummary">Memuat data QC...</div><button type="button" class="button secondary" id="qcRefresh">Muat Ulang</button></div>
-    <div class="qc-legend"><span>Peran aktif: <b>${esc(role)}</b></span><span>Upah dan Subkon PM tidak masuk QC.</span></div>
+    <div class="qc-legend"><span>Peran aktif: <b>${esc(role)}</b></span><span>Hanya item Material yang masuk QC.</span></div>
     <div id="qcListState" class="box pr-list-state" aria-live="polite">Memuat daftar QC...</div>
     <div id="qcList" class="qc-list"></div>`;
 }
