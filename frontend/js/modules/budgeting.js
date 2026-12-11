@@ -242,6 +242,7 @@ export function bindBudgeting(state) {
                 <div><strong>${esc(item.nama_item || 'Item tanpa nama')}</strong><small>${esc(item.nomor_pengajuan || 'Pengajuan')} · ${esc(item.nama_pemohon || 'Pemohon tidak diketahui')} · ${date(item.tanggal)}</small></div>
                 <span class="tag ${statusClass(item.status_pemesanan)}">${esc(statusLabel(item.status_pemesanan))}</span>
               </div>
+              ${item.dihapus_pada ? `<p class="budget-detail-deleted-warning">Pemesanan dihapus pada ${date(item.dihapus_pada)}. Alasan: ${esc(item.alasan_hapus || '-')}.</p>` : ''}
               <div class="budget-detail-transaction-meta"><span>Qty: ${Number(item.qty || 0).toLocaleString('id-ID')} ${esc(item.satuan || '')}</span><span>Harga aktual: ${money(item.harga_aktual)}</span><span>Total item: <strong>${money(item.nilai_total)}</strong></span></div>
               <div class="budget-detail-transaction-values"><span>Aktual <strong>${money(item.nilai_aktual)}</strong></span><span>Komitmen <strong>${money(item.nilai_komitmen)}</strong></span></div>
               ${Number(item.perubahan_harga_menunggu || 0) ? `<p class="budget-detail-note">${item.perubahan_harga_menunggu} perubahan harga menunggu persetujuan.</p>` : ''}
