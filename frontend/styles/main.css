@@ -2024,3 +2024,44 @@ h1 {
 .qc-row-panel .qc-record-form { grid-template-columns:minmax(110px,.65fr) minmax(160px,1.2fr) minmax(160px,1fr) auto; }
 @media(max-width:900px){.qc-table{min-width:760px}.qc-row-panel{width:min(620px,75vw)}}
 @media(max-width:620px){.qc-row-panel{width:min(520px,82vw)}.qc-row-panel .qc-record-form{grid-template-columns:1fr}}
+
+
+/* QC detail modal popup */
+.qc-detail-dialog {
+  width: min(900px, calc(100vw - 32px));
+  max-width: 900px;
+  max-height: min(88vh, 900px);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: var(--ink);
+  background: #fff;
+  box-shadow: 0 22px 70px rgba(15, 23, 42, .28);
+  overflow: hidden;
+}
+.qc-detail-dialog::backdrop { background: rgba(18, 32, 25, .48); backdrop-filter: blur(2px); }
+.qc-detail-shell { display: flex; flex-direction: column; max-height: min(88vh, 900px); }
+.qc-detail-head {
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;
+  padding: 18px 22px; border-bottom: 1px solid var(--line); background: #fbfdfb;
+}
+.qc-detail-head small { color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .08em; }
+.qc-detail-head h2 { margin: 3px 0 2px; font-size: 19px; }
+.qc-detail-head p { margin: 0; color: var(--muted); font-size: 11px; }
+.qc-detail-close {
+  flex: 0 0 auto; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 8px;
+  background: #fff; color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer;
+}
+.qc-detail-close:hover { color: var(--ink); background: var(--bg); }
+.qc-detail-content { overflow: auto; padding: 18px 22px 22px; }
+.qc-detail-content .qc-detail-meta { margin-bottom: 14px; font-size: 11px; }
+.qc-detail-content .qc-record-form { grid-template-columns: minmax(120px,.7fr) minmax(180px,1.2fr) minmax(180px,1fr) auto; }
+.qc-detail-content .qc-history { margin-top: 20px; }
+.qc-detail-open { padding: 6px 10px; font-size: 11px; white-space: nowrap; }
+@media(max-width:650px) {
+  .qc-detail-dialog { width: calc(100vw - 18px); max-height: 92vh; }
+  .qc-detail-shell { max-height: 92vh; }
+  .qc-detail-head,.qc-detail-content { padding-left: 14px; padding-right: 14px; }
+  .qc-detail-content .qc-record-form { grid-template-columns: 1fr; }
+  .qc-detail-content .qc-record-form > small { grid-column: auto; }
+}
