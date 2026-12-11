@@ -320,13 +320,16 @@ async function initApp() {
 }
 
 // Refresh the active module periodically so other users' changes appear without reload.
+let moduleSyncInProgress = false;
 window.setInterval(async () => {
-  if (!state.session || !state.profile || document.hidden || typeof state.refreshActiveModule !== 'function') return;
+  if (moduleSyncInProgress || !state.session || !state.profile || document.hidden || typeof state.refreshActiveModule !== 'function') return;
   // Never replace an open dialog or a form while the user is interacting with it.
   if (document.querySelector('dialog[open]')) return;
   const active = document.activeElement;
   if (active && (active.matches('input,textarea,select') || active.isContentEditable)) return;
-  await state.refreshActiveModule();
+  moduleSyncInProgress = true;
+  try { await state.refreshActiveModule(); }
+  finally { moduleSyncInProgress = false; }
 }, 10000);
 
 initApp();
