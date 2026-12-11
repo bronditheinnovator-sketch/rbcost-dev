@@ -324,12 +324,14 @@ export function bindPemesanan(state) {
     }
   }
 
-  async function refresh() {
-    $('orderRefresh').disabled = true;
-    $('orderRefresh').textContent = 'Memuat...';
-    listState.hidden = false;
-    listState.textContent = 'Mengambil data Pemesanan dari database...';
-    list.innerHTML = '';
+  async function refresh(silent = false) {
+    if (!silent) {
+      $('orderRefresh').disabled = true;
+      $('orderRefresh').textContent = 'Memuat...';
+      listState.hidden = false;
+      listState.textContent = 'Mengambil data Pemesanan dari database...';
+      list.innerHTML = '';
+    }
     try {
       orders = await state.bridge.callRpc(RBC_RPC.DAFTAR_PEMESANAN, { p_proyek_id: state.activeProjectId }) || [];
       const priceSummary = await state.bridge.callRpc(RBC_RPC.RINGKASAN_PERUBAHAN_HARGA, { p_proyek_id: state.activeProjectId }) || [];
@@ -340,10 +342,10 @@ export function bindPemesanan(state) {
       listState.hidden = false;
       listState.textContent = error?.message || 'Data Pemesanan gagal dimuat.';
     } finally {
-      $('orderRefresh').disabled = false;
-      $('orderRefresh').textContent = 'Muat Ulang';
+      if (!silent) { $('orderRefresh').disabled = false; $('orderRefresh').textContent = 'Muat Ulang'; }
     }
   }
+  state.refreshActiveModule = () => refresh(true);
 
   $('orderDeleteButton')?.addEventListener('click', () => openActionDeleteDialog('order', activeOrderId, 'Hapus Pemesanan?', 'Pemesanan hanya bisa dihapus jika belum memiliki riwayat pembayaran.'));
   list.addEventListener('click', (event) => {
