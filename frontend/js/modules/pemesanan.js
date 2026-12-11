@@ -36,7 +36,13 @@ export function renderPemesanan() {
           <div><div class="eyebrow">Detail transaksi</div><h2 id="orderDetailTitle">Pemesanan</h2></div>
           <button type="button" class="button secondary" id="orderDetailClose">Tutup</button>
         </div>
-        <div id="orderDetailContent" aria-live="polite">Memuat detail...</div>
+        <div class="order-detail-workspace">
+          <div id="orderDetailContent" class="order-detail-content-pane" aria-live="polite">Memuat detail...</div>
+          <aside id="orderProofPreviewPanel" class="order-proof-preview-panel" hidden>
+            <div class="order-proof-preview-head"><strong id="orderProofPreviewTitle">Preview bukti</strong><button type="button" class="button secondary" id="orderProofPreviewClose">Tutup preview</button></div>
+            <div id="orderProofPreviewBody" class="order-proof-preview-body"><span class="pr-muted">Pilih bukti untuk melihat preview.</span></div>
+          </aside>
+        </div>
       </div>
     </dialog>
   `;
@@ -389,19 +395,50 @@ export function bindPemesanan(state) {
     await openDetail(activeOrderId);
     await refresh();
   });
-  detailContent.addEventListener('click', async (event) => {
-    const button = event.target.closest('.order-proof-view');
-    if (!button) return;
-    button.disabled = true;
+  const previewPanel = $('orderProofPreviewPanel');
+  const previewBody = $('orderProofPreviewBody');
+  const previewTitle = $('orderProofPreviewTitle');
+
+  async function openProofPreview(button) {
+    const path = button.dataset.path;
+    const mime = button.dataset.mime || '';
+    const filename = button.closest('.order-proof-file')?.querySelector(':scope > span')?.textContent || 'Bukti pembayaran';
+    previewPanel.hidden = false;
+    dialog.classList.add('has-proof-preview');
+    previewTitle.textContent = filename;
+    previewBody.innerHTML = '<span class="pr-muted">Memuat preview...</span>';
     try {
-      const url = await state.bridge.createSignedStorageUrl(button.dataset.path, 300);
-      window.open(url, '_blank', 'noopener');
+      const url = await state.bridge.createSignedStorageUrl(path, 300);
+      if (mime.startsWith('image/')) {
+        const image = document.createElement('img');
+        image.className = 'order-proof-preview-media';
+        image.src = url;
+        image.alt = filename;
+        previewBody.replaceChildren(image);
+      } else if (mime === 'application/pdf') {
+        const frame = document.createElement('iframe');
+        frame.className = 'order-proof-preview-media order-proof-preview-pdf';
+        frame.src = url;
+        frame.title = filename;
+        previewBody.replaceChildren(frame);
+      } else {
+        previewBody.textContent = 'Format file ini belum mendukung preview.';
+      }
     } catch (error) {
-      showNotice(error?.message || 'File bukti tidak dapat dibuka.');
-      button.disabled = false;
+      previewBody.textContent = error?.message || 'File bukti tidak dapat dimuat.';
     }
+  }
+
+  detailContent.addEventListener('click', (event) => {
+    const button = event.target.closest('.order-proof-view');
+    if (button) openProofPreview(button);
   });
 
+  $('orderProofPreviewClose')?.addEventListener('click', () => {
+    previewPanel.hidden = true;
+    dialog.classList.remove('has-proof-preview');
+    previewBody.replaceChildren();
+  });
   $('orderDetailClose')?.addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', (event) => {
     if (event.target === dialog) dialog.close();
