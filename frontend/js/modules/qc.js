@@ -67,11 +67,13 @@ export function bindQc(state) {
     }).join('')+'</tbody></table></div>';
   }
 
-  async function refresh() {
-    listState.hidden=false; listState.textContent='Memuat daftar QC...';
+  async function refresh(silent = false) {
+    if (!silent) { listState.hidden=false; listState.textContent='Memuat daftar QC...'; }
     try { items=await state.bridge.callRpc(RBC_RPC.DAFTAR_QC,{p_proyek_id:state.activeProjectId})||[]; render(); if(detailDialog.open&&activeItemId){const current=items.find(x=>x.pemesanan_item_id===activeItemId);const content=detailDialog.querySelector('.qc-detail-content');if(current&&content)content.innerHTML=detailHtml(current);} }
     catch(error){ list.innerHTML=''; listState.hidden=false; listState.textContent=error?.message||'Daftar QC gagal dimuat.'; }
   }
+
+  state.refreshActiveModule = () => refresh(true);
 
   async function uploadPhotos(receiptId, files) {
     const failures=[];
