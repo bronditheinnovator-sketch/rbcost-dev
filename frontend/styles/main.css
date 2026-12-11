@@ -2074,3 +2074,28 @@ h1 {
 .qc-issue-form textarea { resize:vertical; }
 .qc-issue-form > small { color:var(--muted); font-size:10px; }
 @media(max-width:650px){.qc-issue-fields{grid-template-columns:1fr}}
+
+
+/* Budgeting module */
+.budget-toolbar, .budget-panel-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
+.budget-toolbar { margin:14px 0; }
+.budget-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-bottom:14px; }
+.budget-stat { display:grid; gap:5px; padding:14px 16px; border:1px solid var(--line); border-radius:10px; background:#fff; min-width:0; }
+.budget-stat span { color:var(--muted); font-size:11px; }
+.budget-stat strong { font-size:19px; overflow-wrap:anywhere; }
+.budget-panel h2 { margin:0; font-size:17px; }
+.budget-search { width:min(280px,100%); flex:0 0 260px; }
+.budget-search input { width:100%; min-height:40px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; }
+.budget-table { min-width:760px; }
+.budget-table td:not(:first-child), .budget-table th:not(:first-child) { text-align:right; white-space:nowrap; }
+.budget-category-meta { display:block; color:var(--muted); font-size:11px; margin-top:2px; }
+.budget-negative { color:#ae413b; }
+@media (max-width:760px) {
+  .budget-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .budget-panel-head { flex-direction:column; }
+  .budget-search { width:100%; flex:auto; }
+}
+@media (max-width:560px) {
+  .budget-toolbar { align-items:flex-start; flex-direction:column; }
+  .budget-stat strong { font-size:16px; }
+}
