@@ -180,7 +180,7 @@ export function bindPemesanan(state) {
               <td>${money(item.harga_pengajuan)}</td>
               <td><strong>${money(item.harga_aktual)}</strong></td>
               <td class="${difference > 0 ? 'order-delta-up' : difference < 0 ? 'order-delta-down' : ''}">${difference > 0 ? '+' : ''}${money(difference)}</td>
-              <td><strong>${money(item.subtotal)}</strong></td>
+              <td class="order-item-subtotal"><strong>${money(item.subtotal)}</strong>${canPay && data.status === 'open' ? '<button type="button" class="order-price-edit" data-item-id="' + esc(item.id) + '" data-item-name="' + esc(item.nama_item) + '" data-subtotal="' + esc(item.subtotal) + '" aria-label="Edit subtotal ' + esc(item.nama_item) + '" title="Ajukan perubahan subtotal">✎</button>' : ''}</td>
             </tr>
             ${(item.riwayat_harga || []).map(h => `<tr class="order-items-history"><td colspan="6">Riwayat harga: ${money(h.harga_lama)} → ${money(h.harga_baru)} · ${esc(h.alasan)} · ${esc(h.diubah_oleh || '')} · ${esc(dateLabel(h.dibuat_pada))}</td></tr>`).join('')}`;
           }).join('')}</tbody>
@@ -245,6 +245,10 @@ export function bindPemesanan(state) {
     if (!dialog.open) dialog.showModal();
     try {
       const data = await state.bridge.callRpc(RBC_RPC.DETAIL_PEMESANAN, { p_pemesanan_id: orderId });
+      const changes = await state.bridge.callRpc(RBC_RPC.DAFTAR_PERUBAHAN_HARGA, { p_pemesanan_id: orderId });
+      const byItem = new Map();
+      (changes || []).forEach(change => { if (!byItem.has(change.pemesanan_item_id)) byItem.set(change.pemesanan_item_id, []); byItem.get(change.pemesanan_item_id).push(change); });
+      data.items = (data.items || []).map(item => ({ ...item, perubahan_harga: byItem.get(item.id) || [] }));
       renderDetail(data);
     } catch (error) {
       detailContent.textContent = error?.message || 'Detail Pemesanan gagal dimuat.';
