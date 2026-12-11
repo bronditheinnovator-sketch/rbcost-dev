@@ -1557,3 +1557,65 @@ h1 {
   .pr-detail-heading, .pr-detail-content { padding-left: 16px; padding-right: 16px; }
   .pr-detail-actions { padding: 14px 16px; }
 }
+
+
+/* RBCost compact Pemesanan tables */
+.order-board-table {
+  min-width: 0;
+  table-layout: fixed;
+  font-size: 11px;
+}
+.order-board-table th,
+.order-board-table td { padding: 7px 8px; }
+.order-board-date { min-width: 0; width: 12%; white-space: normal; }
+.order-board-number { min-width: 0; width: 14%; overflow-wrap: anywhere; }
+.order-board-number small { max-width: 100%; }
+.order-board-items { max-width: none; width: 17%; }
+.order-board-table th:nth-child(4),
+.order-board-table td:nth-child(4) { width: 13%; }
+.order-board-money { white-space: normal; overflow-wrap: anywhere; }
+.order-board-table th:nth-child(5),
+.order-board-table td:nth-child(5),
+.order-board-table th:nth-child(6),
+.order-board-table td:nth-child(6) { width: 14%; }
+.order-board-remaining { color: var(--ink); }
+.order-board-table th:nth-child(7),
+.order-board-table td:nth-child(7) { width: 10%; }
+.order-board-action { width: 8%; }
+.order-board-action .button { min-height: 27px; padding: 4px 7px; }
+
+.order-items-table {
+  min-width: 0;
+  table-layout: fixed;
+  font-size: 11px;
+}
+.order-items-table th,
+.order-items-table td { padding: 7px 7px; }
+.order-items-table th:first-child,
+.order-items-table td:first-child { width: 22%; }
+.order-items-table th:nth-child(2),
+.order-items-table td:nth-child(2) { width: 9%; }
+.order-items-table th:nth-child(3),
+.order-items-table td:nth-child(3),
+.order-items-table th:nth-child(4),
+.order-items-table td:nth-child(4),
+.order-items-table th:nth-child(5),
+.order-items-table td:nth-child(5) { width: 15%; }
+.order-items-table th:nth-child(6),
+.order-items-table td:nth-child(6) { width: 24%; }
+.order-items-table td:first-child { min-width: 0; overflow-wrap: anywhere; }
+.order-items-table td:nth-child(n+3) { white-space: normal; overflow-wrap: anywhere; }
+.order-detail-table-wrap { overflow-x: hidden; }
+.order-items-table .order-items-history td { width: auto; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .order-board-table { min-width: 0; }
+  .order-board-table th, .order-board-table td { padding: 6px 5px; font-size: 10px; }
+  .order-items-table { font-size: 10px; }
+  .order-items-table th, .order-items-table td { padding: 6px 4px; }
+}
+@media (max-width: 560px) {
+  .order-table-wrap { overflow-x: hidden; }
+  .order-board-table { font-size: 9px; }
+  .order-board-table th, .order-board-table td { padding: 5px 3px; }
+  .order-board-action .button { padding: 3px 5px; font-size: 9px; }
+}
