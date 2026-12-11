@@ -1650,3 +1650,38 @@ h1 {
   .order-price-edit { width: 22px; height: 22px; margin-left: 2px; }
   .order-price-change-info { align-items: flex-start; }
 }
+
+
+/* Clear, compact price-change approval signals */
+.order-board-status { display: grid; justify-items: start; gap: 4px; }
+.order-price-pending-flag {
+  display: inline-block; max-width: 150px; color: #8c5b0d; background: #fff2d5;
+  border-radius: 5px; padding: 2px 5px; font-size: 9px; line-height: 1.3;
+}
+.order-price-approval-panel {
+  margin: 14px 0 18px; padding: 12px 14px; border: 1px solid #ead9aa;
+  border-radius: 10px; background: #fffdf7;
+}
+.order-price-approval-heading {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px;
+}
+.order-price-approval-heading > div { display: grid; gap: 2px; }
+.order-price-approval-heading > div > span { color: var(--muted); font-size: 11px; }
+.order-price-approval-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 9px 0; border-top: 1px solid #efe6d1;
+}
+.order-price-approval-main { display: grid; gap: 3px; }
+.order-price-approval-item p { margin: 0; color: var(--muted); font-size: 11px; }
+.order-price-approval-item small { color: var(--muted); font-size: 10px; }
+.order-price-item-status {
+  display: inline-block; margin-left: 5px; padding: 2px 5px; border-radius: 4px;
+  background: #fff2d5; color: #8c5b0d; font-size: 9px; vertical-align: middle;
+}
+.order-price-history { margin: 14px 0; border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; }
+.order-price-history summary { cursor: pointer; color: var(--muted); font-size: 11px; font-weight: 700; }
+.order-price-history p { margin: 8px 0 0; color: var(--muted); font-size: 11px; }
+@media (max-width: 560px) {
+  .order-price-approval-item { align-items: flex-start; flex-direction: column; }
+  .order-price-approval-heading { align-items: flex-start; }
+}
