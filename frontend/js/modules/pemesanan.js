@@ -176,7 +176,7 @@ export function bindPemesanan(state) {
         </section>
       ` : '<p class="pr-muted">Mode lihat saja. Hanya Pemohon atau Admin dapat mencatat pembayaran dan mengunggah bukti saat status Open.</p>'}
     `;
-    dialog.showModal();
+    if (!dialog.open) dialog.showModal();
   }
 
   async function openDetail(orderId) {
