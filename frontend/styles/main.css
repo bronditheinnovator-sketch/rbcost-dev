@@ -2160,3 +2160,15 @@ h1 {
 @media(max-width:760px) {
   .budget-hierarchy-table { min-width:760px; }
 }
+
+
+/* Budgeting hierarchy row toggles */
+.budget-toggle {
+  display:inline-grid; place-items:center; width:22px; height:22px; margin-right:6px;
+  padding:0; border:1px solid var(--line); border-radius:5px; background:#fff;
+  color:var(--green); font-size:13px; line-height:1; vertical-align:middle;
+}
+.budget-toggle:hover { background:var(--pale); }
+.budget-toggle-lv2 { width:19px; height:19px; margin-right:5px; font-size:11px; }
+.budget-row-lv2 .budget-toggle { margin-left:0; }
+.budget-hierarchy-table tr[hidden] { display:none; }
