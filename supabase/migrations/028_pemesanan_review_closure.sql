@@ -41,7 +41,7 @@ begin
   if coalesce(cardinality(v_missing),0)>0 then
     raise exception 'Bukti belum lengkap: %.', array_to_string(v_missing, ', ');
   end if;
-  if exists (select 1 from rbcost.perubahan_harga_item where pemesanan_id=p_pemesanan_id and status='menunggu') then
+  if exists (select 1 from rbcost.perubahan_harga_item c join rbcost.pemesanan_item i on i.id=c.pemesanan_item_id where i.pemesanan_id=p_pemesanan_id and c.status='menunggu') then
     raise exception 'Masih ada perubahan harga yang menunggu persetujuan.';
   end if;
 
