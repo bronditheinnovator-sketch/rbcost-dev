@@ -39,7 +39,7 @@ export function renderPemesanan() {
         <div class="order-detail-workspace">
           <div id="orderDetailContent" class="order-detail-content-pane" aria-live="polite">Memuat detail...</div>
           <aside id="orderProofPreviewPanel" class="order-proof-preview-panel" hidden>
-            <div class="order-proof-preview-head"><strong id="orderProofPreviewTitle">Preview bukti</strong><div class="order-proof-preview-tools"><button type="button" class="button secondary" id="orderProofZoomOut" aria-label="Perkecil" title="Perkecil">−</button><button type="button" class="button secondary" id="orderProofZoomReset" title="Reset zoom">100%</button><button type="button" class="button secondary" id="orderProofZoomIn" aria-label="Perbesar" title="Perbesar">+</button><button type="button" class="button secondary" id="orderProofPreviewClose">Tutup preview</button></div></div>
+            <div class="order-proof-preview-head"><div class="order-proof-preview-drag-handle" title="Geser panel preview"><span aria-hidden="true">⠿</span><strong id="orderProofPreviewTitle">Preview bukti</strong></div><div class="order-proof-preview-tools"><button type="button" class="button secondary" id="orderProofZoomOut" aria-label="Perkecil" title="Perkecil">−</button><button type="button" class="button secondary" id="orderProofZoomReset" title="Reset zoom">100%</button><button type="button" class="button secondary" id="orderProofZoomIn" aria-label="Perbesar" title="Perbesar">+</button><button type="button" class="button secondary" id="orderProofPreviewClose">Tutup preview</button></div></div>
             <div id="orderProofPreviewBody" class="order-proof-preview-body"><span class="pr-muted">Pilih bukti untuk melihat preview.</span></div>
           </aside>
         </div>
@@ -161,6 +161,7 @@ export function bindPemesanan(state) {
     $('orderDetailTitle').textContent = data.nomor_pengajuan || 'Detail Pemesanan';
     const items = data.items || [];
     const payments = data.pembayaran || [];
+    const activePayments = payments.filter(payment => !payment.dibatalkan);
     const proofs = data.bukti || [];
     const total = Number(data.total || 0);
     const paid = Number(data.total_dibayar || 0);
@@ -173,8 +174,8 @@ export function bindPemesanan(state) {
     const deleteOrderButton = $('orderDeleteButton');
     const mayDeleteThisOrder = canDeleteOrder && (activeRole !== 'pemohon' || isOrderOwner);
     deleteOrderButton.hidden = !mayDeleteThisOrder;
-    deleteOrderButton.disabled = payments.length > 0;
-    deleteOrderButton.title = payments.length > 0 ? 'Tidak bisa dihapus karena sudah memiliki riwayat pembayaran.' : 'Hapus Pemesanan ini';
+    deleteOrderButton.disabled = activePayments.length > 0;
+    deleteOrderButton.title = activePayments.length > 0 ? 'Batalkan atau hapus seluruh pembayaran aktif terlebih dahulu.' : 'Hapus Pemesanan ini';
     detailContent.innerHTML = `
       <div class="order-detail-meta">
         <span class="tag ${esc(statusInfo.className)}">${esc(statusInfo.label)}</span>
@@ -536,20 +537,48 @@ export function bindPemesanan(state) {
   let previewZoom = 1;
 
   let dragState = null;
+  const previewDragHandle = previewPanel.querySelector('.order-proof-preview-drag-handle');
+  previewDragHandle?.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || event.target.closest('button')) return;
+    const workspace = dialog.querySelector('.order-detail-workspace');
+    const panelRect = previewPanel.getBoundingClientRect();
+    const workspaceRect = workspace.getBoundingClientRect();
+    previewPanel.style.left = (panelRect.left - workspaceRect.left) + 'px';
+    previewPanel.style.top = (panelRect.top - workspaceRect.top) + 'px';
+    previewPanel.style.right = 'auto';
+    previewPanel.style.bottom = 'auto';
+    dragState = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, left: panelRect.left - workspaceRect.left, top: panelRect.top - workspaceRect.top };
+    previewDragHandle.classList.add('is-dragging');
+    previewDragHandle.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  });
+  previewDragHandle?.addEventListener('pointermove', event => {
+    if (!dragState || event.pointerId !== dragState.pointerId) return;
+    const workspace = dialog.querySelector('.order-detail-workspace');
+    const maxLeft = Math.max(0, workspace.clientWidth - previewPanel.offsetWidth);
+    const maxTop = Math.max(0, workspace.clientHeight - previewPanel.offsetHeight);
+    previewPanel.style.left = Math.min(maxLeft, Math.max(0, dragState.left + event.clientX - dragState.x)) + 'px';
+    previewPanel.style.top = Math.min(maxTop, Math.max(0, dragState.top + event.clientY - dragState.y)) + 'px';
+  });
+  const stopPanelDrag = () => { dragState = null; previewDragHandle?.classList.remove('is-dragging'); };
+  previewDragHandle?.addEventListener('pointerup', stopPanelDrag);
+  previewDragHandle?.addEventListener('pointercancel', stopPanelDrag);
+
+  let imageDragState = null;
   previewBody.addEventListener('pointerdown', event => {
     if (event.pointerType !== 'mouse' || previewZoom <= 1 || !event.target.closest('img.order-proof-preview-media')) return;
-    dragState = { x: event.clientX, y: event.clientY, left: previewBody.scrollLeft, top: previewBody.scrollTop };
+    imageDragState = { x: event.clientX, y: event.clientY, left: previewBody.scrollLeft, top: previewBody.scrollTop };
     previewBody.classList.add('is-dragging');
     previewBody.setPointerCapture(event.pointerId);
     event.preventDefault();
   });
   previewBody.addEventListener('pointermove', event => {
-    if (!dragState) return;
-    previewBody.scrollLeft = dragState.left - (event.clientX - dragState.x);
-    previewBody.scrollTop = dragState.top - (event.clientY - dragState.y);
+    if (!imageDragState) return;
+    previewBody.scrollLeft = imageDragState.left - (event.clientX - imageDragState.x);
+    previewBody.scrollTop = imageDragState.top - (event.clientY - imageDragState.y);
   });
   const stopPreviewDrag = () => {
-    dragState = null;
+    imageDragState = null;
     previewBody.classList.remove('is-dragging');
   };
   previewBody.addEventListener('pointerup', stopPreviewDrag);
@@ -576,6 +605,7 @@ export function bindPemesanan(state) {
     const mime = button.dataset.mime || '';
     const filename = button.closest('.order-proof-file')?.querySelector(':scope > span')?.textContent || 'Bukti pembayaran';
     previewPanel.hidden = false;
+    previewPanel.style.left = ''; previewPanel.style.top = ''; previewPanel.style.right = ''; previewPanel.style.bottom = '';
     dialog.classList.add('has-proof-preview');
     previewTitle.textContent = filename;
     previewZoom = 1;
