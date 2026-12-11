@@ -524,33 +524,7 @@ export function bindPemesanan(state) {
   const previewTitle = $('orderProofPreviewTitle');
   let previewZoom = 1;
 
-  // Let the preview float independently of the detail workspace/table.
-  dialog.appendChild(previewPanel);
-  let dragState = null;
-  const previewDragHandle = previewPanel.querySelector('.order-proof-preview-drag-handle');
-  previewDragHandle?.addEventListener('pointerdown', event => {
-    if (event.button !== 0 || event.target.closest('button')) return;
-    const rect = previewPanel.getBoundingClientRect();
-    previewPanel.style.left = rect.left + 'px';
-    previewPanel.style.top = rect.top + 'px';
-    previewPanel.style.right = 'auto';
-    previewPanel.style.bottom = 'auto';
-    dragState = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, left: rect.left, top: rect.top };
-    previewDragHandle.classList.add('is-dragging');
-    previewDragHandle.setPointerCapture(event.pointerId);
-    event.preventDefault();
-  });
-  previewDragHandle?.addEventListener('pointermove', event => {
-    if (!dragState || event.pointerId !== dragState.pointerId) return;
-    const maxLeft = Math.max(0, window.innerWidth - previewPanel.offsetWidth);
-    const maxTop = Math.max(0, window.innerHeight - previewPanel.offsetHeight);
-    previewPanel.style.left = Math.min(maxLeft, Math.max(0, dragState.left + event.clientX - dragState.x)) + 'px';
-    previewPanel.style.top = Math.min(maxTop, Math.max(0, dragState.top + event.clientY - dragState.y)) + 'px';
-  });
-  const stopPanelDrag = () => { dragState = null; previewDragHandle?.classList.remove('is-dragging'); };
-  previewDragHandle?.addEventListener('pointerup', stopPanelDrag);
-  previewDragHandle?.addEventListener('pointercancel', stopPanelDrag);
-
+  // Preview stays in the side-by-side detail workspace.
   let imageDragState = null;
   previewBody.addEventListener('pointerdown', event => {
     if (event.pointerType !== 'mouse' || previewZoom <= 1 || !event.target.closest('img.order-proof-preview-media')) return;
