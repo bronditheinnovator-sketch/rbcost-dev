@@ -160,8 +160,9 @@ export function bindPemesanan(state) {
         `).join('')}
       </div>
       <div class="order-detail-totals"><div><span>Total transaksi</span><strong>${money(total)}</strong></div><div><span>Total dibayar</span><strong>${money(paid)}</strong></div><div><span>Sisa tagihan</span><strong>${money(remaining)}</strong></div></div>
+      ${paymentBlock.trimEnd()}
       <h3>Riwayat pembayaran</h3>
-      ${payments.length ? `<div class="order-history-list">${payments.map(p => `<div class="order-history-row"><div><strong>${money(p.jumlah)} ${p.dibatalkan ? '<span class="tag rejected">Dibatalkan</span>' : ''}</strong><span class="pr-muted">${esc(p.catatan || 'Tanpa catatan')} · ${esc(p.dibuat_oleh || '')}</span></div><span class="pr-muted">${esc(dateLabel(p.dibuat_pada))}</span></div>${p.dibatalkan && p.alasan_batal ? `<p class="order-history-note">${esc(p.alasan_batal)}</p>` : ''}`).join('')}</div>` : '<p class="pr-muted">Belum ada transaksi pembayaran.</p>'}
+      ${payments.length ? `<div class="order-payment-history-wrap"><table class="order-payment-history"><thead><tr><th>Waktu</th><th>Keterangan</th><th>Nominal</th><th>Status</th></tr></thead><tbody>${payments.map(p => `<tr><td class="order-payment-time">${esc(dateLabel(p.dibuat_pada))}</td><td><strong>${esc(p.catatan || 'Tanpa catatan')}</strong><small>${esc(p.dibuat_oleh || '')}</small>${p.dibatalkan && p.alasan_batal ? `<small class="order-payment-cancel-reason">${esc(p.alasan_batal)}</small>` : ''}</td><td class="order-payment-amount">${money(p.jumlah)}</td><td>${p.dibatalkan ? '<span class="tag rejected">Dibatalkan</span>' : '<span class="tag closed">Tercatat</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="pr-muted">Belum ada transaksi pembayaran.</p>'}
       <h3>Bukti pembayaran <span class="pr-muted">(${new Set(proofs.map(p => p.jenis_bukti)).size}/3 kategori · ${proofs.length} file)</span></h3>
       <div class="order-proof-list">
         ${PROOF_TYPES.map(([type, label]) => {
@@ -176,17 +177,6 @@ export function bindPemesanan(state) {
           </div>`;
         }).join('')}
       </div>
-      ${canPay && data.status === 'open' ? `
-        <section class="order-action-section">
-          <h3>Tambah transaksi pembayaran</h3>
-          <form id="orderPaymentForm" class="order-payment-form">
-            <label class="project-field"><span>Nominal pembayaran (Rp)</span><input name="jumlah" type="number" min="1" max="${remaining}" step="0.01" required placeholder="Contoh: 500000"></label>
-            <label class="project-field"><span>Catatan (opsional)</span><input name="catatan" maxlength="500" placeholder="Keterangan pembayaran"></label>
-            <button class="button" type="submit" ${remaining <= 0 ? 'disabled' : ''}>Simpan Pembayaran</button>
-          </form>
-          <p class="pr-muted">Tambahkan bukti melalui tombol (+) pada galeri masing-masing kategori. File akan langsung diunggah setelah dipilih. Format JPG, PNG, WebP, atau PDF; maksimal 10 MB per file.</p>
-        </section>
-      ` : '<p class="pr-muted">Mode lihat saja. Hanya Pemohon atau Admin dapat mencatat pembayaran dan mengunggah bukti saat status Open.</p>'}
     `;
     if (!dialog.open) dialog.showModal();
     hydrateProofGallery(proofs);
