@@ -1242,3 +1242,46 @@ h1 {
   .order-payment-history { min-width: 520px; }
   .order-proof-preview-head > strong { width: 100%; }
 }
+
+
+/* Proof category cards: keep status beside heading, not as a separate row */
+.order-proof-row {
+  display: block;
+  padding: 9px 10px;
+}
+.order-proof-row > div:first-child {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+.order-proof-category-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+.order-proof-category-head > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.order-proof-category-head > div > strong {
+  font-size: 13px;
+}
+.order-proof-category-head > .tag {
+  flex: 0 0 auto;
+  margin: 0;
+}
+.order-proof-gallery {
+  margin-top: 7px;
+  grid-auto-rows: auto;
+  align-items: start;
+}
+.order-proof-upload-status {
+  display: block;
+  min-height: 0;
+  margin-top: 5px;
+}
