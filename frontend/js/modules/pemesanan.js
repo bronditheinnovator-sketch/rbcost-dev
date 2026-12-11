@@ -155,14 +155,22 @@ export function bindPemesanan(state) {
       </div>
       ${data.alasan_kembali ? `<p class="order-return-note"><strong>Catatan pengembalian:</strong> ${esc(data.alasan_kembali)}</p>` : ''}
       <h3>Rincian item</h3>
-      <div class="order-detail-table">
-        ${items.map(item => `
-          <div class="order-detail-row">
-            <div><strong>${esc(item.nama_item)}</strong><span class="pr-muted">${esc(item.qty)} ${esc(item.satuan)} · ${esc(item.kategori_nama || '')}</span></div>
-            <div><span class="pr-muted">Pengajuan: ${money(item.harga_pengajuan)}</span><strong>Aktual: ${money(item.harga_aktual)}</strong><span class="pr-muted">Subtotal: ${money(item.subtotal)}</span></div>
-          </div>
-          ${(item.riwayat_harga || []).map(h => `<div class="order-history-note">Perubahan harga: ${money(h.harga_lama)} → ${money(h.harga_baru)} · ${esc(h.alasan)} · ${esc(dateLabel(h.dibuat_pada))}</div>`).join('')}
-        `).join('')}
+      <div class="order-detail-table-wrap">
+        <table class="order-items-table">
+          <thead><tr><th>Item</th><th>Qty</th><th>Harga Pengajuan</th><th>Harga Aktual</th><th>Selisih</th><th>Subtotal Aktual</th></tr></thead>
+          <tbody>${items.map(item => {
+            const difference = Number(item.harga_aktual || 0) - Number(item.harga_pengajuan || 0);
+            return `<tr>
+              <td><strong>${esc(item.nama_item)}</strong><small>${esc(item.kategori_nama || '')}</small></td>
+              <td class="order-items-qty">${esc(item.qty)} ${esc(item.satuan)}</td>
+              <td>${money(item.harga_pengajuan)}</td>
+              <td><strong>${money(item.harga_aktual)}</strong></td>
+              <td class="${difference > 0 ? 'order-delta-up' : difference < 0 ? 'order-delta-down' : ''}">${difference > 0 ? '+' : ''}${money(difference)}</td>
+              <td><strong>${money(item.subtotal)}</strong></td>
+            </tr>
+            ${(item.riwayat_harga || []).map(h => `<tr class="order-items-history"><td colspan="6">Riwayat harga: ${money(h.harga_lama)} → ${money(h.harga_baru)} · ${esc(h.alasan)} · ${esc(h.diubah_oleh || '')} · ${esc(dateLabel(h.dibuat_pada))}</td></tr>`).join('')}`;
+          }).join('')}</tbody>
+        </table>
       </div>
       <div class="order-detail-totals"><div><span>Total transaksi</span><strong>${money(total)}</strong></div><div><span>Total dibayar</span><strong>${money(paid)}</strong></div><div><span>Sisa tagihan</span><strong>${money(remaining)}</strong></div></div>
       ${canPay && data.status === 'open' ? `
