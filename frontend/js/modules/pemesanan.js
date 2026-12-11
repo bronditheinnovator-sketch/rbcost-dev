@@ -153,9 +153,9 @@ export function bindPemesanan(state) {
       <h3>Riwayat pembayaran</h3>
       ${payments.length ? `<div class="order-history-list">${payments.map(p => `<div class="order-history-row"><div><strong>${money(p.jumlah)} ${p.dibatalkan ? '<span class="tag rejected">Dibatalkan</span>' : ''}</strong><span class="pr-muted">${esc(p.catatan || 'Tanpa catatan')} · ${esc(p.dibuat_oleh || '')}</span></div><span class="pr-muted">${esc(dateLabel(p.dibuat_pada))}</span></div>${p.dibatalkan && p.alasan_batal ? `<p class="order-history-note">${esc(p.alasan_batal)}</p>` : ''}`).join('')}</div>` : '<p class="pr-muted">Belum ada transaksi pembayaran.</p>'}
       <h3>Bukti pembayaran <span class="pr-muted">(${new Set(proofs.map(p => p.jenis_bukti)).size}/3 kategori · ${proofs.length} file)</span></h3>
-      <div class="order-proof-list">${PROOF_TYPES.map(([type,label]) => {
-        const proof = proofs.find(p => p.jenis_bukti === type);
-        return `<div class="order-proof-row"><div><strong>${esc(label)}</strong><span class="pr-muted">${proof ? esc(proof.nama_file) : 'Belum diunggah'}</span></div>${proof ? `<button type="button" class="button secondary order-proof-view" data-path="${esc(proof.storage_path)}">Lihat file</button>` : '<span class="tag wait">Belum ada</span>'}</div>`;
+      <div class="order-proof-list">\${PROOF_TYPES.map(([type,label]) => {
+        const categoryProofs = proofs.filter(p => p.jenis_bukti === type);
+        return \`<div class="order-proof-row"><div><strong>\${esc(label)}</strong><span class="pr-muted">\${categoryProofs.length ? categoryProofs.length + ' file' : 'Belum diunggah'}</span>\${categoryProofs.map(proof => \`<span class="order-proof-file">\${esc(proof.nama_file)} <button type="button" class="button secondary order-proof-view" data-path="\${esc(proof.storage_path)}">Lihat file</button></span>\`).join('')}</div>\${categoryProofs.length ? '<span class="tag">Tersedia</span>' : '<span class="tag wait">Belum ada</span>'}</div>\`;
       }).join('')}</div>
       ${canPay && data.status === 'open' ? `
         <section class="order-action-section">
