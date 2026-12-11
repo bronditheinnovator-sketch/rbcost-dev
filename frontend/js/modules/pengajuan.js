@@ -112,16 +112,16 @@ export function bindPengajuan(state) {
   let requests = [];
   let cart = [];
 
-  const refresh = async () => {
-    listState.hidden = false;
-    listState.textContent = 'Memuat daftar pengajuan...';
+  const refresh = async (silent = false) => {
+    if (!silent) { listState.hidden = false; listState.textContent = 'Memuat daftar pengajuan...'; }
     try {
       requests = await state.bridge.callRpc(RBC_RPC.DAFTAR_PENGAJUAN, { p_proyek_id: projectId }) || [];
       renderList();
     } catch (error) {
-      listState.textContent = error?.message || 'Daftar pengajuan gagal dimuat.';
+      if (!silent) listState.textContent = error?.message || 'Daftar pengajuan gagal dimuat.';
     }
   };
+  state.refreshActiveModule = () => refresh(true);
 
   function renderProducts() {
     const type = typeSelect.value;
