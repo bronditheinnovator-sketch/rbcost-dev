@@ -20,5 +20,6 @@ export const RBC_RPC = Object.freeze({
   DAFTAR_PEMESANAN: 'rbcost_daftar_pemesanan',
   DETAIL_PEMESANAN: 'rbcost_detail_pemesanan',
   TAMBAH_PEMBAYARAN: 'rbcost_tambah_pembayaran',
-  CATAT_BUKTI_PEMESANAN: 'rbcost_catat_bukti_pemesanan'
+  CATAT_BUKTI_PEMESANAN: 'rbcost_catat_bukti_pemesanan',
+  HAPUS_BUKTI_PEMESANAN: 'rbcost_hapus_bukti_pemesanan'
 });
