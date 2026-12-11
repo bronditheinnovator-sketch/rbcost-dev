@@ -323,9 +323,12 @@ async function initApp() {
 let moduleSyncInProgress = false;
 window.setInterval(async () => {
   if (moduleSyncInProgress || !state.session || !state.profile || document.hidden || typeof state.refreshActiveModule !== 'function') return;
-  // Keep background detail dialogs fresh; pause only while an editable control is focused.
+  // Search and filter controls must not block syncing. Pause only while the user
+  // is editing a form/dialog field or actively typing in editable content.
   const active = document.activeElement;
-  if (active && (active.matches('input,textarea,select') || active.isContentEditable)) return;
+  const editingField = active && active.matches('input,textarea,select')
+    && Boolean(active.closest('form,dialog'));
+  if (editingField || (active && active.isContentEditable)) return;
   moduleSyncInProgress = true;
   try { await state.refreshActiveModule(); }
   finally { moduleSyncInProgress = false; }
