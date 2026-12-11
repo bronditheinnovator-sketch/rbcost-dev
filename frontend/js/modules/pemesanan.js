@@ -45,6 +45,14 @@ export function renderPemesanan() {
         </div>
       </div>
     </dialog>
+    <dialog id="orderPriceEditDialog" class="order-proof-delete-dialog">
+      <form id="orderPriceEditForm" class="order-proof-delete-content">
+        <div class="order-proof-delete-heading"><div><h2>Ajukan perubahan subtotal</h2><p id="orderPriceEditItemName">Item Pemesanan</p></div></div>
+        <label class="project-field"><span>Subtotal aktual baru (Rp)</span><input id="orderPriceNewSubtotal" name="subtotal" type="number" min="0.01" step="0.01" required></label>
+        <label class="project-field"><span>Alasan perubahan</span><textarea id="orderPriceReason" name="alasan" rows="3" minlength="3" maxlength="500" required placeholder="Contoh: Harga final vendor setelah negosiasi."></textarea></label>
+        <div class="order-proof-delete-actions"><button type="button" class="button secondary" id="orderPriceEditCancel">Batal</button><button type="submit" class="button">Ajukan untuk Persetujuan</button></div>
+      </form>
+    </dialog>
     <dialog id="orderProofDeleteDialog" class="order-proof-delete-dialog">
       <div class="order-proof-delete-content">
         <div class="order-proof-delete-heading"><span class="order-proof-delete-symbol">!</span><div><h2>Hapus bukti pembayaran?</h2><p id="orderProofDeleteMessage">File ini akan dihapus dari daftar bukti aktif.</p></div></div>
@@ -66,6 +74,8 @@ export function bindPemesanan(state) {
   let orders = [];
   let activeOrderId = null;
   const canPay = state.role === 'pemohon' || state.role === 'admin';
+  const canApprovePrice = state.role === 'approver' || state.role === 'admin';
+  let priceEditItemId = null;
 
   function renderList() {
     const query = ($('orderSearch')?.value || '').trim().toLowerCase();
