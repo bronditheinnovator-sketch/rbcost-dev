@@ -576,3 +576,14 @@ h1 {
   .order-detail-row, .order-history-row, .order-proof-row { align-items:flex-start; flex-direction:column; }
   .order-detail-row > div:last-child { text-align:left; }
 }
+
+/* Pemesanan multi-file proof staging */
+.order-proof-file { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:6px; font-size:12px; }
+.order-proof-file .button { padding:4px 8px; font-size:11px; }
+.order-staged-files { display:grid; gap:6px; margin-top:4px; }
+.order-staged-file { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:7px 8px; border-radius:7px; background:var(--bg); font-size:11px; }
+.order-staged-file span { min-width:0; overflow-wrap:anywhere; }
+.order-staged-file small { color:var(--muted); white-space:nowrap; }
+.order-staged-file .button { padding:4px 7px; font-size:10px; }
+.order-batch-actions { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:12px; }
+@media (max-width:700px) { .order-batch-actions { align-items:stretch; flex-direction:column; } }
