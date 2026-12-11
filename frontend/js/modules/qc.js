@@ -22,10 +22,27 @@ export function bindQc(state) {
   if (!root || !state.activeProjectId) return;
   const $ = id => document.getElementById(id);
   const list = $('qcList'), listState = $('qcListState'), summary = $('qcSummary');
+  const detailDialog = document.createElement('dialog');
+  detailDialog.className = 'qc-detail-dialog';
+  detailDialog.id = 'qcDetailDialog';
+  document.body.appendChild(detailDialog);
   const role = state.profile?.is_admin ? 'admin' : (state.activeRole || state.role);
   const canRecord = role === 'pemohon' || role === 'admin';
   const canReview = role === 'approver' || role === 'admin';
   let items = [];
+
+  function detailHtml(item) {
+    const receipts=item.penerimaan||[], available=Number(item.qty_tersedia)||0;
+    const receiptHtml=receipts.map(r=>{
+        const [label,cls]=STATUS[r.status]||['Tidak diketahui',''];
+        const photos=(r.foto||[]).map(f=>'<button type="button" class="qc-photo" data-path="'+esc(f.storage_path)+'">'+esc(f.nama_file)+'</button>').join('');
+        const actions=canReview&&r.status==='menunggu_review'?'<div class="qc-actions"><button type="button" class="button" data-qc-action="setujui" data-id="'+esc(r.id)+'">Setujui</button><button type="button" class="button secondary" data-qc-action="kembalikan" data-id="'+esc(r.id)+'">Kembalikan</button></div>':'';
+        return '<div class="qc-receipt"><div class="qc-receipt-top"><div><strong>'+Number(r.qty_diterima).toLocaleString('id-ID',{maximumFractionDigits:4})+' '+esc(item.satuan)+'</strong><small>'+esc(r.dicatat_oleh||'-')+' · '+dateLabel(r.dibuat_pada)+'</small></div><span class="tag '+cls+'">'+label+'</span></div>'+(r.catatan?'<p>'+esc(r.catatan)+'</p>':'')+(r.alasan_kembali?'<p class="qc-return-note">Alasan dikembalikan: '+esc(r.alasan_kembali)+'</p>':'')+'<div class="qc-photo-list">'+(photos||'<span class="pr-muted">Belum ada foto</span>')+'</div>'+actions+'</div>';
+      }).join('');
+    const form=canRecord&&available>0?'<form class="qc-record-form" data-item-id="'+esc(item.pemesanan_item_id)+'"><label class="project-field"><span>Jumlah diterima (maks. '+available.toLocaleString('id-ID',{maximumFractionDigits:4})+' '+esc(item.satuan)+')</span><input name="qty" type="number" min="0.0001" max="'+available+'" step="0.0001" required></label><label class="project-field"><span>Catatan (opsional)</span><textarea name="catatan" rows="2" maxlength="1000" placeholder="Kondisi barang atau catatan penerimaan..."></textarea></label><label class="project-field"><span>Foto penerimaan (minimal 1)</span><input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple required></label><button type="submit" class="button">Simpan Penerimaan</button><small class="pr-muted">JPG, PNG, WebP · maks. 10 MB per foto</small></form>':'';
+    const history=receipts.length?'<div class="qc-history"><strong>Riwayat penerimaan ('+receipts.length+')</strong><div class="qc-receipts">'+receiptHtml+'</div></div>':'<p class="pr-muted qc-no-history">Belum ada riwayat penerimaan.</p>';
+    return '<div class="qc-detail-meta"><span>Harga aktual: '+money(item.harga_aktual)+' / '+esc(item.satuan)+'</span><span>Nilai diterapkan: '+money(item.nilai_aktual_diterapkan)+'</span></div>'+form+history;
+  }
 
   function render() {
     const pending = items.reduce((n,i)=>n+(i.penerimaan||[]).filter(r=>r.status==='menunggu_review').length,0);
@@ -37,15 +54,8 @@ export function bindQc(state) {
       const receipts=item.penerimaan||[], ordered=Number(item.qty_pesanan)||0, approved=Number(item.qty_disetujui)||0, pendingQty=Number(item.qty_menunggu)||0, available=Number(item.qty_tersedia)||0;
       const pct=ordered?Math.min(100,approved/ordered*100):0;
       const [statusLabel,statusClass]=available<=0?['Terpenuhi','closed']:pendingQty>0?['Menunggu review','wait']:['Perlu penerimaan','review'];
-      const receiptHtml=receipts.map(r=>{
-        const [label,cls]=STATUS[r.status]||['Tidak diketahui',''];
-        const photos=(r.foto||[]).map(f=>'<button type="button" class="qc-photo" data-path="'+esc(f.storage_path)+'">'+esc(f.nama_file)+'</button>').join('');
-        const actions=canReview&&r.status==='menunggu_review'?'<div class="qc-actions"><button type="button" class="button" data-qc-action="setujui" data-id="'+esc(r.id)+'">Setujui</button><button type="button" class="button secondary" data-qc-action="kembalikan" data-id="'+esc(r.id)+'">Kembalikan</button></div>':'';
-        return '<div class="qc-receipt"><div class="qc-receipt-top"><div><strong>'+Number(r.qty_diterima).toLocaleString('id-ID',{maximumFractionDigits:4})+' '+esc(item.satuan)+'</strong><small>'+esc(r.dicatat_oleh||'-')+' · '+dateLabel(r.dibuat_pada)+'</small></div><span class="tag '+cls+'">'+label+'</span></div>'+(r.catatan?'<p>'+esc(r.catatan)+'</p>':'')+(r.alasan_kembali?'<p class="qc-return-note">Alasan dikembalikan: '+esc(r.alasan_kembali)+'</p>':'')+'<div class="qc-photo-list">'+(photos||'<span class="pr-muted">Belum ada foto</span>')+'</div>'+actions+'</div>';
-      }).join('');
-      const form=canRecord&&available>0?'<form class="qc-record-form" data-item-id="'+esc(item.pemesanan_item_id)+'"><label class="project-field"><span>Jumlah diterima (maks. '+available.toLocaleString('id-ID',{maximumFractionDigits:4})+' '+esc(item.satuan)+')</span><input name="qty" type="number" min="0.0001" max="'+available+'" step="0.0001" required></label><label class="project-field"><span>Catatan (opsional)</span><textarea name="catatan" rows="2" maxlength="1000" placeholder="Kondisi barang atau catatan penerimaan..."></textarea></label><label class="project-field"><span>Foto penerimaan (minimal 1)</span><input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple required></label><button type="submit" class="button">Simpan Penerimaan</button><small class="pr-muted">JPG, PNG, WebP · maks. 10 MB per foto</small></form>':'';
-      const history=receipts.length?'<div class="qc-history"><strong>Riwayat penerimaan ('+receipts.length+')</strong><div class="qc-receipts">'+receiptHtml+'</div></div>':'<p class="pr-muted qc-no-history">Belum ada riwayat penerimaan.</p>';
-      return '<tr><td class="qc-material-cell"><strong>'+esc(item.nama_item)+'</strong><small>'+esc(item.nomor_pengajuan||'Pemesanan')+' · '+esc(item.kategori_nama)+'</small><div class="qc-mini-progress"><span style="width:'+pct+'%"></span></div></td><td>'+ordered.toLocaleString('id-ID',{maximumFractionDigits:4})+' <small>'+esc(item.satuan)+'</small></td><td>'+approved.toLocaleString('id-ID',{maximumFractionDigits:4})+'</td><td>'+pendingQty.toLocaleString('id-ID',{maximumFractionDigits:4})+'</td><td><strong>'+available.toLocaleString('id-ID',{maximumFractionDigits:4})+'</strong> <small>'+esc(item.satuan)+'</small></td><td><span class="tag '+statusClass+'">'+statusLabel+'</span></td><td><details class="qc-row-details"><summary>Detail</summary><div class="qc-row-panel"><div class="qc-detail-meta"><span>Harga aktual: '+money(item.harga_aktual)+' / '+esc(item.satuan)+'</span><span>Nilai diterapkan: '+money(item.nilai_aktual_diterapkan)+'</span></div>'+form+history+'</div></details></td></tr>';
+      
+      return '<tr><td class="qc-material-cell"><strong>'+esc(item.nama_item)+'</strong><small>'+esc(item.nomor_pengajuan||'Pemesanan')+' · '+esc(item.kategori_nama)+'</small><div class="qc-mini-progress"><span style="width:'+pct+'%"></span></div></td><td>'+ordered.toLocaleString('id-ID',{maximumFractionDigits:4})+' <small>'+esc(item.satuan)+'</small></td><td>'+approved.toLocaleString('id-ID',{maximumFractionDigits:4})+'</td><td>'+pendingQty.toLocaleString('id-ID',{maximumFractionDigits:4})+'</td><td><strong>'+available.toLocaleString('id-ID',{maximumFractionDigits:4})+'</strong> <small>'+esc(item.satuan)+'</small></td><td><span class="tag '+statusClass+'">'+statusLabel+'</span></td><td><button type="button" class="button secondary qc-detail-open" data-qc-detail="${items.indexOf(item)}">Detail</button></td></tr>';
     }).join('')+'</tbody></table></div>';
   }
 
@@ -69,7 +79,16 @@ export function bindQc(state) {
     return failures;
   }
 
-  list.addEventListener('submit',async event=>{
+  detailDialog.addEventListener('click',event=>{ if(event.target===detailDialog || event.target.closest('[data-qc-close]')) detailDialog.close(); });
+  list.addEventListener('click',event=>{
+    const opener=event.target.closest('[data-qc-detail]');
+    if(!opener)return;
+    const item=items[Number(opener.dataset.qcDetail)];
+    if(!item)return;
+    detailDialog.innerHTML='<div class="qc-detail-shell"><header class="qc-detail-head"><div><small>QC / PENERIMAAN</small><h2>'+esc(item.nama_item)+'</h2><p>'+esc(item.nomor_pengajuan||'Pemesanan')+' · '+esc(item.kategori_nama)+'</p></div><button type="button" class="qc-detail-close" data-qc-close aria-label="Tutup">×</button></header><div class="qc-detail-content">'+detailHtml(item)+'</div></div>';
+    detailDialog.showModal();
+  });
+  detailDialog.addEventListener('submit',async event=>{
     const form=event.target.closest('.qc-record-form'); if(!form)return; event.preventDefault();
     const submit=form.querySelector('button[type="submit"]'), qty=Number(form.elements.qty.value), files=Array.from(form.elements.photos.files||[]);
     if(!Number.isFinite(qty)||qty<=0||!files.length){showNotice('Jumlah dan minimal satu foto wajib diisi.');return;}
@@ -84,7 +103,7 @@ export function bindQc(state) {
     finally{submit.disabled=false;submit.textContent='Simpan Penerimaan';}
   });
 
-  list.addEventListener('click',async event=>{
+  detailDialog.addEventListener('click',async event=>{
     const action=event.target.closest('[data-qc-action]');
     if(action&&canReview){
       const returned=action.dataset.qcAction==='kembalikan';
