@@ -1793,7 +1793,8 @@ h1 {
 }
 .order-item-subtotal-line .order-price-edit-placeholder { visibility: hidden; }
 
-/* Preview floats over the detail instead of squeezing the item table */
+/* Proof preview is a viewport-level floating panel, independent from the detail/table area */
+.order-detail-dialog.has-proof-preview { overflow: visible; }
 .order-detail-dialog.has-proof-preview .order-detail-workspace {
   display: block;
   position: relative;
@@ -1804,57 +1805,53 @@ h1 {
   padding-right: 3px;
 }
 .order-detail-dialog.has-proof-preview .order-proof-preview-panel {
-  position: absolute;
-  z-index: 5;
-  top: 0;
-  right: 0;
-  width: min(44%, 520px);
-  min-width: 320px;
-  max-height: 100%;
+  position: fixed;
+  z-index: 10000;
+  top: 15vh;
+  right: 24px;
+  left: auto;
+  bottom: auto;
+  width: min(520px, calc(100vw - 48px));
+  min-width: 300px;
+  max-height: 70vh;
   display: flex;
   flex-direction: column;
   padding: 12px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: #fff;
-  box-shadow: 0 12px 34px rgba(15, 23, 42, .2);
+  box-shadow: 0 12px 34px rgba(15, 23, 42, .28);
 }
 .order-proof-preview-drag-handle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  flex: 1 1 auto;
   cursor: grab;
   user-select: none;
   touch-action: none;
 }
-.order-proof-preview-drag-handle > span { color: var(--muted); font-size: 19px; line-height: 1; }
-.order-proof-preview-drag-handle > strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .order-proof-preview-drag-handle.is-dragging { cursor: grabbing; }
 .order-proof-preview-head { display: flex; align-items: center; gap: 8px; }
 .order-proof-preview-tools { flex: 0 0 auto; }
-.order-detail-dialog.has-proof-preview .order-proof-preview-body { flex: 1 1 auto; min-height: 160px; overflow: auto; }
+.order-detail-dialog.has-proof-preview .order-proof-preview-body {
+  flex: 1 1 auto;
+  min-height: 160px;
+  max-height: calc(70vh - 70px);
+  overflow: auto;
+}
 .order-detail-dialog.has-proof-preview .order-detail-table-wrap {
   max-width: 100%;
   overflow-x: auto;
   overscroll-behavior-x: contain;
 }
-.order-detail-dialog.has-proof-preview .order-items-table {
-  min-width: 880px;
-}
+.order-detail-dialog.has-proof-preview .order-items-table { min-width: 880px; }
 @media (max-width: 760px) {
-  .order-item-subtotal-line { grid-template-columns: max-content 80px 24px; column-gap: 4px; }
-  .order-price-item-status-slot { width: 80px; min-width: 80px; }
   .order-detail-dialog.has-proof-preview .order-proof-preview-panel {
-    top: 10px;
-    right: 10px;
-    bottom: 10px;
-    width: calc(100% - 20px);
+    top: 12vh;
+    right: 12px;
+    width: calc(100vw - 24px);
     min-width: 0;
+    max-height: 76vh;
   }
+  .order-detail-dialog.has-proof-preview .order-proof-preview-body { max-height: calc(76vh - 70px); }
 }
-
 /* QC / penerimaan barang bertahap */
 .qc-toolbar { display:flex; align-items:center; justify-content:space-between; gap:14px; margin:14px 0; }
 .qc-summary { display:grid; grid-template-columns:repeat(3,minmax(110px,1fr)); gap:10px; flex:1; }
