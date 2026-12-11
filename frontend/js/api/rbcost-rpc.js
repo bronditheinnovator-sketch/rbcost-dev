@@ -16,5 +16,9 @@ export const RBC_RPC = Object.freeze({
   DAFTAR_PENGAJUAN: 'rbcost_daftar_pengajuan',
   SIMPAN_PENGAJUAN: 'rbcost_simpan_pengajuan',
   AKSI_PENGAJUAN: 'rbcost_aksi_pengajuan',
-  DAFTAR_PEMESANAN: 'rbcost_daftar_pemesanan'
+  // Tahap 2: Pemesanan.
+  DAFTAR_PEMESANAN: 'rbcost_daftar_pemesanan',
+  DETAIL_PEMESANAN: 'rbcost_detail_pemesanan',
+  TAMBAH_PEMBAYARAN: 'rbcost_tambah_pembayaran',
+  CATAT_BUKTI_PEMESANAN: 'rbcost_catat_bukti_pemesanan'
 });
