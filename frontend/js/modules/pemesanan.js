@@ -39,7 +39,7 @@ export function renderPemesanan() {
         <div class="order-detail-workspace">
           <div id="orderDetailContent" class="order-detail-content-pane" aria-live="polite">Memuat detail...</div>
           <aside id="orderProofPreviewPanel" class="order-proof-preview-panel" hidden>
-            <div class="order-proof-preview-head"><strong id="orderProofPreviewTitle">Preview bukti</strong><button type="button" class="button secondary" id="orderProofPreviewClose">Tutup preview</button></div>
+            <div class="order-proof-preview-head"><strong id="orderProofPreviewTitle">Preview bukti</strong><div class="order-proof-preview-tools"><button type="button" class="button secondary" id="orderProofZoomOut" aria-label="Perkecil" title="Perkecil">−</button><button type="button" class="button secondary" id="orderProofZoomReset" title="Reset zoom">100%</button><button type="button" class="button secondary" id="orderProofZoomIn" aria-label="Perbesar" title="Perbesar">+</button><button type="button" class="button secondary" id="orderProofPreviewClose">Tutup preview</button></div></div>
             <div id="orderProofPreviewBody" class="order-proof-preview-body"><span class="pr-muted">Pilih bukti untuk melihat preview.</span></div>
           </aside>
         </div>
@@ -398,6 +398,21 @@ export function bindPemesanan(state) {
   const previewPanel = $('orderProofPreviewPanel');
   const previewBody = $('orderProofPreviewBody');
   const previewTitle = $('orderProofPreviewTitle');
+  let previewZoom = 1;
+
+  function applyPreviewZoom() {
+    const image = previewBody.querySelector('img.order-proof-preview-media');
+    const reset = $('orderProofZoomReset');
+    if (image) {
+      image.style.width = (previewZoom * 100) + '%';
+      image.style.maxWidth = previewZoom === 1 ? '100%' : 'none';
+      image.style.maxHeight = previewZoom === 1 ? '100%' : 'none';
+      image.style.height = 'auto';
+    }
+    if (reset) reset.textContent = Math.round(previewZoom * 100) + '%';
+    $('orderProofZoomOut').disabled = previewZoom <= 1;
+    $('orderProofZoomIn').disabled = previewZoom >= 3;
+  }
 
   async function openProofPreview(button) {
     const path = button.dataset.path;
@@ -406,7 +421,9 @@ export function bindPemesanan(state) {
     previewPanel.hidden = false;
     dialog.classList.add('has-proof-preview');
     previewTitle.textContent = filename;
+    previewZoom = 1;
     previewBody.innerHTML = '<span class="pr-muted">Memuat preview...</span>';
+    applyPreviewZoom();
     try {
       const url = await state.bridge.createSignedStorageUrl(path, 300);
       if (mime.startsWith('image/')) {
@@ -415,6 +432,7 @@ export function bindPemesanan(state) {
         image.src = url;
         image.alt = filename;
         previewBody.replaceChildren(image);
+        applyPreviewZoom();
       } else if (mime === 'application/pdf') {
         const frame = document.createElement('iframe');
         frame.className = 'order-proof-preview-media order-proof-preview-pdf';
@@ -434,10 +452,24 @@ export function bindPemesanan(state) {
     if (button) openProofPreview(button);
   });
 
+  $('orderProofZoomOut')?.addEventListener('click', () => {
+    previewZoom = Math.max(1, Number((previewZoom - 0.25).toFixed(2)));
+    applyPreviewZoom();
+  });
+  $('orderProofZoomIn')?.addEventListener('click', () => {
+    previewZoom = Math.min(3, Number((previewZoom + 0.25).toFixed(2)));
+    applyPreviewZoom();
+  });
+  $('orderProofZoomReset')?.addEventListener('click', () => {
+    previewZoom = 1;
+    applyPreviewZoom();
+  });
   $('orderProofPreviewClose')?.addEventListener('click', () => {
     previewPanel.hidden = true;
     dialog.classList.remove('has-proof-preview');
     previewBody.replaceChildren();
+    previewZoom = 1;
+    applyPreviewZoom();
   });
   $('orderDetailClose')?.addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', (event) => {
