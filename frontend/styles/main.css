@@ -2261,3 +2261,5 @@ h1 {
   .budget-detail-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .budget-detail-section-head { align-items:flex-start; }
 }
+
+.budget-detail-deleted-warning { margin:8px 0 0; color:#9a5b36; font-size:10px; }
