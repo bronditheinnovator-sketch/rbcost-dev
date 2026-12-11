@@ -27,5 +27,5 @@ export const RBC_RPC = Object.freeze({
   AJUKAN_PERUBAHAN_HARGA: 'rbcost_ajukan_perubahan_harga',
   PUTUSKAN_PERUBAHAN_HARGA: 'rbcost_putuskan_perubahan_harga',
   DAFTAR_PERUBAHAN_HARGA: 'rbcost_daftar_perubahan_harga',
-  RINGKASAN_PERUBAHAN_HARGA: 'rbcost_ringkasan_perubahan_harga'
+  RINGKASAN_PERUBAHAN_HARGA: 'rbcost_ringkasan_perubahan_harga',\n  // Tahap 3: QC / penerimaan bertahap.\n  DAFTAR_QC: 'rbcost_daftar_qc',\n  CATAT_PENERIMAAN_QC: 'rbcost_catat_penerimaan_qc',\n  CATAT_FOTO_PENERIMAAN_QC: 'rbcost_catat_foto_penerimaan_qc',\n  PUTUSKAN_PENERIMAAN_QC: 'rbcost_putuskan_penerimaan_qc'
 });
