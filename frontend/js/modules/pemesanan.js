@@ -336,6 +336,12 @@ export function bindPemesanan(state) {
   });
 
   detailContent.addEventListener('click', async (event) => {
+    const addButton = event.target.closest('.order-proof-add');
+    if (addButton) {
+      const input = detailContent.querySelector('.order-proof-input[data-proof-type="' + addButton.dataset.proofType + '"]');
+      input?.click();
+      return;
+    }
     const deleteButton = event.target.closest('.order-proof-delete-icon');
     if (deleteButton) {
       const proofId = deleteButton.dataset.proofId;
