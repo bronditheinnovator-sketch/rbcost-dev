@@ -54,7 +54,13 @@ export function bindPemesanan(state) {
   let orders = [];
   let activeOrderId = null;
   const stagedProofFiles = { dana_masuk: [], transfer_vendor: [], kuitansi: [] };
+  const stagedPreviewUrls = new Map();
   const canPay = state.role === 'pemohon' || state.role === 'admin';
+
+  function clearStagedPreviewUrls() {
+    stagedPreviewUrls.forEach((url) => URL.revokeObjectURL(url));
+    stagedPreviewUrls.clear();
+  }
 
   function renderList() {
     const query = ($('orderSearch')?.value || '').trim().toLowerCase();
@@ -123,6 +129,7 @@ export function bindPemesanan(state) {
 
   function renderDetail(data) {
     activeOrderId = data.id;
+    clearStagedPreviewUrls();
     PROOF_TYPES.forEach(([type]) => { stagedProofFiles[type] = []; });
     $('orderDetailTitle').textContent = data.nomor_pengajuan || 'Detail Pemesanan';
     const items = data.items || [];
@@ -160,7 +167,7 @@ export function bindPemesanan(state) {
             <div>
               <strong>${esc(label)}</strong>
               <span class="pr-muted">${categoryProofs.length ? categoryProofs.length + ' file' : 'Belum diunggah'}</span>
-              ${categoryProofs.map(proof => `<span class="order-proof-file">${esc(proof.nama_file)} <button type="button" class="button secondary order-proof-view" data-path="${esc(proof.storage_path)}">Lihat file</button></span>`).join('')}
+              ${categoryProofs.map(proof => `<div class="order-proof-file"><span>${esc(proof.nama_file)}</span><div class="order-proof-file-actions"><button type="button" class="button secondary order-proof-view" data-path="${esc(proof.storage_path)}">Lihat file</button>${canPay && data.status === 'open' ? `<button type="button" class="button pr-button-danger order-proof-delete" data-proof-id="${esc(proof.id)}" data-proof-name="${esc(proof.nama_file)}">Hapus</button>` : ''}</div></div>`).join('')}
             </div>
             ${categoryProofs.length ? '<span class="tag">Tersedia</span>' : '<span class="tag wait">Belum ada</span>'}
           </div>`;
@@ -277,9 +284,18 @@ export function bindPemesanan(state) {
       const files = stagedProofFiles[type];
       count += files.length;
       const target = detailContent.querySelector('[data-staged-type="' + type + '"]');
-      if (target) target.innerHTML = files.length ? files.map((file, index) =>
-        '<div class="order-staged-file"><span>' + esc(file.name) + ' <small>' + (file.size / 1048576).toFixed(2) + ' MB</small></span><button type="button" class="button secondary order-staged-remove" data-type="' + type + '" data-index="' + index + '">Hapus</button></div>'
-      ).join('') : '<span class="pr-muted">Belum ada file dipilih.</span>';
+      if (target) target.innerHTML = files.length ? files.map((file, index) => {
+        const key = type + ':' + index;
+        let preview = '';
+        if (file.type.startsWith('image/')) {
+          if (!stagedPreviewUrls.has(key)) stagedPreviewUrls.set(key, URL.createObjectURL(file));
+          preview = '<img class="order-staged-preview-media" src="' + stagedPreviewUrls.get(key) + '" alt="Preview ' + esc(file.name) + '">';
+        } else if (file.type === 'application/pdf') {
+          if (!stagedPreviewUrls.has(key)) stagedPreviewUrls.set(key, URL.createObjectURL(file));
+          preview = '<iframe class="order-staged-preview-media order-staged-preview-pdf" src="' + stagedPreviewUrls.get(key) + '" title="Preview ' + esc(file.name) + '"></iframe>';
+        }
+        return '<article class="order-staged-preview-card">' + preview + '<div class="order-staged-preview-caption"><span>' + esc(file.name) + '<small>' + (file.size / 1048576).toFixed(2) + ' MB</small></span><button type="button" class="button secondary order-staged-remove" data-type="' + type + '" data-index="' + index + '">Hapus</button></div></article>';
+      }).join('') : '<span class="pr-muted">Belum ada file dipilih.</span>';
     });
     const countNode = detailContent.querySelector('#orderBatchCount');
     const button = detailContent.querySelector('#orderUploadAll');
@@ -290,8 +306,34 @@ export function bindPemesanan(state) {
   detailContent.addEventListener('click', async (event) => {
     const remove = event.target.closest('.order-staged-remove');
     if (remove) {
+      clearStagedPreviewUrls();
       stagedProofFiles[remove.dataset.type].splice(Number(remove.dataset.index), 1);
       renderStagedProofFiles();
+      return;
+    }
+    const deleteButton = event.target.closest('.order-proof-delete');
+    if (deleteButton) {
+      const proofId = deleteButton.dataset.proofId;
+      const proofName = deleteButton.dataset.proofName || 'file ini';
+      if (!window.confirm('Hapus bukti "' + proofName + '"? File tidak lagi muncul sebagai bukti aktif.')) return;
+      deleteButton.disabled = true;
+      deleteButton.textContent = 'Menghapus...';
+      try {
+        const result = await state.bridge.callRpc(RBC_RPC.HAPUS_BUKTI_PEMESANAN, { p_bukti_id: proofId });
+        let storageWarning = '';
+        try {
+          if (result?.storage_path) await state.bridge.removeStorage(result.storage_path);
+        } catch (storageError) {
+          storageWarning = ' Metadata sudah dihapus, tetapi file fisik gagal dibersihkan dari Storage: ' + (storageError?.message || 'kesalahan tidak diketahui');
+        }
+        showNotice('Bukti pembayaran berhasil dihapus.' + storageWarning);
+        await openDetail(activeOrderId);
+        await refresh();
+      } catch (error) {
+        showNotice(error?.message || 'Bukti pembayaran gagal dihapus.');
+        deleteButton.disabled = false;
+        deleteButton.textContent = 'Hapus';
+      }
       return;
     }
     const batchButton = event.target.closest('#orderUploadAll');
@@ -322,6 +364,7 @@ export function bindPemesanan(state) {
         failures.push(file.name + ': ' + (error?.message || 'gagal'));
       }
     }
+    clearStagedPreviewUrls();
     PROOF_TYPES.forEach(([type]) => { stagedProofFiles[type] = []; });
     showNotice(failures.length ? succeeded + ' file berhasil; ' + failures.length + ' gagal. ' + failures.slice(0, 2).join(' | ') : succeeded + ' file berhasil diunggah.');
     await openDetail(activeOrderId);
