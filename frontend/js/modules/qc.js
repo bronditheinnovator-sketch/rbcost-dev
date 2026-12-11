@@ -3,7 +3,7 @@ import { RBC_RPC } from '../api/rbcost-rpc.js';
 
 const money = value => formatRupiah(Number(value) || 0);
 const dateLabel = value => value ? new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short'}).format(new Date(value)) : '-';
-const STATUS = { menunggu_review:['Menunggu review','wait'], disetujui:['Disetujui','closed'], dikembalikan:['Dikembalikan','rejected'] };
+const STATUS = { menunggu_review:['Menunggu review','wait'], disetujui:['Disetujui','closed'], dikembalikan:['Dikembalikan','rejected'], persetujuan_dibatalkan:['Persetujuan dibatalkan','cancelled'] };
 
 export function renderQc(state) {
   const role = state.profile?.is_admin ? 'admin' : (state.activeRole || state.role);
@@ -37,8 +37,8 @@ export function bindQc(state) {
     const receiptHtml=receipts.map(r=>{
         const [label,cls]=STATUS[r.status]||['Tidak diketahui',''];
         const photos=(r.foto||[]).map(f=>'<button type="button" class="qc-photo" data-path="'+esc(f.storage_path)+'">'+esc(f.nama_file)+'</button>').join('');
-        const actions=canReview&&r.status==='menunggu_review'?'<div class="qc-actions"><button type="button" class="button" data-qc-action="setujui" data-id="'+esc(r.id)+'">Setujui</button><button type="button" class="button secondary" data-qc-action="kembalikan" data-id="'+esc(r.id)+'">Kembalikan</button></div>':'';
-        return '<div class="qc-receipt"><div class="qc-receipt-top"><div><strong>'+Number(r.qty_diterima).toLocaleString('id-ID',{maximumFractionDigits:4})+' '+esc(item.satuan)+'</strong><small>'+esc(r.dicatat_oleh||'-')+' · '+dateLabel(r.dibuat_pada)+'</small></div><span class="tag '+cls+'">'+label+'</span></div>'+(r.catatan?'<p>'+esc(r.catatan)+'</p>':'')+(r.alasan_kembali?'<p class="qc-return-note">Alasan dikembalikan: '+esc(r.alasan_kembali)+'</p>':'')+'<div class="qc-photo-list">'+(photos||'<span class="pr-muted">Belum ada foto</span>')+'</div>'+actions+'</div>';
+        const actions=canReview&&r.status==='menunggu_review'?'<div class="qc-actions"><button type="button" class="button" data-qc-action="setujui" data-id="'+esc(r.id)+'">Setujui</button><button type="button" class="button secondary" data-qc-action="kembalikan" data-id="'+esc(r.id)+'">Kembalikan</button></div>':canReview&&r.status==='disetujui'?'<div class="qc-actions"><button type="button" class="button secondary" data-qc-action="batalkan_persetujuan" data-id="'+esc(r.id)+'">Batalkan Persetujuan</button></div>':'';
+        return '<div class="qc-receipt"><div class="qc-receipt-top"><div><strong>'+Number(r.qty_diterima).toLocaleString('id-ID',{maximumFractionDigits:4})+' '+esc(item.satuan)+'</strong><small>'+esc(r.dicatat_oleh||'-')+' · '+dateLabel(r.dibuat_pada)+'</small></div><span class="tag '+cls+'">'+label+'</span></div>'+(r.catatan?'<p>'+esc(r.catatan)+'</p>':'')+(r.alasan_kembali?'<p class="qc-return-note">'+(r.status==='persetujuan_dibatalkan'?'Alasan pembatalan persetujuan: ':'Alasan dikembalikan: ')+esc(r.alasan_kembali)+'</p>':'')+'<div class="qc-photo-list">'+(photos||'<span class="pr-muted">Belum ada foto</span>')+'</div>'+actions+'</div>';
       }).join('');
     const form=canRecord&&available>0?'<form class="qc-record-form" data-item-id="'+esc(item.pemesanan_item_id)+'"><label class="project-field"><span>Jumlah diterima (maks. '+available.toLocaleString('id-ID',{maximumFractionDigits:4})+' '+esc(item.satuan)+')</span><input name="qty" type="number" min="0.0001" max="'+available+'" step="0.0001" required></label><label class="project-field"><span>Catatan (opsional)</span><textarea name="catatan" rows="2" maxlength="1000" placeholder="Kondisi barang atau catatan penerimaan..."></textarea></label><label class="project-field"><span>Foto penerimaan (minimal 1)</span><input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple required></label><button type="submit" class="button">Simpan Penerimaan</button><small class="pr-muted">JPG, PNG, WebP · maks. 10 MB per foto</small></form>':'';
     const history=receipts.length?'<div class="qc-history"><strong>Riwayat penerimaan ('+receipts.length+')</strong><div class="qc-receipts">'+receiptHtml+'</div></div>':'<p class="pr-muted qc-no-history">Belum ada riwayat penerimaan.</p>';
@@ -107,14 +107,16 @@ export function bindQc(state) {
   detailDialog.addEventListener('click',async event=>{
     const action=event.target.closest('[data-qc-action]');
     if(action&&canReview){
-      const returned=action.dataset.qcAction==='kembalikan';
-      const note=returned?window.prompt('Alasan pengembalian (minimal 3 karakter):'):'';
-      if(returned&&(note===null||note.trim().length<3))return;
-      if(!returned&&!window.confirm('Setujui penerimaan ini? Nilainya akan dipindahkan dari Komitmen ke Aktual.'))return;
+      const actionType=action.dataset.qcAction;
+      const returned=actionType==='kembalikan', cancelling=actionType==='batalkan_persetujuan';
+      const note=(returned||cancelling)?window.prompt(cancelling?'Alasan pembatalan persetujuan (minimal 3 karakter):':'Alasan pengembalian (minimal 3 karakter):'):'';
+      if((returned||cancelling)&&(note===null||note.trim().length<3))return;
+      if(actionType==='setujui'&&!window.confirm('Setujui penerimaan ini? Nilainya akan dipindahkan dari Komitmen ke Aktual.'))return;
+      if(cancelling&&!window.confirm('Batalkan persetujuan ini? Nilai akan dikembalikan dari Aktual ke Komitmen.'))return;
       action.disabled=true;
       try{
-        await state.bridge.callRpc(RBC_RPC.PUTUSKAN_PENERIMAAN_QC,{p_penerimaan_qc_id:action.dataset.id,p_aksi:returned?'kembalikan':'setujui',p_catatan:note||''});
-        showNotice(returned?'Penerimaan dikembalikan ke QC.':'Penerimaan disetujui. Nilai Aktual diperbarui.'); await refresh();
+        await state.bridge.callRpc(RBC_RPC.PUTUSKAN_PENERIMAAN_QC,{p_penerimaan_qc_id:action.dataset.id,p_aksi:actionType,p_catatan:note||''});
+        showNotice(returned?'Penerimaan dikembalikan ke QC.':cancelling?'Persetujuan dibatalkan. Nilai dikembalikan ke Komitmen.':'Penerimaan disetujui. Nilai Aktual diperbarui.'); await refresh();
       }catch(error){showNotice(error?.message||'Keputusan QC gagal disimpan.');action.disabled=false;}
       return;
     }
