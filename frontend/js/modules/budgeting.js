@@ -61,6 +61,8 @@ export function bindBudgeting(state) {
   const treeEl = $('budgetTree');
   const summary = $('budgetSummary');
   let categories = [];
+  render.collapsedLv1 = new Set();
+  render.collapsedLv2 = new Set();
 
   function render() {
     const query = ($('budgetSearch')?.value || '').trim().toLocaleLowerCase('id');
@@ -95,18 +97,27 @@ export function bindBudgeting(state) {
       lv2Map.get(lv2).push(item);
     }
 
+    const collapsedLv1 = render.collapsedLv1 || new Set();
+    const collapsedLv2 = render.collapsedLv2 || new Set();
+    let lv1Index = 0;
     const tableRows = [...lv1Map.entries()].map(([lv1, lv2Map]) => {
+      const currentLv1 = lv1Index++;
       const lv1Items = [...lv2Map.values()].flat();
       const lv1Total = total(lv1Items);
+      const lv1Closed = collapsedLv1.has(String(currentLv1));
       const lv1Row = `<tr class="budget-row-lv1">
-        <td><strong>${esc(lv1)}</strong><span class="budget-level-tag">LV1</span></td>
+        <td><button class="budget-toggle" type="button" data-budget-toggle="lv1" data-budget-key="${currentLv1}" aria-expanded="${!lv1Closed}" aria-label="${lv1Closed ? 'Buka' : 'Tutup'} ${esc(lv1)}"><span aria-hidden="true">${lv1Closed ? '▸' : '▾'}</span></button><strong>${esc(lv1)}</strong><span class="budget-level-tag">LV1</span></td>
         <td>${money(lv1Total.budget)}</td><td>${money(lv1Total.aktual)}</td><td>${money(lv1Total.komitmen)}</td>
         <td class="${lv1Total.sisa < 0 ? 'budget-negative' : ''}"><strong>${money(lv1Total.sisa)}</strong></td>
       </tr>`;
+      let lv2Index = 0;
       const lv2Rows = [...lv2Map.entries()].map(([lv2, items]) => {
+        const currentLv2 = lv2Index++;
+        const lv2Key = `${currentLv1}:${currentLv2}`;
+        const lv2Closed = collapsedLv2.has(lv2Key);
         const lv2Total = total(items);
-        const parentRow = `<tr class="budget-row-lv2">
-          <td><span class="budget-tree-branch" aria-hidden="true">↳</span><strong>${esc(lv2)}</strong><span class="budget-level-tag">LV2</span></td>
+        const parentRow = `<tr class="budget-row-lv2" data-budget-parent-lv1="${currentLv1}" ${lv1Closed ? 'hidden' : ''}>
+          <td><span class="budget-tree-branch" aria-hidden="true">↳</span><button class="budget-toggle budget-toggle-lv2" type="button" data-budget-toggle="lv2" data-budget-key="${lv2Key}" aria-expanded="${!lv2Closed}" aria-label="${lv2Closed ? 'Buka' : 'Tutup'} ${esc(lv2)}"><span aria-hidden="true">${lv2Closed ? '▸' : '▾'}</span></button><strong>${esc(lv2)}</strong><span class="budget-level-tag">LV2</span></td>
           <td>${money(lv2Total.budget)}</td><td>${money(lv2Total.aktual)}</td><td>${money(lv2Total.komitmen)}</td>
           <td class="${lv2Total.sisa < 0 ? 'budget-negative' : ''}"><strong>${money(lv2Total.sisa)}</strong></td>
         </tr>`;
@@ -119,7 +130,7 @@ export function bindBudgeting(state) {
               ? amount(item, 'nilai_budget') - amount(item, 'nilai_aktual') - amount(item, 'nilai_komitmen')
               : amount(item, 'sisa')
           };
-          return `<tr class="budget-row-lv3">
+          return `<tr class="budget-row-lv3" data-budget-parent-lv1="${currentLv1}" data-budget-parent-lv2="${lv2Key}" ${lv1Closed || lv2Closed ? 'hidden' : ''}>
             <td><span class="budget-tree-branch" aria-hidden="true">↳</span><span class="budget-lv3-name">${esc(item.nama || 'Kategori tanpa nama')}</span><span class="budget-level-tag">LV3</span>${item.kode_akun ? `<small>Kode: ${esc(item.kode_akun)}</small>` : ''}</td>
             <td>${money(values.budget)}</td><td>${money(values.aktual)}</td><td>${money(values.komitmen)}</td>
             <td class="${values.sisa < 0 ? 'budget-negative' : ''}"><strong>${money(values.sisa)}</strong></td>
@@ -163,5 +174,15 @@ export function bindBudgeting(state) {
   state.refreshActiveModule = () => refresh(true);
   $('budgetRefresh')?.addEventListener('click', () => refresh());
   $('budgetSearch')?.addEventListener('input', render);
+  treeEl.addEventListener('click', (event) => {
+    const toggle = event.target.closest('[data-budget-toggle]');
+    if (!toggle) return;
+    const level = toggle.dataset.budgetToggle;
+    const key = toggle.dataset.budgetKey;
+    const set = level === 'lv1' ? render.collapsedLv1 : render.collapsedLv2;
+    if (set.has(key)) set.delete(key);
+    else set.add(key);
+    render();
+  });
   refresh();
 }
