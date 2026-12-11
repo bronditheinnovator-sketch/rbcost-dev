@@ -735,3 +735,17 @@ h1 {
 }
 .order-proof-row > div { flex: 1; }
 .order-proof-row > .tag { flex: 0 0 auto; }
+
+
+.order-proof-pdf-thumb {
+  display: grid;
+  place-content: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 112px;
+  background: #f1f4f1;
+  color: var(--ink);
+  text-align: center;
+}
+.order-proof-pdf-thumb strong { font-size: 20px; letter-spacing: .04em; }
+.order-proof-pdf-thumb small { color: var(--muted); font-size: 10px; }
