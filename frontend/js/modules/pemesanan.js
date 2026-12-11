@@ -185,7 +185,7 @@ export function bindPemesanan(state) {
               <td>${money(item.harga_pengajuan)}</td>
               <td><strong>${money(item.harga_aktual)}</strong></td>
               <td class="${difference > 0 ? 'order-delta-up' : difference < 0 ? 'order-delta-down' : ''}">${difference > 0 ? '+' : ''}${money(difference)}</td>
-              <td class="order-item-subtotal"><strong>${money(item.subtotal)}</strong>${canPay && data.status === 'open' ? '<button type="button" class="order-price-edit" data-item-id="' + esc(item.id) + '" data-item-name="' + esc(item.nama_item) + '" data-subtotal="' + esc(item.subtotal) + '" aria-label="Edit subtotal ' + esc(item.nama_item) + '" title="Ajukan perubahan subtotal">✎</button>' : ''}</td>
+              <td class="order-item-subtotal"><strong>${money(item.subtotal)}</strong>${(item.perubahan_harga || []).length ? `<span class="order-price-item-status">${item.perubahan_harga[0].status === 'menunggu' ? 'Menunggu' : item.perubahan_harga[0].status === 'ditolak' ? 'Ditolak' : 'Disetujui'}</span>` : ''}${canPay && data.status === 'open' && !(item.perubahan_harga || []).some(change => change.status === 'menunggu') ? '<button type="button" class="order-price-edit" data-item-id="' + esc(item.id) + '" data-item-name="' + esc(item.nama_item) + '" data-subtotal="' + esc(item.subtotal) + '" aria-label="Edit subtotal ' + esc(item.nama_item) + '" title="Ajukan perubahan subtotal">✎</button>' : ''}</td>
             </tr>
 `;
           }).join('')}</tbody>
