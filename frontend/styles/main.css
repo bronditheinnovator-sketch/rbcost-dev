@@ -2172,3 +2172,31 @@ h1 {
 .budget-toggle-lv2 { width:19px; height:19px; margin-right:5px; font-size:11px; }
 .budget-row-lv2 .budget-toggle { margin-left:0; }
 .budget-hierarchy-table tr[hidden] { display:none; }
+
+
+/* Softer typography for the budgeting hierarchy */
+.budget-hierarchy-table .budget-row-lv1 td {
+  font-weight:500;
+}
+.budget-hierarchy-table .budget-row-lv1 td strong {
+  font-weight:600;
+}
+.budget-hierarchy-table .budget-row-lv2 td {
+  font-weight:400;
+}
+.budget-hierarchy-table .budget-row-lv2 td:first-child strong {
+  font-weight:550;
+}
+.budget-hierarchy-table .budget-row-lv2 td:last-child strong,
+.budget-hierarchy-table .budget-row-lv3 td:last-child strong {
+  font-weight:500;
+}
+.budget-hierarchy-table .budget-row-lv3 td {
+  font-weight:400;
+}
+.budget-hierarchy-table .budget-row-lv3 .budget-lv3-name {
+  font-weight:400;
+}
+.budget-hierarchy-table .budget-level-tag {
+  font-weight:500;
+}
