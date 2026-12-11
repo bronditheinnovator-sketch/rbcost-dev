@@ -53,6 +53,7 @@ export function bindPemesanan(state) {
   const detailContent = $('orderDetailContent');
   let orders = [];
   let activeOrderId = null;
+  const stagedProofFiles = { dana_masuk: [], transfer_vendor: [], kuitansi: [] };
   const canPay = state.role === 'pemohon' || state.role === 'admin';
 
   function renderList() {
@@ -122,6 +123,7 @@ export function bindPemesanan(state) {
 
   function renderDetail(data) {
     activeOrderId = data.id;
+    PROOF_TYPES.forEach(([type]) => { stagedProofFiles[type] = []; });
     $('orderDetailTitle').textContent = data.nomor_pengajuan || 'Detail Pemesanan';
     const items = data.items || [];
     const payments = data.pembayaran || [];
@@ -150,7 +152,7 @@ export function bindPemesanan(state) {
       <div class="order-detail-totals"><div><span>Total transaksi</span><strong>${money(total)}</strong></div><div><span>Total dibayar</span><strong>${money(paid)}</strong></div><div><span>Sisa tagihan</span><strong>${money(remaining)}</strong></div></div>
       <h3>Riwayat pembayaran</h3>
       ${payments.length ? `<div class="order-history-list">${payments.map(p => `<div class="order-history-row"><div><strong>${money(p.jumlah)} ${p.dibatalkan ? '<span class="tag rejected">Dibatalkan</span>' : ''}</strong><span class="pr-muted">${esc(p.catatan || 'Tanpa catatan')} · ${esc(p.dibuat_oleh || '')}</span></div><span class="pr-muted">${esc(dateLabel(p.dibuat_pada))}</span></div>${p.dibatalkan && p.alasan_batal ? `<p class="order-history-note">${esc(p.alasan_batal)}</p>` : ''}`).join('')}</div>` : '<p class="pr-muted">Belum ada transaksi pembayaran.</p>'}
-      <h3>Bukti pembayaran <span class="pr-muted">(${proofs.length}/3)</span></h3>
+      <h3>Bukti pembayaran <span class="pr-muted">(${new Set(proofs.map(p => p.jenis_bukti)).size}/3 kategori · ${proofs.length} file)</span></h3>
       <div class="order-proof-list">${PROOF_TYPES.map(([type,label]) => {
         const proof = proofs.find(p => p.jenis_bukti === type);
         return `<div class="order-proof-row"><div><strong>${esc(label)}</strong><span class="pr-muted">${proof ? esc(proof.nama_file) : 'Belum diunggah'}</span></div>${proof ? `<button type="button" class="button secondary order-proof-view" data-path="${esc(proof.storage_path)}">Lihat file</button>` : '<span class="tag wait">Belum ada</span>'}</div>`;
@@ -163,16 +165,17 @@ export function bindPemesanan(state) {
             <label class="project-field"><span>Catatan (opsional)</span><input name="catatan" maxlength="500" placeholder="Keterangan pembayaran"></label>
             <button class="button" type="submit" ${remaining <= 0 ? 'disabled' : ''}>Simpan Pembayaran</button>
           </form>
-          <h3>Unggah / ganti bukti</h3>
+          <h3>Siapkan bukti untuk diunggah</h3>
           <div class="order-upload-grid">
-            ${PROOF_TYPES.map(([type,label]) => `
-              <form class="order-proof-form" data-proof-type="${type}">
-                <label class="project-field"><span>${esc(label)}</span><input name="file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" required></label>
-                <button class="button secondary" type="submit">Unggah</button>
-              </form>
-            `).join('')}
+            \${PROOF_TYPES.map(([type,label]) => \`
+              <div class="order-proof-form" data-proof-type="\${type}">
+                <label class="project-field"><span>\${esc(label)}</span><input name="files" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf"></label>
+                <div class="order-staged-files" data-staged-type="\${type}"><span class="pr-muted">Belum ada file dipilih.</span></div>
+              </div>
+            \`).join('')}
           </div>
-          <p class="pr-muted">Format JPG, PNG, WebP, atau PDF. Maksimal 10 MB per file. Satu bukti aktif untuk setiap jenis.</p>
+          <div class="order-batch-actions"><span id="orderBatchCount" class="pr-muted">0 file disiapkan</span><button class="button" id="orderUploadAll" type="button" disabled>Unggah Semua</button></div>
+          <p class="pr-muted">Pilih beberapa file pada tiap kategori, lalu unggah sekaligus. Format JPG, PNG, WebP, atau PDF; maksimal 10 MB per file. Bukti lama tetap tersimpan.</p>
         </section>
       ` : '<p class="pr-muted">Mode lihat saja. Hanya Pemohon atau Admin dapat mencatat pembayaran dan mengunggah bukti saat status Open.</p>'}
     `;
@@ -240,46 +243,81 @@ export function bindPemesanan(state) {
       return;
     }
 
-    if (form.matches('.order-proof-form')) {
-      event.preventDefault();
-      const submit = form.querySelector('button[type="submit"]');
-      const file = form.querySelector('input[name="file"]')?.files?.[0];
-      const type = form.dataset.proofType;
-      if (!file) return;
-      if (file.size > 10485760) {
-        showNotice('Ukuran file melebihi 10 MB.');
-        return;
-      }
-      if (!['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(file.type)) {
-        showNotice('Format file harus JPG, PNG, WebP, atau PDF.');
-        return;
-      }
-      submit.disabled = true;
-      submit.textContent = 'Mengunggah...';
+  });
+
+
+  detailContent.addEventListener('change', (event) => {
+    const input = event.target.closest('.order-proof-form input[type="file"]');
+    if (!input) return;
+    const type = input.closest('.order-proof-form').dataset.proofType;
+    const selected = Array.from(input.files || []);
+    const invalid = selected.find(file => file.size > 10485760 || !['image/jpeg','image/png','image/webp','application/pdf'].includes(file.type));
+    if (invalid) {
+      showNotice(invalid.size > 10485760 ? 'Ukuran file ' + invalid.name + ' melebihi 10 MB.' : 'Format file ' + invalid.name + ' tidak didukung.');
+      input.value = '';
+      return;
+    }
+    stagedProofFiles[type] = stagedProofFiles[type].concat(selected);
+    input.value = '';
+    renderStagedProofFiles();
+  });
+
+  function renderStagedProofFiles() {
+    let count = 0;
+    PROOF_TYPES.forEach(([type]) => {
+      const files = stagedProofFiles[type];
+      count += files.length;
+      const target = detailContent.querySelector('[data-staged-type="' + type + '"]');
+      if (target) target.innerHTML = files.length ? files.map((file, index) =>
+        '<div class="order-staged-file"><span>' + esc(file.name) + ' <small>' + (file.size / 1048576).toFixed(2) + ' MB</small></span><button type="button" class="button secondary order-staged-remove" data-type="' + type + '" data-index="' + index + '">Hapus</button></div>'
+      ).join('') : '<span class="pr-muted">Belum ada file dipilih.</span>';
+    });
+    const countNode = detailContent.querySelector('#orderBatchCount');
+    const button = detailContent.querySelector('#orderUploadAll');
+    if (countNode) countNode.textContent = count + ' file disiapkan';
+    if (button) button.disabled = count === 0;
+  }
+
+  detailContent.addEventListener('click', async (event) => {
+    const remove = event.target.closest('.order-staged-remove');
+    if (remove) {
+      stagedProofFiles[remove.dataset.type].splice(Number(remove.dataset.index), 1);
+      renderStagedProofFiles();
+      return;
+    }
+    const batchButton = event.target.closest('#orderUploadAll');
+    if (!batchButton) return;
+    const batch = PROOF_TYPES.flatMap(([type]) => stagedProofFiles[type].map(file => ({type, file})));
+    if (!batch.length) return;
+    batchButton.disabled = true;
+    batchButton.textContent = 'Mengunggah...';
+    let succeeded = 0;
+    const failures = [];
+    for (const entry of batch) {
+      const file = entry.file;
       let uploadedPath = '';
       try {
         const safeName = file.name.replace(/[^A-Za-z0-9._-]/g, '_').slice(-100) || 'bukti';
-        uploadedPath = `${state.activeProjectId}/pemesanan/${activeOrderId}/${crypto.randomUUID()}-${safeName}`;
+        uploadedPath = state.activeProjectId + '/pemesanan/' + activeOrderId + '/' + crypto.randomUUID() + '-' + safeName;
         await state.bridge.uploadStorage(uploadedPath, file);
         await state.bridge.callRpc(RBC_RPC.CATAT_BUKTI_PEMESANAN, {
           p_pemesanan_id: activeOrderId,
-          p_jenis_bukti: type,
+          p_jenis_bukti: entry.type,
           p_nama_file: file.name.slice(0, 255),
           p_mime_type: file.type,
           p_ukuran_byte: file.size,
           p_storage_path: uploadedPath
         });
-        showNotice('Bukti berhasil diunggah.');
-        await openDetail(activeOrderId);
-        await refresh();
+        succeeded++;
       } catch (error) {
-        showNotice(error?.message || 'Bukti gagal diunggah atau dicatat.');
-        submit.disabled = false;
-        submit.textContent = 'Unggah';
+        failures.push(file.name + ': ' + (error?.message || 'gagal'));
       }
     }
+    PROOF_TYPES.forEach(([type]) => { stagedProofFiles[type] = []; });
+    showNotice(failures.length ? succeeded + ' file berhasil; ' + failures.length + ' gagal. ' + failures.slice(0, 2).join(' | ') : succeeded + ' file berhasil diunggah.');
+    await openDetail(activeOrderId);
+    await refresh();
   });
-
   detailContent.addEventListener('click', async (event) => {
     const button = event.target.closest('.order-proof-view');
     if (!button) return;
