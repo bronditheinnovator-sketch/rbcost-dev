@@ -30,7 +30,7 @@ export function renderBudgeting(state) {
   return `
     <div class="eyebrow">Anggaran proyek · Tahap 4</div>
     <h1>Budgeting <span class="tag">Monitoring Anggaran</span></h1>
-    <p class="sub">Pantau anggaran bertingkat dari LV1 hingga LV3. Nilai pada LV1 dan LV2 merupakan akumulasi dari kategori LV3.</p>
+    <p class="sub">Seluruh kategori ditampilkan dalam satu tabel. Baris LV1 dan LV2 menunjukkan total anggaran dari kategori di bawahnya.</p>
     <div class="budget-toolbar">
       <div><strong>${esc(project?.kode || '')} — ${esc(project?.nama || '')}</strong><span class="pr-muted">Peran aktif: ${esc(role || '-')}</span></div>
       <button class="button secondary" id="budgetRefresh" type="button">Muat ulang</button>
@@ -43,7 +43,7 @@ export function renderBudgeting(state) {
     </section>
     <section class="box budget-panel">
       <div class="budget-panel-head">
-        <div><h2>Rincian Anggaran</h2><p class="project-form-help">LV1: Kelompok · LV2: Subkelompok · LV3: Kategori anggaran.</p></div>
+        <div><h2>Rincian Anggaran</h2><p class="project-form-help">Indentasi dan tanda panah menunjukkan hubungan parent–subkategori.</p></div>
         <label class="project-field budget-search"><span>Cari kategori</span><input id="budgetSearch" type="search" placeholder="Cari LV1, LV2, atau LV3..."></label>
       </div>
       <div id="budgetState" class="project-empty">Memuat data anggaran...</div>
@@ -95,12 +95,22 @@ export function bindBudgeting(state) {
       lv2Map.get(lv2).push(item);
     }
 
-    treeEl.innerHTML = [...lv1Map.entries()].map(([lv1, lv2Map]) => {
+    const tableRows = [...lv1Map.entries()].map(([lv1, lv2Map]) => {
       const lv1Items = [...lv2Map.values()].flat();
       const lv1Total = total(lv1Items);
-      const lv2Html = [...lv2Map.entries()].map(([lv2, items]) => {
+      const lv1Row = `<tr class="budget-row-lv1">
+        <td><strong>${esc(lv1)}</strong><span class="budget-level-tag">LV1</span></td>
+        <td>${money(lv1Total.budget)}</td><td>${money(lv1Total.aktual)}</td><td>${money(lv1Total.komitmen)}</td>
+        <td class="${lv1Total.sisa < 0 ? 'budget-negative' : ''}"><strong>${money(lv1Total.sisa)}</strong></td>
+      </tr>`;
+      const lv2Rows = [...lv2Map.entries()].map(([lv2, items]) => {
         const lv2Total = total(items);
-        const rows = items.map((item) => {
+        const parentRow = `<tr class="budget-row-lv2">
+          <td><span class="budget-tree-branch" aria-hidden="true">↳</span><strong>${esc(lv2)}</strong><span class="budget-level-tag">LV2</span></td>
+          <td>${money(lv2Total.budget)}</td><td>${money(lv2Total.aktual)}</td><td>${money(lv2Total.komitmen)}</td>
+          <td class="${lv2Total.sisa < 0 ? 'budget-negative' : ''}"><strong>${money(lv2Total.sisa)}</strong></td>
+        </tr>`;
+        const leafRows = items.map((item) => {
           const values = {
             budget: amount(item, 'nilai_budget'),
             aktual: amount(item, 'nilai_aktual'),
@@ -109,35 +119,24 @@ export function bindBudgeting(state) {
               ? amount(item, 'nilai_budget') - amount(item, 'nilai_aktual') - amount(item, 'nilai_komitmen')
               : amount(item, 'sisa')
           };
-          return `<tr>
-            <td><strong>${esc(item.nama || 'Kategori tanpa nama')}</strong>${item.kode_akun ? `<small>Kode: ${esc(item.kode_akun)}</small>` : ''}</td>
+          return `<tr class="budget-row-lv3">
+            <td><span class="budget-tree-branch" aria-hidden="true">↳</span><span class="budget-lv3-name">${esc(item.nama || 'Kategori tanpa nama')}</span><span class="budget-level-tag">LV3</span>${item.kode_akun ? `<small>Kode: ${esc(item.kode_akun)}</small>` : ''}</td>
             <td>${money(values.budget)}</td><td>${money(values.aktual)}</td><td>${money(values.komitmen)}</td>
             <td class="${values.sisa < 0 ? 'budget-negative' : ''}"><strong>${money(values.sisa)}</strong></td>
           </tr>`;
         }).join('');
-        return `
-          <details class="budget-lv2" ${query ? 'open' : ''}>
-            <summary>
-              <span class="budget-node-title"><small>LV2</small><strong>${esc(lv2)}</strong><em>${items.length} kategori LV3</em></span>
-              <span class="budget-node-values">${amountCells(lv2Total)}</span>
-            </summary>
-            <div class="budget-leaf-table-wrap">
-              <table class="project-table budget-table">
-                <thead><tr><th>LV3 · Kategori</th><th>Budget</th><th>Aktual</th><th>Komitmen</th><th>Sisa</th></tr></thead>
-                <tbody>${rows}</tbody>
-              </table>
-            </div>
-          </details>`;
+        return parentRow + leafRows;
       }).join('');
-      return `
-        <details class="budget-lv1" open>
-          <summary>
-            <span class="budget-node-title"><small>LV1</small><strong>${esc(lv1)}</strong><em>${lv2Map.size} subkelompok</em></span>
-            <span class="budget-node-values">${amountCells(lv1Total)}</span>
-          </summary>
-          <div class="budget-lv2-list">${lv2Html}</div>
-        </details>`;
+      return lv1Row + lv2Rows;
     }).join('');
+
+    treeEl.innerHTML = `
+      <div class="budget-table-wrap">
+        <table class="project-table budget-table budget-hierarchy-table">
+          <thead><tr><th>Kategori anggaran</th><th>Budget</th><th>Aktual</th><th>Komitmen</th><th>Sisa</th></tr></thead>
+          <tbody>${tableRows}</tbody>
+        </table>
+      </div>`;
 
     stateEl.hidden = true;
     treeEl.hidden = false;
