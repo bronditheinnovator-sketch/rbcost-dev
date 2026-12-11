@@ -23,7 +23,8 @@ const state = {
   authError: '',
   profileRequest: 0,
   authSubscription: null,
-  refreshProfile: null
+  refreshProfile: null,
+  refreshActiveModule: null
 };
 
 const MODULES = {
@@ -176,6 +177,7 @@ function renderApp() {
   }
 
   const renderer = MODULES[state.activeModule] || renderPengajuan;
+  state.refreshActiveModule = null;
   root.innerHTML = renderer(state);
   if (state.activeModule === 'admin') bindAdminMaster(state);
   if (state.activeModule === 'pemesanan') bindPemesanan(state);
@@ -316,5 +318,15 @@ async function initApp() {
     renderShell();
   }
 }
+
+// Refresh the active module periodically so other users' changes appear without reload.
+window.setInterval(async () => {
+  if (!state.session || !state.profile || document.hidden || typeof state.refreshActiveModule !== 'function') return;
+  // Never replace an open dialog or a form while the user is interacting with it.
+  if (document.querySelector('dialog[open]')) return;
+  const active = document.activeElement;
+  if (active && (active.matches('input,textarea,select') || active.isContentEditable)) return;
+  await state.refreshActiveModule();
+}, 10000);
 
 initApp();
