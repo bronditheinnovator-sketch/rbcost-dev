@@ -320,7 +320,7 @@ export function bindPengajuan(state) {
   $('prDetailClose')?.addEventListener('click', () => $('prDetailDialog').close());
   $('prDetailDialog')?.addEventListener('click', (event) => { if (event.target === $('prDetailDialog')) $('prDetailDialog').close(); });
 
-  list?.addEventListener('click', async (event) => {
+  root?.addEventListener('click', async (event) => {
     const button = event.target.closest('.pr-action');
     if (!button) return;
     const action = button.dataset.action;
@@ -363,6 +363,7 @@ export function bindPengajuan(state) {
       await state.bridge.callRpc(RBC_RPC.AKSI_PENGAJUAN, {
         p_pengajuan_id: id, p_aksi: action, p_catatan: catatan
       });
+      $('prDetailDialog').close();
       showNotice('Pengajuan berhasil dibatalkan.');
       await refresh();
     } catch (error) {
@@ -391,6 +392,7 @@ export function bindPengajuan(state) {
         p_catatan: ''
       });
       approveDialog.close();
+      $('prDetailDialog').close();
       showNotice(result?.pemesanan_id
         ? 'Pengajuan disetujui. Pemesanan baru berstatus Open berhasil dibuat.'
         : 'Pengajuan disetujui.');
@@ -428,6 +430,7 @@ export function bindPengajuan(state) {
         p_catatan: reasonCheck.value
       });
       rejectDialog.close();
+      $('prDetailDialog').close();
       showNotice('Pengajuan ditolak.');
       await refresh();
     } catch (error) {
