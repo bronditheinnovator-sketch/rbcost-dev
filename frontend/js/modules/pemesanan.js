@@ -74,10 +74,11 @@ export function bindPemesanan(state) {
   const detailContent = $('orderDetailContent');
   let orders = [];
   let activeOrderId = null;
-  const canPay = state.role === 'pemohon' || state.role === 'admin';
-  const canApprovePrice = state.role === 'approver' || state.role === 'admin';
-  const canDeleteOrder = state.role === 'pemohon' || state.role === 'approver' || state.role === 'admin';
-  const canDeletePayment = state.role === 'approver' || state.role === 'admin';
+  const activeRole = state.profile?.is_admin ? 'admin' : (state.activeRole || state.role);
+  const canPay = activeRole === 'pemohon' || activeRole === 'admin';
+  const canApprovePrice = activeRole === 'approver' || activeRole === 'admin';
+  const canDeleteOrder = activeRole === 'pemohon' || activeRole === 'approver' || activeRole === 'admin';
+  const canDeletePayment = activeRole === 'approver' || activeRole === 'admin';
   let priceEditItemId = null;
 
   function renderList() {
@@ -169,7 +170,11 @@ export function bindPemesanan(state) {
     const pendingChanges = changes.filter(change => change.status === 'menunggu');
     const completedChanges = changes.filter(change => change.status !== 'menunggu');
     const isOrderOwner = data.pemohon_id && data.pemohon_id === state.profile?.user_id;
-    $('orderDeleteButton').hidden = !(canDeleteOrder && (state.role !== 'pemohon' || isOrderOwner) && payments.length === 0);
+    const deleteOrderButton = $('orderDeleteButton');
+    const mayDeleteThisOrder = canDeleteOrder && (activeRole !== 'pemohon' || isOrderOwner);
+    deleteOrderButton.hidden = !mayDeleteThisOrder;
+    deleteOrderButton.disabled = payments.length > 0;
+    deleteOrderButton.title = payments.length > 0 ? 'Tidak bisa dihapus karena sudah memiliki riwayat pembayaran.' : 'Hapus Pemesanan ini';
     detailContent.innerHTML = `
       <div class="order-detail-meta">
         <span class="tag ${esc(statusInfo.className)}">${esc(statusInfo.label)}</span>
@@ -190,7 +195,7 @@ export function bindPemesanan(state) {
               <td>${money(item.harga_pengajuan)}</td>
               <td><strong>${money(item.harga_aktual)}</strong></td>
               <td class="${difference > 0 ? 'order-delta-up' : difference < 0 ? 'order-delta-down' : ''}">${difference > 0 ? '+' : ''}${money(difference)}</td>
-              <td class="order-item-subtotal"><span class="order-item-subtotal-line"><strong>${money(item.subtotal)}</strong>${(item.perubahan_harga || []).length ? `<span class="order-price-item-status status-${esc(item.perubahan_harga[0].status)}">${item.perubahan_harga[0].status === 'menunggu' ? 'Menunggu' : item.perubahan_harga[0].status === 'ditolak' ? 'Ditolak' : 'Disetujui'}</span>` : ''}${canPay && data.status === 'open' && !(item.perubahan_harga || []).some(change => change.status === 'menunggu') ? '<button type="button" class="order-price-edit" data-item-id="' + esc(item.id) + '" data-item-name="' + esc(item.nama_item) + '" data-subtotal="' + esc(item.subtotal) + '" aria-label="Edit subtotal ' + esc(item.nama_item) + '" title="Ajukan perubahan subtotal">✎</button>' : ''}</span></td>
+              <td class="order-item-subtotal"><span class="order-item-subtotal-line"><strong>${money(item.subtotal)}</strong><span class="order-price-item-status-slot">${(item.perubahan_harga || []).length ? `<span class="order-price-item-status status-${esc(item.perubahan_harga[0].status)}">${item.perubahan_harga[0].status === 'menunggu' ? 'Menunggu' : item.perubahan_harga[0].status === 'ditolak' ? 'Ditolak' : 'Disetujui'}</span>` : ''}</span>${canPay && data.status === 'open' && !(item.perubahan_harga || []).some(change => change.status === 'menunggu') ? '<button type="button" class="order-price-edit" data-item-id="' + esc(item.id) + '" data-item-name="' + esc(item.nama_item) + '" data-subtotal="' + esc(item.subtotal) + '" aria-label="Edit subtotal ' + esc(item.nama_item) + '" title="Ajukan perubahan subtotal">✎</button>' : '<span class="order-price-edit-placeholder" aria-hidden="true"></span>'}</span></td>
             </tr>
 `;
           }).join('')}</tbody>
