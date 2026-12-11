@@ -1905,3 +1905,30 @@ h1 {
   .qc-record-form { grid-template-columns:1fr; }
   .qc-record-form > small { grid-column:auto; }
 }
+
+/* Allow the floating proof preview to be resized in both directions */
+.order-detail-dialog.has-proof-preview .order-proof-preview-panel {
+  box-sizing: border-box;
+  width: min(520px, calc(100vw - 48px));
+  height: min(480px, 70vh);
+  min-width: 300px;
+  min-height: 260px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 24px);
+  resize: both;
+  overflow: hidden;
+}
+.order-detail-dialog.has-proof-preview .order-proof-preview-body {
+  min-height: 0;
+  max-height: none;
+  flex: 1 1 auto;
+}
+@media (max-width: 760px) {
+  .order-detail-dialog.has-proof-preview .order-proof-preview-panel {
+    width: calc(100vw - 24px);
+    min-width: 0;
+    height: min(480px, 76vh);
+    max-width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+  }
+}
