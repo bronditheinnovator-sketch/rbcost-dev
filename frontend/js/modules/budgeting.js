@@ -44,6 +44,10 @@ export function renderBudgeting(state) {
     <section class="box budget-panel">
       <div class="budget-panel-head">
         <div><h2>Rincian Anggaran</h2><p class="project-form-help">Indentasi dan tanda panah menunjukkan hubungan parent–subkategori.</p></div>
+        <div class="budget-panel-actions">
+          <button class="button secondary" id="budgetExpandAll" type="button">Expand all</button>
+          <button class="button secondary" id="budgetCollapseAll" type="button">Collapse all</button>
+        </div>
         <label class="project-field budget-search"><span>Cari kategori</span><input id="budgetSearch" type="search" placeholder="Cari LV1, LV2, atau LV3..."></label>
       </div>
       <div id="budgetState" class="project-empty">Memuat data anggaran...</div>
@@ -174,6 +178,20 @@ export function bindBudgeting(state) {
   state.refreshActiveModule = () => refresh(true);
   $('budgetRefresh')?.addEventListener('click', () => refresh());
   $('budgetSearch')?.addEventListener('input', render);
+  $('budgetExpandAll')?.addEventListener('click', () => {
+    render.collapsedLv1.clear();
+    render.collapsedLv2.clear();
+    render();
+  });
+  $('budgetCollapseAll')?.addEventListener('click', () => {
+    treeEl.querySelectorAll('[data-budget-toggle="lv1"]').forEach((button) => {
+      render.collapsedLv1.add(button.dataset.budgetKey);
+    });
+    treeEl.querySelectorAll('[data-budget-toggle="lv2"]').forEach((button) => {
+      render.collapsedLv2.add(button.dataset.budgetKey);
+    });
+    render();
+  });
   treeEl.addEventListener('click', (event) => {
     const toggle = event.target.closest('[data-budget-toggle]');
     if (!toggle) return;
