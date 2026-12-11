@@ -450,31 +450,7 @@ export function bindPemesanan(state) {
     }
     const deleteButton = event.target.closest('.order-proof-delete-icon');
     if (deleteButton) {
-      const proofId = deleteButton.dataset.proofId;
-      const proofName = deleteButton.dataset.proofName || 'file ini';
-      openActionDeleteDialog('proof', proofId, 'Hapus bukti transaksi?', 'File bukti akan dikeluarkan dari daftar aktif. Riwayat penghapusan dan alasannya tetap tercatat.');
-      return;
-      /* legacy confirmation flow retained temporarily */
-      const confirmed = await askDeleteProofConfirmation(proofName);
-      if (!confirmed) return;
-      deleteButton.disabled = true;
-      deleteButton.textContent = '…';
-      try {
-        const result = await state.bridge.callRpc(RBC_RPC.HAPUS_BUKTI_PEMESANAN, { p_bukti_id: proofId });
-        let storageWarning = '';
-        try {
-          if (result?.storage_path) await state.bridge.removeStorage(result.storage_path);
-        } catch (storageError) {
-          storageWarning = ' Metadata sudah dihapus, tetapi file fisik gagal dibersihkan dari Storage: ' + (storageError?.message || 'kesalahan tidak diketahui');
-        }
-        showNotice('Bukti pembayaran berhasil dihapus.' + storageWarning);
-        await openDetail(activeOrderId);
-        await refresh();
-      } catch (error) {
-        showNotice(error?.message || 'Bukti pembayaran gagal dihapus.');
-        deleteButton.disabled = false;
-        deleteButton.textContent = '−';
-      }
+      openActionDeleteDialog('proof', deleteButton.dataset.proofId, 'Hapus bukti transaksi?', 'File bukti akan dikeluarkan dari daftar aktif. Riwayat penghapusan dan alasannya tetap tercatat.');
       return;
     }
 
