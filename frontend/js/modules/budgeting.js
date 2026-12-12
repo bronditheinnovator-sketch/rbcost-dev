@@ -69,6 +69,8 @@ export function bindBudgeting(state) {
   const root = document.getElementById('moduleRoot');
   if (!root || !state.activeProjectId) return;
   const projectId = state.activeProjectId;
+  const pendingCategoryId = state.pendingBudgetCategoryId || null;
+  state.pendingBudgetCategoryId = null;
   const $ = (id) => document.getElementById(id);
   const stateEl = $('budgetState');
   const treeEl = $('budgetTree');
@@ -203,7 +205,9 @@ export function bindBudgeting(state) {
     });
     render();
   });
+  let activeCategoryId = null;
   async function openCategoryDetail(categoryId) {
+    activeCategoryId = categoryId;
     detailDialog.showModal();
     $('budgetDetailTitle').textContent = 'Memuat detail kategori...';
     $('budgetDetailSubtitle').textContent = '';
@@ -261,7 +265,7 @@ export function bindBudgeting(state) {
     if (!card || event.target.closest('details, summary, button, a')) return;
     detailDialog.close();
     window.dispatchEvent(new CustomEvent('rbcost:navigate-order', {
-      detail: { orderId: card.dataset.openOrderId, projectId }
+      detail: { orderId: card.dataset.openOrderId, projectId, categoryId: activeCategoryId }
     }));
   });
   detailContent.addEventListener('keydown', (event) => {
@@ -290,5 +294,7 @@ export function bindBudgeting(state) {
     else set.add(key);
     render();
   });
-  refresh();
+  refresh().then(() => {
+    if (pendingCategoryId) openCategoryDetail(pendingCategoryId);
+  });
 }
