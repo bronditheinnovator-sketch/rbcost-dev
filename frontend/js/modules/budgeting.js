@@ -56,7 +56,7 @@ export function renderBudgeting(state) {
           <div><div class="eyebrow">Detail transaksi</div><h2 id="budgetOrderDetailTitle">Pemesanan</h2></div>
           <button type="button" class="button secondary" id="budgetOrderDetailClose">Tutup</button>
         </div>
-        <div id="budgetOrderDetailContent" class="order-detail-content">Pilih transaksi untuk melihat detail.</div>
+        <div id="budgetOrderDetailContent" class="order-detail-content-pane">Pilih transaksi untuk melihat detail.</div>
       </div>
     </dialog>
     <section class="box budget-panel">
