@@ -237,7 +237,7 @@ export function bindBudgeting(state) {
           <div class="budget-detail-section-head"><div><h3>Asal transaksi & pengeluaran</h3><p>Setiap baris berasal dari item Pemesanan yang terhubung ke LV3 ini.</p></div><strong>${money(transactionTotal)}</strong></div>
           <div class="budget-detail-mini-totals"><span>Aktual tercatat <strong>${money(transactionActual)}</strong></span><span>Komitmen tersisa <strong>${money(transactionCommitment)}</strong></span></div>
           ${transactions.length ? `<div class="budget-detail-transactions">${transactions.map(item => `
-            <article class="budget-detail-transaction">
+            <article class="budget-detail-transaction budget-detail-transaction-clickable" data-open-order-id="${esc(item.pemesanan_id)}" tabindex="0" role="button" aria-label="Buka detail Pemesanan ${esc(item.nomor_pengajuan || "")}">
               <div class="budget-detail-transaction-head">
                 <div><strong>${esc(item.nama_item || 'Item tanpa nama')}</strong><small>${esc(item.nomor_pengajuan || 'Pengajuan')} · ${esc(item.nama_pemohon || 'Pemohon tidak diketahui')} · ${date(item.tanggal)}</small></div>
                 <span class="tag ${statusClass(item.status_pemesanan)}">${esc(statusLabel(item.status_pemesanan))}</span>
@@ -256,6 +256,23 @@ export function bindBudgeting(state) {
     }
   }
 
+  detailContent.addEventListener('click', (event) => {
+    const card = event.target.closest('[data-open-order-id]');
+    if (!card || event.target.closest('details, summary, button, a')) return;
+    detailDialog.close();
+    window.dispatchEvent(new CustomEvent('rbcost:navigate-order', {
+      detail: { orderId: card.dataset.openOrderId, projectId }
+    }));
+  });
+  detailContent.addEventListener('keydown', (event) => {
+    const card = event.target.closest('[data-open-order-id]');
+    if (!card || (event.key !== 'Enter' && event.key !== ' ')) return;
+    event.preventDefault();
+    detailDialog.close();
+    window.dispatchEvent(new CustomEvent('rbcost:navigate-order', {
+      detail: { orderId: card.dataset.openOrderId, projectId }
+    }));
+  });
   $('budgetDetailClose')?.addEventListener('click', () => detailDialog.close());
   detailDialog?.addEventListener('click', event => { if (event.target === detailDialog) detailDialog.close(); });
   treeEl.addEventListener('click', (event) => {
