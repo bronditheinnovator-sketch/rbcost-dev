@@ -2267,5 +2267,4 @@ h1 {
 .budget-detail-transaction-clickable { cursor:pointer; transition:border-color .15s ease,background .15s ease; }
 .budget-detail-transaction-clickable:hover { border-color:var(--green); background:var(--bg); }
 .budget-detail-transaction-clickable:focus-visible { outline:2px solid var(--green); outline-offset:2px; }
-.budget-detail-transaction-clickable::after { content:"Buka detail Pemesanan →"; display:block; margin-top:9px; color:var(--green); font-size:10px; font-weight:500; }
-.order-budget-back-row { display:flex; align-items:center; gap:12px; margin-bottom:14px; flex-wrap:wrap; }
+.budget-detail-transaction-clickable::after { content:"Lihat detail transaksi →"; display:block; margin-top:9px; color:var(--green); font-size:10px; font-weight:500; }
