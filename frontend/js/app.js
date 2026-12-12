@@ -335,28 +335,4 @@ window.setInterval(async () => {
   finally { moduleSyncInProgress = false; }
 }, 10000);
 
-window.addEventListener('rbcost:navigate-order', (event) => {
-  const { orderId, projectId, categoryId } = event.detail || {};
-  if (!orderId) return;
-  if (projectId && state.activeProjectId !== projectId) state.activeProjectId = projectId;
-  state.pendingOrderId = orderId;
-  state.budgetNavigationReturn = categoryId ? { projectId: projectId || state.activeProjectId, categoryId } : null;
-  state.activeModule = 'pemesanan';
-  syncActiveContext();
-  renderSessionSummary();
-  renderApp();
-});
-
-window.addEventListener('rbcost:back-to-budget', () => {
-  const previous = state.budgetNavigationReturn;
-  if (!previous?.categoryId) return;
-  state.activeProjectId = previous.projectId || state.activeProjectId;
-  state.pendingBudgetCategoryId = previous.categoryId;
-  state.budgetNavigationReturn = null;
-  state.activeModule = 'budgeting';
-  syncActiveContext();
-  renderSessionSummary();
-  renderApp();
-});
-
 initApp();
