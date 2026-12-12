@@ -266,6 +266,29 @@ export function bindBudgeting(state) {
         </section>
         <p class="budget-detail-footnote">Catatan: Aktual adalah nilai yang sudah diterapkan ke anggaran melalui persetujuan penerimaan QC. Komitmen adalah sisa nilai item Pemesanan yang belum dipindahkan ke Aktual. Pembayaran vendor tidak disamakan dengan realisasi biaya.</p>
       `;
+
+      // Hydrate bukti dengan thumbnail dari private Storage; URL hanya berlaku sementara.
+      const proofCards = Array.from(orderContent.querySelectorAll('.budget-proof-card'));
+      await Promise.all(proofs.map(async (proof, index) => {
+        const card = proofCards[index];
+        if (!card || !proof.storage_path) return;
+        try {
+          const url = await state.bridge.createSignedStorageUrl(proof.storage_path, 300);
+          card.dataset.signedUrl = url;
+          const thumb = card.querySelector('.budget-proof-thumb');
+          if (String(proof.mime_type || '').startsWith('image/')) {
+            const image = document.createElement('img');
+            image.src = url;
+            image.alt = proof.nama_file || 'Bukti pembayaran';
+            thumb.replaceChildren(image);
+          } else {
+            thumb.textContent = proof.mime_type === 'application/pdf' ? 'PDF · Klik untuk buka' : 'File · Klik untuk buka';
+          }
+        } catch {
+          card.querySelector('.budget-proof-thumb').textContent = 'Preview gagal dimuat';
+          card.disabled = true;
+        }
+      }));
     } catch (error) {
       detailContent.innerHTML = `<p class="budget-detail-error">${esc(error?.message || 'Detail kategori gagal dimuat.')}</p>`;
     }
@@ -319,7 +342,7 @@ export function bindBudgeting(state) {
         <h3>Riwayat pembayaran</h3>
         ${payments.length ? `<div class="order-payment-history-wrap"><table class="order-payment-history"><thead><tr><th>Waktu</th><th>Keterangan</th><th>Nominal</th><th>Status</th></tr></thead><tbody>${payments.map(payment => `<tr><td class="order-payment-time">${esc(dateTime(payment.dibuat_pada))}</td><td><strong>${esc(payment.catatan || 'Tanpa catatan')}</strong><small>${esc(payment.dibuat_oleh || '')}</small>${payment.dibatalkan && payment.alasan_batal ? `<small class="order-payment-cancel-reason">${esc(payment.alasan_batal)}</small>` : ''}</td><td class="order-payment-amount">${money(payment.jumlah)}</td><td>${payment.dibatalkan ? '<span class="tag rejected">Dibatalkan</span>' : '<span class="tag closed">Tercatat</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="pr-muted">Belum ada transaksi pembayaran.</p>'}
         <h3>Bukti pembayaran <span class="pr-muted">(${proofs.length} file)</span></h3>
-        ${proofs.length ? `<div class="order-proof-list">${proofs.map(proof => `<div class="order-proof-row"><div><strong>${esc(({ dana_masuk: 'Bukti dana masuk', transfer_vendor: 'Bukti transfer vendor', kuitansi: 'Kuitansi' })[proof.jenis_bukti] || proof.jenis_bukti || 'Bukti')}</strong><span class="pr-muted">${esc(proof.nama_file || 'File bukti')}</span></div></div>`).join('')}</div>` : '<p class="pr-muted">Belum ada bukti pembayaran.</p>'}
+        ${proofs.length ? `<div class="budget-proof-gallery">${proofs.map((proof, index) => `<button type="button" class="budget-proof-card" data-proof-index="${index}" aria-label="Buka ${esc(proof.nama_file || 'bukti pembayaran')}"><span class="budget-proof-thumb">${String(proof.mime_type || '').startsWith('image/') ? 'Memuat gambar...' : (proof.mime_type === 'application/pdf' ? 'PDF' : 'FILE')}</span><strong>${esc(({ dana_masuk: 'Bukti dana masuk', transfer_vendor: 'Bukti transfer vendor', kuitansi: 'Kuitansi' })[proof.jenis_bukti] || proof.jenis_bukti || 'Bukti')}</strong><small>${esc(proof.nama_file || 'File bukti')}</small></button>`).join('')}</div>` : '<p class="pr-muted">Belum ada bukti pembayaran.</p>'}
         <p class="pr-muted">Popup ini merupakan tampilan detail baca-saja. Perubahan dan pencatatan transaksi tetap dilakukan melalui halaman Pemesanan.</p>
       `;
     } catch (error) {
@@ -337,6 +360,11 @@ export function bindBudgeting(state) {
     if (!card || (event.key !== 'Enter' && event.key !== ' ')) return;
     event.preventDefault();
     openOrderDetail(card.dataset.openOrderId);
+  });
+  orderContent.addEventListener('click', event => {
+    const card = event.target.closest('.budget-proof-card');
+    if (!card || !card.dataset.signedUrl) return;
+    window.open(card.dataset.signedUrl, '_blank', 'noopener,noreferrer');
   });
   $('budgetOrderDetailClose')?.addEventListener('click', () => orderDialog.close());
   orderDialog?.addEventListener('click', event => { if (event.target === orderDialog) orderDialog.close(); });
