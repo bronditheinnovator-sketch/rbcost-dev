@@ -267,28 +267,7 @@ export function bindBudgeting(state) {
         <p class="budget-detail-footnote">Catatan: Aktual adalah nilai yang sudah diterapkan ke anggaran melalui persetujuan penerimaan QC. Komitmen adalah sisa nilai item Pemesanan yang belum dipindahkan ke Aktual. Pembayaran vendor tidak disamakan dengan realisasi biaya.</p>
       `;
 
-      // Hydrate bukti dengan thumbnail dari private Storage; URL hanya berlaku sementara.
-      const proofCards = Array.from(orderContent.querySelectorAll('.budget-proof-card'));
-      await Promise.all(proofs.map(async (proof, index) => {
-        const card = proofCards[index];
-        if (!card || !proof.storage_path) return;
-        try {
-          const url = await state.bridge.createSignedStorageUrl(proof.storage_path, 300);
-          card.dataset.signedUrl = url;
-          const thumb = card.querySelector('.budget-proof-thumb');
-          if (String(proof.mime_type || '').startsWith('image/')) {
-            const image = document.createElement('img');
-            image.src = url;
-            image.alt = proof.nama_file || 'Bukti pembayaran';
-            thumb.replaceChildren(image);
-          } else {
-            thumb.textContent = proof.mime_type === 'application/pdf' ? 'PDF · Klik untuk buka' : 'File · Klik untuk buka';
-          }
-        } catch {
-          card.querySelector('.budget-proof-thumb').textContent = 'Preview gagal dimuat';
-          card.disabled = true;
-        }
-      }));
+
     } catch (error) {
       detailContent.innerHTML = `<p class="budget-detail-error">${esc(error?.message || 'Detail kategori gagal dimuat.')}</p>`;
     }
@@ -345,6 +324,28 @@ export function bindBudgeting(state) {
         ${proofs.length ? `<div class="budget-proof-gallery">${proofs.map((proof, index) => `<button type="button" class="budget-proof-card" data-proof-index="${index}" aria-label="Buka ${esc(proof.nama_file || 'bukti pembayaran')}"><span class="budget-proof-thumb">${String(proof.mime_type || '').startsWith('image/') ? 'Memuat gambar...' : (proof.mime_type === 'application/pdf' ? 'PDF' : 'FILE')}</span><strong>${esc(({ dana_masuk: 'Bukti dana masuk', transfer_vendor: 'Bukti transfer vendor', kuitansi: 'Kuitansi' })[proof.jenis_bukti] || proof.jenis_bukti || 'Bukti')}</strong><small>${esc(proof.nama_file || 'File bukti')}</small></button>`).join('')}</div>` : '<p class="pr-muted">Belum ada bukti pembayaran.</p>'}
         <p class="pr-muted">Popup ini merupakan tampilan detail baca-saja. Perubahan dan pencatatan transaksi tetap dilakukan melalui halaman Pemesanan.</p>
       `;
+      // Hydrate bukti dengan thumbnail dari private Storage; URL hanya berlaku sementara.
+      const proofCards = Array.from(orderContent.querySelectorAll('.budget-proof-card'));
+      await Promise.all(proofs.map(async (proof, index) => {
+        const card = proofCards[index];
+        if (!card || !proof.storage_path) return;
+        try {
+          const url = await state.bridge.createSignedStorageUrl(proof.storage_path, 300);
+          card.dataset.signedUrl = url;
+          const thumb = card.querySelector('.budget-proof-thumb');
+          if (String(proof.mime_type || '').startsWith('image/')) {
+            const image = document.createElement('img');
+            image.src = url;
+            image.alt = proof.nama_file || 'Bukti pembayaran';
+            thumb.replaceChildren(image);
+          } else {
+            thumb.textContent = proof.mime_type === 'application/pdf' ? 'PDF · Klik untuk buka' : 'File · Klik untuk buka';
+          }
+        } catch {
+          card.querySelector('.budget-proof-thumb').textContent = 'Preview gagal dimuat';
+          card.disabled = true;
+        }
+      }));
     } catch (error) {
       orderContent.innerHTML = `<p class="budget-detail-error">${esc(error?.message || 'Detail transaksi gagal dimuat.')}</p>`;
     }
