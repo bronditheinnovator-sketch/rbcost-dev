@@ -335,4 +335,15 @@ window.setInterval(async () => {
   finally { moduleSyncInProgress = false; }
 }, 10000);
 
+window.addEventListener('rbcost:navigate-order', (event) => {
+  const { orderId, projectId } = event.detail || {};
+  if (!orderId) return;
+  if (projectId && state.activeProjectId !== projectId) state.activeProjectId = projectId;
+  state.pendingOrderId = orderId;
+  state.activeModule = 'pemesanan';
+  syncActiveContext();
+  renderSessionSummary();
+  renderApp();
+});
+
 initApp();
