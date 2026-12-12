@@ -56,7 +56,21 @@ export function renderBudgeting(state) {
           <div><div class="eyebrow">Detail transaksi</div><h2 id="budgetOrderDetailTitle">Pemesanan</h2></div>
           <button type="button" class="button secondary" id="budgetOrderDetailClose">Tutup</button>
         </div>
-        <div id="budgetOrderDetailContent" class="order-detail-content-pane">Pilih transaksi untuk melihat detail.</div>
+        <div class="order-detail-workspace">
+          <div id="budgetOrderDetailContent" class="order-detail-content-pane">Pilih transaksi untuk melihat detail.</div>
+          <aside id="budgetProofPreviewPanel" class="order-proof-preview-panel" hidden>
+            <div class="order-proof-preview-head">
+              <div class="order-proof-preview-drag-handle"><strong id="budgetProofPreviewTitle">Preview bukti</strong></div>
+              <div class="order-proof-preview-tools">
+                <button type="button" class="button secondary" id="budgetProofZoomOut" aria-label="Perkecil">−</button>
+                <button type="button" class="button secondary" id="budgetProofZoomReset">100%</button>
+                <button type="button" class="button secondary" id="budgetProofZoomIn" aria-label="Perbesar">+</button>
+                <button type="button" class="button secondary" id="budgetProofPreviewClose">Tutup preview</button>
+              </div>
+            </div>
+            <div id="budgetProofPreviewBody" class="order-proof-preview-body"><span class="pr-muted">Pilih bukti untuk melihat preview.</span></div>
+          </aside>
+        </div>
       </div>
     </dialog>
     <section class="box budget-panel">
@@ -325,6 +339,7 @@ export function bindBudgeting(state) {
         <p class="pr-muted">Popup ini merupakan tampilan detail baca-saja. Perubahan dan pencatatan transaksi tetap dilakukan melalui halaman Pemesanan.</p>
       `;
       // Hydrate bukti dengan thumbnail dari private Storage; URL hanya berlaku sementara.
+      const proofsForOrder = proofs;
       const proofCards = Array.from(orderContent.querySelectorAll('.budget-proof-card'));
       await Promise.all(proofs.map(async (proof, index) => {
         const card = proofCards[index];
@@ -362,11 +377,100 @@ export function bindBudgeting(state) {
     event.preventDefault();
     openOrderDetail(card.dataset.openOrderId);
   });
+
+  const proofPreviewPanel = $('budgetProofPreviewPanel');
+  const proofPreviewBody = $('budgetProofPreviewBody');
+  const proofPreviewTitle = $('budgetProofPreviewTitle');
+  let proofPreviewZoom = 1;
+  let proofDragState = null;
+
+  proofPreviewBody.addEventListener('pointerdown', event => {
+    if (event.pointerType !== 'mouse' || proofPreviewZoom <= 1 || !event.target.closest('img.order-proof-preview-media')) return;
+    proofDragState = { x: event.clientX, y: event.clientY, left: proofPreviewBody.scrollLeft, top: proofPreviewBody.scrollTop };
+    proofPreviewBody.classList.add('is-dragging');
+    proofPreviewBody.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  });
+  proofPreviewBody.addEventListener('pointermove', event => {
+    if (!proofDragState) return;
+    proofPreviewBody.scrollLeft = proofDragState.left - (event.clientX - proofDragState.x);
+    proofPreviewBody.scrollTop = proofDragState.top - (event.clientY - proofDragState.y);
+  });
+  const stopProofDrag = () => { proofDragState = null; proofPreviewBody.classList.remove('is-dragging'); };
+  proofPreviewBody.addEventListener('pointerup', stopProofDrag);
+  proofPreviewBody.addEventListener('pointercancel', stopProofDrag);
+
+  function applyProofPreviewZoom() {
+    const image = proofPreviewBody.querySelector('img.order-proof-preview-media');
+    const reset = $('budgetProofZoomReset');
+    if (image) {
+      image.style.width = (proofPreviewZoom * 100) + '%';
+      image.style.maxWidth = proofPreviewZoom === 1 ? '100%' : 'none';
+      image.style.maxHeight = proofPreviewZoom === 1 ? '100%' : 'none';
+      image.style.height = 'auto';
+      image.style.cursor = proofPreviewZoom > 1 ? 'grab' : 'default';
+    }
+    reset.textContent = Math.round(proofPreviewZoom * 100) + '%';
+    $('budgetProofZoomOut').disabled = !image || proofPreviewZoom <= 1;
+    $('budgetProofZoomIn').disabled = !image || proofPreviewZoom >= 3;
+    reset.disabled = !image || proofPreviewZoom === 1;
+  }
+
+  async function openBudgetProofPreview(card) {
+    const proof = proofsForOrder.find((item, index) => index === Number(card.dataset.proofIndex));
+    if (!proof?.storage_path) return;
+    proofPreviewPanel.hidden = false;
+    orderDialog.classList.add('has-proof-preview');
+    proofPreviewTitle.textContent = proof.nama_file || 'Bukti pembayaran';
+    proofPreviewZoom = 1;
+    proofPreviewBody.textContent = 'Memuat preview...';
+    applyProofPreviewZoom();
+    try {
+      const url = await state.bridge.createSignedStorageUrl(proof.storage_path, 300);
+      const mime = String(proof.mime_type || '');
+      if (mime.startsWith('image/')) {
+        const image = document.createElement('img');
+        image.className = 'order-proof-preview-media';
+        image.src = url;
+        image.alt = proof.nama_file || 'Bukti pembayaran';
+        proofPreviewBody.replaceChildren(image);
+        applyProofPreviewZoom();
+      } else if (mime === 'application/pdf') {
+        const frame = document.createElement('iframe');
+        frame.className = 'order-proof-preview-media order-proof-preview-pdf';
+        frame.src = url;
+        frame.title = proof.nama_file || 'Dokumen bukti';
+        proofPreviewBody.replaceChildren(frame);
+      } else {
+        proofPreviewBody.textContent = 'Format file ini belum mendukung preview.';
+      }
+    } catch (error) {
+      proofPreviewBody.textContent = error?.message || 'File bukti tidak dapat dimuat.';
+    }
+  }
+
   orderContent.addEventListener('click', event => {
     const card = event.target.closest('.budget-proof-card');
-    if (!card || !card.dataset.signedUrl) return;
-    window.open(card.dataset.signedUrl, '_blank', 'noopener,noreferrer');
+    if (card) openBudgetProofPreview(card);
   });
+  $('budgetProofZoomOut')?.addEventListener('click', () => {
+    proofPreviewZoom = Math.max(1, Number((proofPreviewZoom - 0.25).toFixed(2)));
+    applyProofPreviewZoom();
+  });
+  $('budgetProofZoomIn')?.addEventListener('click', () => {
+    proofPreviewZoom = Math.min(3, Number((proofPreviewZoom + 0.25).toFixed(2)));
+    applyProofPreviewZoom();
+  });
+  $('budgetProofZoomReset')?.addEventListener('click', () => { proofPreviewZoom = 1; applyProofPreviewZoom(); });
+  $('budgetProofPreviewClose')?.addEventListener('click', () => {
+    proofPreviewPanel.hidden = true;
+    orderDialog.classList.remove('has-proof-preview');
+    proofPreviewBody.replaceChildren();
+    proofPreviewZoom = 1;
+    stopProofDrag();
+    applyProofPreviewZoom();
+  });
+
   $('budgetOrderDetailClose')?.addEventListener('click', () => orderDialog.close());
   orderDialog?.addEventListener('click', event => { if (event.target === orderDialog) orderDialog.close(); });
   $('budgetDetailClose')?.addEventListener('click', () => detailDialog.close());
