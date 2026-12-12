@@ -50,6 +50,15 @@ export function renderBudgeting(state) {
         <div id="budgetDetailContent" class="budget-detail-content">Pilih kategori untuk melihat detail.</div>
       </div>
     </dialog>
+    <dialog id="budgetOrderDetailDialog" class="order-detail-dialog">
+      <div class="order-detail-shell">
+        <div class="order-detail-header">
+          <div><div class="eyebrow">Detail transaksi</div><h2 id="budgetOrderDetailTitle">Pemesanan</h2></div>
+          <button type="button" class="button secondary" id="budgetOrderDetailClose">Tutup</button>
+        </div>
+        <div id="budgetOrderDetailContent" class="order-detail-content">Pilih transaksi untuk melihat detail.</div>
+      </div>
+    </dialog>
     <section class="box budget-panel">
       <div class="budget-panel-head">
         <div><h2>Rincian Anggaran</h2><p class="project-form-help">Indentasi dan tanda panah menunjukkan hubungan parent–subkategori.</p></div>
@@ -77,6 +86,8 @@ export function bindBudgeting(state) {
   const summary = $('budgetSummary');
   const detailDialog = $('budgetDetailDialog');
   const detailContent = $('budgetDetailContent');
+  const orderDialog = $('budgetOrderDetailDialog');
+  const orderContent = $('budgetOrderDetailContent');
   let categories = [];
   render.collapsedLv1 = new Set();
   render.collapsedLv2 = new Set();
@@ -260,23 +271,70 @@ export function bindBudgeting(state) {
     }
   }
 
+  async function openOrderDetail(orderId) {
+    orderDialog.showModal();
+    $('budgetOrderDetailTitle').textContent = 'Memuat detail transaksi...';
+    orderContent.innerHTML = '<p class="pr-muted">Mengambil rincian item, pembayaran, dan bukti transaksi...</p>';
+    try {
+      const [data, changes] = await Promise.all([
+        state.bridge.callRpc(RBC_RPC.DETAIL_PEMESANAN, { p_pemesanan_id: orderId }),
+        state.bridge.callRpc(RBC_RPC.DAFTAR_PERUBAHAN_HARGA, { p_pemesanan_id: orderId })
+      ]);
+      const items = data?.items || [];
+      const payments = data?.pembayaran || [];
+      const proofs = data?.bukti || [];
+      const status = { open: 'Open', need_review: 'Need Review', closed: 'Closed' }[data?.status] || data?.status || '-';
+      const dateTime = value => value ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '-';
+      $('budgetOrderDetailTitle').textContent = data?.nomor_pengajuan || 'Detail Pemesanan';
+      const priceChanges = changes || [];
+      orderContent.innerHTML = `
+        <div class="order-detail-meta">
+          <span class="tag ${data?.status === 'closed' ? 'closed' : data?.status === 'need_review' ? 'review' : 'wait'}">${esc(status)}</span>
+          <span>${esc(data?.kode_proyek || '')} — ${esc(data?.nama_proyek || '')}</span>
+          <span>Pemohon: ${esc(data?.nama_pemohon || data?.email_pemohon || '-')}</span>
+          <span>Tanggal: ${esc(dateTime(data?.dibuat_pada || data?.tanggal))}</span>
+        </div>
+        ${data?.alasan_kembali ? `<p class="order-return-note"><strong>Catatan pengembalian:</strong> ${esc(data.alasan_kembali)}</p>` : ''}
+        <h3>Rincian item</h3>
+        <div class="order-detail-table-wrap">
+          <table class="order-items-table">
+            <thead><tr><th>Item</th><th>Qty</th><th>Harga Pengajuan</th><th>Harga Aktual</th><th>Selisih</th><th>Subtotal Aktual</th></tr></thead>
+            <tbody>${items.map(item => {
+              const difference = Number(item.harga_aktual || 0) - Number(item.harga_pengajuan || 0);
+              return `<tr><td><strong>${esc(item.nama_item || '-')}</strong><small>${esc(item.kategori_nama || '')}</small></td>
+                <td class="order-items-qty">${esc(item.qty)} ${esc(item.satuan || '')}</td>
+                <td>${money(item.harga_pengajuan)}</td><td><strong>${money(item.harga_aktual)}</strong></td>
+                <td class="${difference > 0 ? 'order-delta-up' : difference < 0 ? 'order-delta-down' : ''}">${difference > 0 ? '+' : ''}${money(difference)}</td>
+                <td class="order-item-subtotal">${money(item.subtotal)}</td></tr>`;
+            }).join('')}</tbody>
+          </table>
+        </div>
+        ${priceChanges.length ? `<details class="order-price-history" open><summary>Riwayat perubahan harga (${priceChanges.length})</summary><div>${priceChanges.map(change => `<p><strong>${esc(change.nama_item || change.nama_item_pemesanan || 'Item')}</strong> · ${esc(change.status || '-')} · ${money(change.subtotal_lama)} → ${money(change.subtotal_baru)} · ${esc(change.alasan || '')} · ${esc(dateTime(change.diputuskan_pada || change.dibuat_pada))}</p>`).join('')}</div></details>` : ''}
+        <div class="order-detail-totals"><div><span>Total transaksi</span><strong>${money(data?.total)}</strong></div><div><span>Total dibayar</span><strong>${money(data?.total_dibayar)}</strong></div><div><span>Sisa tagihan</span><strong>${money(Math.max(0, Number(data?.total || 0) - Number(data?.total_dibayar || 0)))}</strong></div></div>
+        <h3>Riwayat pembayaran</h3>
+        ${payments.length ? `<div class="order-payment-history-wrap"><table class="order-payment-history"><thead><tr><th>Waktu</th><th>Keterangan</th><th>Nominal</th><th>Status</th></tr></thead><tbody>${payments.map(payment => `<tr><td class="order-payment-time">${esc(dateTime(payment.dibuat_pada))}</td><td><strong>${esc(payment.catatan || 'Tanpa catatan')}</strong><small>${esc(payment.dibuat_oleh || '')}</small>${payment.dibatalkan && payment.alasan_batal ? `<small class="order-payment-cancel-reason">${esc(payment.alasan_batal)}</small>` : ''}</td><td class="order-payment-amount">${money(payment.jumlah)}</td><td>${payment.dibatalkan ? '<span class="tag rejected">Dibatalkan</span>' : '<span class="tag closed">Tercatat</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="pr-muted">Belum ada transaksi pembayaran.</p>'}
+        <h3>Bukti pembayaran <span class="pr-muted">(${proofs.length} file)</span></h3>
+        ${proofs.length ? `<div class="order-proof-list">${proofs.map(proof => `<div class="order-proof-row"><div><strong>${esc(({ dana_masuk: 'Bukti dana masuk', transfer_vendor: 'Bukti transfer vendor', kuitansi: 'Kuitansi' })[proof.jenis_bukti] || proof.jenis_bukti || 'Bukti')}</strong><span class="pr-muted">${esc(proof.nama_file || 'File bukti')}</span></div></div>`).join('')}</div>` : '<p class="pr-muted">Belum ada bukti pembayaran.</p>'}
+        <p class="pr-muted">Popup ini merupakan tampilan detail baca-saja. Perubahan dan pencatatan transaksi tetap dilakukan melalui halaman Pemesanan.</p>
+      `;
+    } catch (error) {
+      orderContent.innerHTML = `<p class="budget-detail-error">${esc(error?.message || 'Detail transaksi gagal dimuat.')}</p>`;
+    }
+  }
+
   detailContent.addEventListener('click', (event) => {
     const card = event.target.closest('[data-open-order-id]');
     if (!card || event.target.closest('details, summary, button, a')) return;
-    detailDialog.close();
-    window.dispatchEvent(new CustomEvent('rbcost:navigate-order', {
-      detail: { orderId: card.dataset.openOrderId, projectId, categoryId: activeCategoryId }
-    }));
+    openOrderDetail(card.dataset.openOrderId);
   });
   detailContent.addEventListener('keydown', (event) => {
     const card = event.target.closest('[data-open-order-id]');
     if (!card || (event.key !== 'Enter' && event.key !== ' ')) return;
     event.preventDefault();
-    detailDialog.close();
-    window.dispatchEvent(new CustomEvent('rbcost:navigate-order', {
-      detail: { orderId: card.dataset.openOrderId, projectId }
-    }));
+    openOrderDetail(card.dataset.openOrderId);
   });
+  $('budgetOrderDetailClose')?.addEventListener('click', () => orderDialog.close());
+  orderDialog?.addEventListener('click', event => { if (event.target === orderDialog) orderDialog.close(); });
   $('budgetDetailClose')?.addEventListener('click', () => detailDialog.close());
   detailDialog?.addEventListener('click', event => { if (event.target === detailDialog) detailDialog.close(); });
   treeEl.addEventListener('click', (event) => {
