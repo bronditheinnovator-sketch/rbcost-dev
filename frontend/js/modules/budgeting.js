@@ -286,7 +286,12 @@ export function bindBudgeting(state) {
       const status = { open: 'Open', need_review: 'Need Review', closed: 'Closed' }[data?.status] || data?.status || '-';
       const dateTime = value => value ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '-';
       $('budgetOrderDetailTitle').textContent = data?.nomor_pengajuan || 'Detail Pemesanan';
-      const priceChanges = changes || [];
+      const changesByItem = new Map();
+      (changes || []).forEach(change => {
+        if (!changesByItem.has(change.pemesanan_item_id)) changesByItem.set(change.pemesanan_item_id, []);
+        changesByItem.get(change.pemesanan_item_id).push(change);
+      });
+      const priceChanges = items.flatMap(item => (changesByItem.get(item.id) || []).map(change => ({ ...change, nama_item: item.nama_item })));
       orderContent.innerHTML = `
         <div class="order-detail-meta">
           <span class="tag ${data?.status === 'closed' ? 'closed' : data?.status === 'need_review' ? 'review' : 'wait'}">${esc(status)}</span>
