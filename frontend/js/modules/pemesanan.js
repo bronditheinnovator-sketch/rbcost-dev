@@ -676,5 +676,9 @@ export function bindPemesanan(state) {
   $('orderRefresh')?.addEventListener('click', refresh);
   $('orderSearch')?.addEventListener('input', renderList);
   $('orderStatus')?.addEventListener('change', renderList);
-  refresh();
+  const pendingOrderId = state.pendingOrderId || null;
+  state.pendingOrderId = null;
+  refresh().then(() => {
+    if (pendingOrderId) openDetail(pendingOrderId);
+  });
 }
