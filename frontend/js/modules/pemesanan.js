@@ -17,8 +17,10 @@ const PROOF_TYPES = [
   ['kuitansi', 'Kuitansi']
 ];
 
-export function renderPemesanan() {
+export function renderPemesanan(state) {
+  const showBudgetBack = Boolean(state?.budgetNavigationReturn);
   return `
+    ${showBudgetBack ? '<div class="order-budget-back-row"><button type="button" class="button secondary" id="orderBackToBudget">← Kembali ke Detail Anggaran</button><span class="pr-muted">Kembali ke kategori LV3 sebelumnya</span></div>' : ''}
     <div class="eyebrow">Pengadaan proyek · Tahap 2</div>
     <h1>Pemesanan <span class="tag">Order Management</span></h1>
     <p class="sub">Daftar transaksi dari Pengajuan yang telah disetujui. Pemesanan dibuat otomatis dan dimulai dengan status Open.</p>
@@ -351,6 +353,9 @@ export function bindPemesanan(state) {
   }
   state.refreshActiveModule = () => refresh(true);
 
+  $('orderBackToBudget')?.addEventListener('click', () => {
+    window.dispatchEvent(new CustomEvent('rbcost:back-to-budget'));
+  });
   $('orderDeleteButton')?.addEventListener('click', () => openActionDeleteDialog('order', activeOrderId, 'Hapus Pemesanan?', 'Pemesanan hanya bisa dihapus jika belum memiliki riwayat pembayaran.'));
   list.addEventListener('click', (event) => {
     const button = event.target.closest('.order-detail-open');
