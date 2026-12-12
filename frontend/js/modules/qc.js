@@ -1,22 +1,142 @@
-import { esc } from '../shared.js';
+import { esc, formatRupiah, showNotice } from '../shared.js';
+import { RBC_RPC } from '../api/rbcost-rpc.js';
 
-/**
- * Merender kerangka modul QC / Penerimaan Barang (Tahap 3).
- * Referensi desain: RBCost-Pratinjau-QC.html
- */
+const money = value => formatRupiah(Number(value) || 0);
+const dateLabel = value => value ? new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short'}).format(new Date(value)) : '-';
+const STATUS = { menunggu_review:['Menunggu review','wait'], disetujui:['Disetujui','closed'], dikembalikan:['Dikembalikan','rejected'], persetujuan_dibatalkan:['Persetujuan dibatalkan','cancelled'] };
+const ISSUE_TYPE = { jumlah_kurang:'Jumlah kurang', spesifikasi:'Spesifikasi tidak sesuai', rusak:'Barang rusak', salah_barang:'Barang salah', lainnya:'Lainnya' };
+const ISSUE_ACTION = { kirim_susulan:'Minta pengiriman susulan', penggantian:'Minta penggantian', retur:'Retur barang', potong_tagihan:'Potong tagihan', lainnya:'Lainnya' };
+const ISSUE_STATUS = { menunggu_vendor:['Menunggu vendor','wait'], dalam_proses:['Dalam proses','review'], selesai:['Selesai','closed'] };
+
 export function renderQc(state) {
+  const role = state.profile?.is_admin ? 'admin' : (state.activeRole || state.role);
   return `
-    <div class="eyebrow">Setelah pemesanan ditutup · Tahap 3</div>
-    <h1>QC / Penerimaan Barang <span class="tag wait">Pratinjau disetujui · menunggu wiring</span></h1>
-    <p class="sub">Pencatatan kedatangan barang bertahap per item beserta foto dan review approver.</p>
-    <div class="box">
-      <strong>Peran aktif:</strong> ${esc(state.role)}
-      <ul class="list">
-        <li>Hanya mengecualikan <b>Upah</b> dan <b>Subkon PM</b>; subkon lain tetap wajib melewati QC.</li>
-        <li>QC mencatat jumlah diterima (hingga 4 desimal), foto barang, dan catatan → status Menunggu review.</li>
-        <li>Approver memeriksa jumlah (tidak melebihi pesanan) &amp; foto sebelum menyetujui atau mengembalikan ke QC.</li>
-        <li>Nilai barang baru berpindah dari Komitmen ke Aktual setelah penerimaan disetujui.</li>
-      </ul>
-    </div>
-  `;
+    <div class="eyebrow">Penerimaan barang & pekerjaan · Tahap 3</div>
+    <h1>QC / Penerimaan Barang</h1>
+    <p class="sub">Catat penerimaan bertahap untuk item Pemesanan yang sudah Closed. Nilai Aktual bertambah setelah Approver menyetujui penerimaan.</p>
+    <div class="qc-toolbar"><div class="qc-summary" id="qcSummary">Memuat data QC...</div><button type="button" class="button secondary" id="qcRefresh">Muat Ulang</button></div>
+    <div class="qc-legend"><span>Peran aktif: <b>${esc(role)}</b></span><span>Hanya item Material yang masuk QC.</span></div>
+    <div id="qcListState" class="box pr-list-state" aria-live="polite">Memuat daftar QC...</div>
+    <div id="qcList" class="qc-list"></div>`;
+}
+
+export function bindQc(state) {
+  const root = document.getElementById('moduleRoot');
+  if (!root || !state.activeProjectId) return;
+  const $ = id => document.getElementById(id);
+  const list = $('qcList'), listState = $('qcListState'), summary = $('qcSummary');
+  document.getElementById('qcDetailDialog')?.remove();
+  const detailDialog = document.createElement('dialog');
+  detailDialog.className = 'qc-detail-dialog';
+  detailDialog.id = 'qcDetailDialog';
+  document.body.appendChild(detailDialog);
+  const role = state.profile?.is_admin ? 'admin' : (state.activeRole || state.role);
+  const canRecord = role === 'pemohon' || role === 'admin';
+  const canReview = role === 'approver' || role === 'admin';
+  let items = [];
+  let activeItemId = null;
+
+  function detailHtml(item) {
+    const receipts=item.penerimaan||[], available=Number(item.qty_tersedia)||0;
+    const receiptHtml=receipts.map(r=>{
+        const [label,cls]=STATUS[r.status]||['Tidak diketahui',''];
+        const photos=(r.foto||[]).map(f=>'<button type="button" class="qc-photo" data-path="'+esc(f.storage_path)+'">'+esc(f.nama_file)+'</button>').join('');
+        const actions=canReview&&r.status==='menunggu_review'?'<div class="qc-actions"><button type="button" class="button" data-qc-action="setujui" data-id="'+esc(r.id)+'">Setujui</button><button type="button" class="button secondary" data-qc-action="kembalikan" data-id="'+esc(r.id)+'">Kembalikan</button></div>':canReview&&r.status==='disetujui'?'<div class="qc-actions"><button type="button" class="button secondary" data-qc-action="batalkan_persetujuan" data-id="'+esc(r.id)+'">Batalkan Persetujuan</button></div>':'';
+        return '<div class="qc-receipt"><div class="qc-receipt-top"><div><strong>'+Number(r.qty_diterima).toLocaleString('id-ID',{maximumFractionDigits:4})+' '+esc(item.satuan)+'</strong><small>'+esc(r.dicatat_oleh||'-')+' · '+dateLabel(r.dibuat_pada)+'</small></div><span class="tag '+cls+'">'+label+'</span></div>'+(r.catatan?'<p>'+esc(r.catatan)+'</p>':'')+(r.alasan_kembali?'<p class="qc-return-note">'+(r.status==='persetujuan_dibatalkan'?'Alasan pembatalan persetujuan: ':'Alasan dikembalikan: ')+esc(r.alasan_kembali)+'</p>':'')+'<div class="qc-photo-list">'+(photos||'<span class="pr-muted">Belum ada foto</span>')+'</div>'+actions+'</div>';
+      }).join('');
+    const form=canRecord&&available>0?'<form class="qc-record-form" data-item-id="'+esc(item.pemesanan_item_id)+'"><label class="project-field"><span>Jumlah diterima (maks. '+available.toLocaleString('id-ID',{maximumFractionDigits:4})+' '+esc(item.satuan)+')</span><input name="qty" type="number" min="0.0001" max="'+available+'" step="0.0001" required></label><label class="project-field"><span>Catatan (opsional)</span><textarea name="catatan" rows="2" maxlength="1000" placeholder="Kondisi barang atau catatan penerimaan..."></textarea></label><label class="project-field"><span>Foto penerimaan (minimal 1)</span><input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple required></label><button type="submit" class="button">Simpan Penerimaan</button><small class="pr-muted">JPG, PNG, WebP · maks. 10 MB per foto</small></form>':'';
+    const history=receipts.length?'<div class="qc-history"><strong>Riwayat penerimaan ('+receipts.length+')</strong><div class="qc-receipts">'+receiptHtml+'</div></div>':'<p class="pr-muted qc-no-history">Belum ada riwayat penerimaan.</p>';
+    const issues=item.ketidaksesuaian||[];
+    const issueForm=canRecord&&available>0?'<form class="qc-issue-form" data-item-id="'+esc(item.pemesanan_item_id)+'"><strong>Catat ketidaksesuaian barang</strong><div class="qc-issue-fields"><label class="project-field"><span>Jumlah bermasalah ('+esc(item.satuan)+')</span><input name="qty" type="number" min="0.0001" max="'+available+'" step="0.0001" required></label><label class="project-field"><span>Jenis masalah</span><select name="jenis" required>'+Object.entries(ISSUE_TYPE).map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join('')+'</select></label><label class="project-field"><span>Tindak lanjut</span><select name="tindak_lanjut" required>'+Object.entries(ISSUE_ACTION).map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join('')+'</select></label></div><label class="project-field"><span>Catatan / detail ketidaksesuaian</span><textarea name="catatan" rows="2" minlength="3" maxlength="1000" placeholder="Contoh: 5 sak semen basah dan kemasan rusak..." required></textarea></label><label class="project-field"><span>Foto bukti (minimal 1)</span><input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple required></label><button type="submit" class="button secondary">Simpan Ketidaksesuaian</button><small class="pr-muted">Jumlah ini ditahan dari sisa penerimaan sampai tindak lanjut diselesaikan.</small></form>':'';
+    const issueHtml=issues.length?'<div class="qc-history"><strong>Ketidaksesuaian & tindak lanjut ('+issues.length+')</strong><div class="qc-receipts">'+issues.map(k=>{const [sl,sc]=ISSUE_STATUS[k.status]||['Status tidak dikenal',''];const canUpdate=(role==='pemohon'||canReview)&&k.status!=='selesai';return '<div class="qc-receipt"><div class="qc-receipt-top"><div><strong>'+Number(k.qty_bermasalah).toLocaleString('id-ID',{maximumFractionDigits:4})+' '+esc(item.satuan)+' · '+esc(ISSUE_TYPE[k.jenis]||k.jenis)+'</strong><small>'+esc(k.dicatat_oleh||'-')+' · '+dateLabel(k.dibuat_pada)+'</small></div><span class="tag '+sc+'">'+sl+'</span></div><p><b>Tindak lanjut:</b> '+esc(ISSUE_ACTION[k.tindak_lanjut]||k.tindak_lanjut)+'</p><p>'+esc(k.catatan)+'</p>'+(k.catatan_penyelesaian?'<p class="qc-return-note">Penyelesaian: '+esc(k.catatan_penyelesaian)+'</p>':'')+'<div class="qc-photo-list">'+(k.foto||[]).map(f=>'<button type="button" class="qc-photo" data-path="'+esc(f.storage_path)+'">'+esc(f.nama_file)+'</button>').join('')+'</div>'+(canUpdate?'<div class="qc-actions">'+(k.status==='menunggu_vendor'?'<button type="button" class="button secondary" data-issue-action="dalam_proses" data-id="'+esc(k.id)+'">Tandai dalam proses</button>':'')+'<button type="button" class="button" data-issue-action="selesai" data-id="'+esc(k.id)+'">Tandai selesai</button></div>':'')+'</div>';}).join('')+'</div></div>':'<p class="pr-muted qc-no-history">Belum ada catatan ketidaksesuaian.</p>';
+    return '<div class="qc-detail-meta"><span>Harga aktual: '+money(item.harga_aktual)+' / '+esc(item.satuan)+'</span><span>Nilai diterapkan: '+money(item.nilai_aktual_diterapkan)+'</span></div>'+form+issueForm+history+issueHtml;
+  }
+
+  function render() {
+    const pending = items.reduce((n,i)=>n+(i.penerimaan||[]).filter(r=>r.status==='menunggu_review').length,0);
+    const remaining = items.reduce((n,i)=>n+Number(i.qty_tersedia||0),0);
+    summary.innerHTML = `<div><strong>${items.length}</strong><span>Item perlu QC</span></div><div><strong>${pending}</strong><span>Menunggu review</span></div><div><strong>${remaining.toLocaleString('id-ID',{maximumFractionDigits:4})}</strong><span>Qty belum diajukan</span></div>`;
+    if (!items.length) { list.innerHTML=''; listState.hidden=false; listState.textContent='Belum ada item QC. Item muncul setelah Pemesanan berstatus Closed.'; return; }
+    listState.hidden=true;
+    list.innerHTML = '<div class="qc-table-wrap"><table class="qc-table"><thead><tr><th>Pengajuan / Material</th><th>Pesanan</th><th>Disetujui</th><th>Menunggu</th><th>Sisa</th><th>Status</th><th></th></tr></thead><tbody>' + items.map((item,index) => {
+      const receipts=item.penerimaan||[], ordered=Number(item.qty_pesanan)||0, approved=Number(item.qty_disetujui)||0, pendingQty=Number(item.qty_menunggu)||0, available=Number(item.qty_tersedia)||0;
+      const pct=ordered?Math.min(100,approved/ordered*100):0;
+      const [statusLabel,statusClass]=available<=0?['Terpenuhi','closed']:pendingQty>0?['Menunggu review','wait']:['Perlu penerimaan','review'];
+      
+      return '<tr><td class="qc-material-cell"><strong>'+esc(item.nama_item)+'</strong><small>'+esc(item.nomor_pengajuan||'Pemesanan')+' · '+esc(item.kategori_nama)+'</small><div class="qc-mini-progress"><span style="width:'+pct+'%"></span></div></td><td>'+ordered.toLocaleString('id-ID',{maximumFractionDigits:4})+' <small>'+esc(item.satuan)+'</small></td><td>'+approved.toLocaleString('id-ID',{maximumFractionDigits:4})+'</td><td>'+pendingQty.toLocaleString('id-ID',{maximumFractionDigits:4})+'</td><td><strong>'+available.toLocaleString('id-ID',{maximumFractionDigits:4})+'</strong> <small>'+esc(item.satuan)+'</small></td><td><span class="tag '+statusClass+'">'+statusLabel+'</span></td><td><button type="button" class="button secondary qc-detail-open" data-qc-detail="'+index+'">Detail</button></td></tr>';
+    }).join('')+'</tbody></table></div>';
+  }
+
+  async function refresh(silent = false) {
+    if (!silent) { listState.hidden=false; listState.textContent='Memuat daftar QC...'; }
+    try { items=await state.bridge.callRpc(RBC_RPC.DAFTAR_QC,{p_proyek_id:state.activeProjectId})||[]; render(); if(detailDialog.open&&activeItemId){const current=items.find(x=>x.pemesanan_item_id===activeItemId);const content=detailDialog.querySelector('.qc-detail-content');if(current&&content)content.innerHTML=detailHtml(current);} }
+    catch(error){ list.innerHTML=''; listState.hidden=false; listState.textContent=error?.message||'Daftar QC gagal dimuat.'; }
+  }
+
+  state.refreshActiveModule = () => refresh(true);
+
+  async function uploadPhotos(receiptId, files) {
+    const failures=[];
+    for(const file of files){
+      let path='';
+      try {
+        const safe=file.name.replace(/[^A-Za-z0-9._-]/g,'_').slice(-100)||'foto';
+        path=state.activeProjectId+'/qc/'+receiptId+'/'+crypto.randomUUID()+'-'+safe;
+        await state.bridge.uploadStorage(path,file);
+        await state.bridge.callRpc(RBC_RPC.CATAT_FOTO_PENERIMAAN_QC,{p_penerimaan_qc_id:receiptId,p_nama_file:file.name.slice(0,255),p_mime_type:file.type,p_ukuran_byte:file.size,p_storage_path:path});
+      } catch(error) { if(path){try{await state.bridge.removeStorage(path)}catch{}} failures.push(file.name+': '+(error?.message||'gagal')); }
+    }
+    return failures;
+  }
+
+  detailDialog.addEventListener('click',event=>{ if(event.target===detailDialog || event.target.closest('[data-qc-close]')) detailDialog.close(); });
+  list.addEventListener('click',event=>{
+    const opener=event.target.closest('[data-qc-detail]');
+    if(!opener)return;
+    const item=items[Number(opener.dataset.qcDetail)];
+    if(!item)return;
+    activeItemId=item.pemesanan_item_id;
+    detailDialog.innerHTML='<div class="qc-detail-shell"><header class="qc-detail-head"><div><small>QC / PENERIMAAN</small><h2>'+esc(item.nama_item)+'</h2><p>'+esc(item.nomor_pengajuan||'Pemesanan')+' · '+esc(item.kategori_nama)+'</p></div><button type="button" class="qc-detail-close" data-qc-close aria-label="Tutup">×</button></header><div class="qc-detail-content">'+detailHtml(item)+'</div></div>';
+    detailDialog.showModal();
+  });
+  detailDialog.addEventListener('submit',async event=>{
+    const issueForm=event.target.closest('.qc-issue-form');
+    if(issueForm){event.preventDefault();const submit=issueForm.querySelector('button[type="submit"]'),files=Array.from(issueForm.elements.photos.files||[]);if(!files.length||files.some(f=>!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>10485760)){showNotice('Minimal satu foto JPG, PNG, atau WebP maksimal 10 MB wajib dilampirkan.');return;}submit.disabled=true;try{const result=await state.bridge.callRpc(RBC_RPC.CATAT_KETIDAKSESUAIAN_QC,{p_pemesanan_item_id:issueForm.dataset.itemId,p_qty_bermasalah:Number(issueForm.elements.qty.value),p_jenis:issueForm.elements.jenis.value,p_tindak_lanjut:issueForm.elements.tindak_lanjut.value,p_catatan:issueForm.elements.catatan.value.trim()});const failures=[];for(const file of files){let path='';try{const safe=file.name.replace(/[^A-Za-z0-9._-]/g,'_').slice(-100)||'foto';path=state.activeProjectId+'/qc-discrepancy/'+result.id+'/'+crypto.randomUUID()+'-'+safe;await state.bridge.uploadStorage(path,file);await state.bridge.callRpc(RBC_RPC.CATAT_FOTO_KETIDAKSESUAIAN_QC,{p_ketidaksesuaian_id:result.id,p_nama_file:file.name.slice(0,255),p_mime_type:file.type,p_ukuran_byte:file.size,p_storage_path:path});}catch(error){if(path){try{await state.bridge.removeStorage(path)}catch{}}failures.push(file.name);}}showNotice(failures.length?'Ketidaksesuaian tersimpan, tetapi ada foto gagal diunggah: '+failures.slice(0,2).join(', '):'Ketidaksesuaian dan foto bukti berhasil disimpan.');await refresh();}catch(error){showNotice(error?.message||'Ketidaksesuaian gagal disimpan.');submit.disabled=false;}return;}
+    const form=event.target.closest('.qc-record-form'); if(!form)return; event.preventDefault();
+    const submit=form.querySelector('button[type="submit"]'), qty=Number(form.elements.qty.value), files=Array.from(form.elements.photos.files||[]);
+    if(!Number.isFinite(qty)||qty<=0||!files.length){showNotice('Jumlah dan minimal satu foto wajib diisi.');return;}
+    if(files.some(f=>!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>10485760)){showNotice('Foto harus JPG, PNG, WebP dan maksimal 10 MB per file.');return;}
+    submit.disabled=true; submit.textContent='Menyimpan...';
+    try {
+      const result=await state.bridge.callRpc(RBC_RPC.CATAT_PENERIMAAN_QC,{p_pemesanan_item_id:form.dataset.itemId,p_qty_diterima:qty,p_catatan:form.elements.catatan.value.trim()});
+      const failures=await uploadPhotos(result.id,files);
+      showNotice(failures.length?'Penerimaan tercatat, tetapi sebagian foto gagal: '+failures.slice(0,2).join(' | '):'Penerimaan dan foto berhasil dicatat. Menunggu review Approver.');
+      await refresh();
+    } catch(error){showNotice(error?.message||'Penerimaan gagal disimpan.');}
+    finally{submit.disabled=false;submit.textContent='Simpan Penerimaan';}
+  });
+
+  detailDialog.addEventListener('click',async event=>{
+    const issueAction=event.target.closest('[data-issue-action]');
+    if(issueAction){const status=issueAction.dataset.issueAction;const note=status==='selesai'?window.prompt('Catatan penyelesaian (minimal 3 karakter):'):'';if(status==='selesai'&&(note===null||note.trim().length<3))return;issueAction.disabled=true;try{await state.bridge.callRpc(RBC_RPC.PERBARUI_KETIDAKSESUAIAN_QC,{p_ketidaksesuaian_id:issueAction.dataset.id,p_status:status,p_catatan_penyelesaian:note||''});showNotice(status==='selesai'?'Tindak lanjut ditandai selesai.':'Status tindak lanjut diperbarui.');await refresh();}catch(error){showNotice(error?.message||'Status tindak lanjut gagal diperbarui.');issueAction.disabled=false;}return;}
+    const action=event.target.closest('[data-qc-action]');
+    if(action&&canReview){
+      const actionType=action.dataset.qcAction;
+      const returned=actionType==='kembalikan', cancelling=actionType==='batalkan_persetujuan';
+      const note=(returned||cancelling)?window.prompt(cancelling?'Alasan pembatalan persetujuan (minimal 3 karakter):':'Alasan pengembalian (minimal 3 karakter):'):'';
+      if((returned||cancelling)&&(note===null||note.trim().length<3))return;
+      if(actionType==='setujui'&&!window.confirm('Setujui penerimaan ini? Nilainya akan dipindahkan dari Komitmen ke Aktual.'))return;
+      if(cancelling&&!window.confirm('Batalkan persetujuan ini? Nilai akan dikembalikan dari Aktual ke Komitmen.'))return;
+      action.disabled=true;
+      try{
+        await state.bridge.callRpc(RBC_RPC.PUTUSKAN_PENERIMAAN_QC,{p_penerimaan_qc_id:action.dataset.id,p_aksi:actionType,p_catatan:note||''});
+        showNotice(returned?'Penerimaan dikembalikan ke QC.':cancelling?'Persetujuan dibatalkan. Nilai dikembalikan ke Komitmen.':'Penerimaan disetujui. Nilai Aktual diperbarui.'); await refresh();
+      }catch(error){showNotice(error?.message||'Keputusan QC gagal disimpan.');action.disabled=false;}
+      return;
+    }
+    const photo=event.target.closest('.qc-photo');
+    if(photo){try{const url=await state.bridge.createSignedStorageUrl(photo.dataset.path,300);window.open(url,'_blank','noopener');}catch(error){showNotice(error?.message||'Foto tidak dapat dibuka.');}}
+  });
+  $('qcRefresh')?.addEventListener('click',refresh);
+  refresh();
 }

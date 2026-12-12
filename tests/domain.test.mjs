@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { validateRequestItem, calculateRequestTotal } from '../domain/request-rules.js';
+import { validateRejectionReason } from '../domain/rejection-rules.js';
 import { deriveOrderStatus, validateOrderPriceEdit, validateEvidenceFile } from '../domain/order-rules.js';
 import { isExcludedFromQc, commitmentToActualStage, canApproveQcRecord } from '../domain/qc-rules.js';
 import {
@@ -105,4 +106,11 @@ test('Budgeting: sisa, anti bagi-0, batas transfer, dan deteksi revisi stale', (
     isRevisionRequestStale(req, [{ ...besi, value: 10000000 }, { ...cat, value: 10000000 }]),
     true
   );
+});
+
+test('Pengajuan: alasan penolakan wajib 3–500 karakter setelah trim', () => {
+  assert.equal(validateRejectionReason('  ').ok, false);
+  assert.equal(validateRejectionReason('ab').ok, false);
+  assert.equal(validateRejectionReason('Harga tidak sesuai').ok, true);
+  assert.equal(validateRejectionReason('x'.repeat(501)).ok, false);
 });

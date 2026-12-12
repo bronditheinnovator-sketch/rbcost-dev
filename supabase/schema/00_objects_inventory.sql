@@ -1,7 +1,9 @@
 -- =============================================================================
--- Peta Inventaris Objek Database (`rbcost_uji`)
+-- INVENTARIS HISTORIS (LEGACY) — schema `rbcost_uji`
 -- Sumber: RBCost_Context_Handoff.md §6
--- Catatan: ini adalah inventaris referensi, bukan ekspor DDL live Supabase.
+-- Catatan: ini bukan migration, bukan DDL aktif, dan bukan ekspor schema live.
+-- Schema kanonis untuk RBCost v2 adalah `rbcost`.
+-- Gunakan hanya sebagai referensi pemetaan saat migrasi dari implementasi uji.
 -- =============================================================================
 
 -- Tabel Inti:
@@ -57,14 +59,5 @@
 --   rbcost_uji.snapshot_penerimaan_qc
 --   rbcost_uji.bump_versi_budget
 
--- Daftar RPC Frontend (`public.rbcost_uji_*`):
---   sesi, akun, simpan_akun, hapus_akun, ringkasan_proyek, katalog,
---   daftar_pr, aksi_pr, setujui_terkini, hapus_pr, log_hapus_pr,
---   dokumen_daftar, dokumen_detail, dokumen_simpan, bukti_aksi, lampiran_hapus,
---   harga_usul, harga_aksi, harga_kondisi, harga_riwayat, harga_pemesanan,
---   pembayaran_aksi, pemesanan_daftar, pemesanan_review, bukti_pemesanan_daftar,
---   qc_daftar, qc_catat, foto_item,
---   kelola_budget, import_budget, import_katalog, riwayat_import_budget,
---   hapus_budget_kategori, ajukan/aksi/review/daftar_revisi_kategori,
---   master_impor, simpan_master_impor, riwayat_master_impor,
---   simpan_proyek, simpan_pengaturan_proyek, audit_proyek, rincian_transaksi
+-- Daftar RPC historis dari handoff lama:
+--   public.rbcost_uji_*

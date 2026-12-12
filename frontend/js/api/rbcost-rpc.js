@@ -4,10 +4,39 @@
  */
 
 export const RBC_RPC = Object.freeze({
-  // Tahap A2: Sesi, Proyek, Akses, & Budget Awal (sudah ada di 004_rpc_sesi_proyek_dan_budget.sql)
+  // Tahap A2: Sesi, Proyek, Akses, & Budget Awal.
   SESI: 'rbcost_sesi',
   SIMPAN_PROYEK: 'rbcost_simpan_proyek',
   SIMPAN_AKSES_PROYEK: 'rbcost_simpan_akses_proyek',
+  DAFTAR_AKSES_PROYEK: 'rbcost_daftar_akses_proyek',
   DAFTAR_BUDGET: 'rbcost_daftar_budget',
-  TRANSFER_BUDGET: 'rbcost_transfer_budget'
+  DETAIL_BUDGET_KATEGORI: 'rbcost_detail_budget_kategori',
+  TRANSFER_BUDGET: 'rbcost_transfer_budget',
+  // Tahap 1: Pengajuan.
+  PENGAJUAN_DATA: 'rbcost_pengajuan_data',
+  DAFTAR_PENGAJUAN: 'rbcost_daftar_pengajuan',
+  SIMPAN_PENGAJUAN: 'rbcost_simpan_pengajuan',
+  AKSI_PENGAJUAN: 'rbcost_aksi_pengajuan',
+  // Tahap 2: Pemesanan.
+  DAFTAR_PEMESANAN: 'rbcost_daftar_pemesanan',
+  DETAIL_PEMESANAN: 'rbcost_detail_pemesanan',
+  TAMBAH_PEMBAYARAN: 'rbcost_tambah_pembayaran',
+  CATAT_BUKTI_PEMESANAN: 'rbcost_catat_bukti_pemesanan',
+  HAPUS_BUKTI_PEMESANAN: 'rbcost_hapus_bukti_pemesanan',
+  HAPUS_PEMESANAN: 'rbcost_hapus_pemesanan',
+  HAPUS_RIWAYAT_PEMBAYARAN: 'rbcost_hapus_riwayat_pembayaran',
+  AJUKAN_REVIEW_PEMESANAN: 'rbcost_ajukan_review_pemesanan',
+  PUTUSKAN_REVIEW_PEMESANAN: 'rbcost_putuskan_review_pemesanan',
+  AJUKAN_PERUBAHAN_HARGA: 'rbcost_ajukan_perubahan_harga',
+  PUTUSKAN_PERUBAHAN_HARGA: 'rbcost_putuskan_perubahan_harga',
+  DAFTAR_PERUBAHAN_HARGA: 'rbcost_daftar_perubahan_harga',
+  RINGKASAN_PERUBAHAN_HARGA: 'rbcost_ringkasan_perubahan_harga',
+  // Tahap 3: QC / penerimaan bertahap.
+  DAFTAR_QC: 'rbcost_daftar_qc',
+  CATAT_PENERIMAAN_QC: 'rbcost_catat_penerimaan_qc',
+  CATAT_FOTO_PENERIMAAN_QC: 'rbcost_catat_foto_penerimaan_qc',
+  PUTUSKAN_PENERIMAAN_QC: 'rbcost_putuskan_penerimaan_qc',
+  CATAT_KETIDAKSESUAIAN_QC: 'rbcost_catat_ketidaksesuaian_qc',
+  PERBARUI_KETIDAKSESUAIAN_QC: 'rbcost_perbarui_ketidaksesuaian_qc',
+  CATAT_FOTO_KETIDAKSESUAIAN_QC: 'rbcost_catat_foto_ketidaksesuaian_qc'
 });
