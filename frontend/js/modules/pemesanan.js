@@ -18,9 +18,7 @@ const PROOF_TYPES = [
 ];
 
 export function renderPemesanan(state) {
-  const showBudgetBack = Boolean(state?.budgetNavigationReturn);
   return `
-    ${showBudgetBack ? '<div class="order-budget-back-row"><button type="button" class="button secondary" id="orderBackToBudget">← Kembali ke Detail Anggaran</button><span class="pr-muted">Kembali ke kategori LV3 sebelumnya</span></div>' : ''}
     <div class="eyebrow">Pengadaan proyek · Tahap 2</div>
     <h1>Pemesanan <span class="tag">Order Management</span></h1>
     <p class="sub">Daftar transaksi dari Pengajuan yang telah disetujui. Pemesanan dibuat otomatis dan dimulai dengan status Open.</p>
@@ -681,9 +679,5 @@ export function bindPemesanan(state) {
   $('orderRefresh')?.addEventListener('click', refresh);
   $('orderSearch')?.addEventListener('input', renderList);
   $('orderStatus')?.addEventListener('change', renderList);
-  const pendingOrderId = state.pendingOrderId || null;
-  state.pendingOrderId = null;
-  refresh().then(() => {
-    if (pendingOrderId) openDetail(pendingOrderId);
-  });
+  refresh();
 }
