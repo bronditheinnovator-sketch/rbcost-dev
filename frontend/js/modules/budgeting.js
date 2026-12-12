@@ -102,6 +102,7 @@ export function bindBudgeting(state) {
   const detailContent = $('budgetDetailContent');
   const orderDialog = $('budgetOrderDetailDialog');
   const orderContent = $('budgetOrderDetailContent');
+  let currentOrderProofs = [];
   let categories = [];
   render.collapsedLv1 = new Set();
   render.collapsedLv2 = new Set();
@@ -339,7 +340,7 @@ export function bindBudgeting(state) {
         <p class="pr-muted">Popup ini merupakan tampilan detail baca-saja. Perubahan dan pencatatan transaksi tetap dilakukan melalui halaman Pemesanan.</p>
       `;
       // Hydrate bukti dengan thumbnail dari private Storage; URL hanya berlaku sementara.
-      const proofsForOrder = proofs;
+      currentOrderProofs = proofs;
       const proofCards = Array.from(orderContent.querySelectorAll('.budget-proof-card'));
       await Promise.all(proofs.map(async (proof, index) => {
         const card = proofCards[index];
@@ -417,7 +418,7 @@ export function bindBudgeting(state) {
   }
 
   async function openBudgetProofPreview(card) {
-    const proof = proofsForOrder.find((item, index) => index === Number(card.dataset.proofIndex));
+    const proof = currentOrderProofs[Number(card.dataset.proofIndex)];
     if (!proof?.storage_path) return;
     proofPreviewPanel.hidden = false;
     orderDialog.classList.add('has-proof-preview');
