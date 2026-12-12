@@ -351,9 +351,6 @@ export function bindPemesanan(state) {
   }
   state.refreshActiveModule = () => refresh(true);
 
-  $('orderBackToBudget')?.addEventListener('click', () => {
-    window.dispatchEvent(new CustomEvent('rbcost:back-to-budget'));
-  });
   $('orderDeleteButton')?.addEventListener('click', () => openActionDeleteDialog('order', activeOrderId, 'Hapus Pemesanan?', 'Pemesanan hanya bisa dihapus jika belum memiliki riwayat pembayaran.'));
   list.addEventListener('click', (event) => {
     const button = event.target.closest('.order-detail-open');
