@@ -2376,3 +2376,14 @@ h1 {
 .master-item-preview-table td{background:#fff}
 .master-item-preview-table tr.master-row-invalid td{background:#fff8f7}
 @media(max-width:650px){.master-preview-tools{align-items:stretch;flex-direction:column}.master-filter-field{width:100%}}
+
+
+/* Keep validation reasons visible beside the item, not beyond the horizontal crop */
+.master-item-preview-table{min-width:1040px}
+.master-item-preview-table th:nth-child(2),.master-item-preview-table td:nth-child(2){min-width:270px;max-width:360px;white-space:normal}
+.master-item-preview-table td:nth-child(2) small{white-space:normal;overflow-wrap:anywhere}
+.master-item-inline-issue{display:grid;gap:3px;margin-top:7px;max-width:340px;white-space:normal}
+.master-item-issue-label{font-size:9px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.master-item-issue-text{display:block;color:#8b3932;background:#fff0ee;border:1px solid #f0d0cb;border-radius:6px;padding:5px 7px;font-size:10px;line-height:1.45;white-space:normal;overflow-wrap:anywhere}
+.master-item-no-issue{font-size:10px;color:var(--muted)}
+.master-item-preview-table td:first-child{white-space:nowrap}
