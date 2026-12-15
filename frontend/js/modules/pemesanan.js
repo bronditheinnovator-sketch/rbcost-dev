@@ -6,7 +6,7 @@ const dateLabelPemesanan = (value) => value
   ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
   : '-';
 
-const STATUS = {
+const ORDER_STATUS = {
   open: { label: 'Open', className: 'wait' },
   need_review: { label: 'Need Review', className: 'review' },
   closed: { label: 'Closed', className: 'closed' }
@@ -126,7 +126,7 @@ export function bindPemesanan(state) {
           </thead>
           <tbody>
             ${filtered.map((order) => {
-              const statusInfo = STATUS[order.status] || { label: order.status, className: '' };
+              const statusInfo = ORDER_STATUS[order.status] || { label: order.status, className: '' };
               const pendingPrice = Number(order.perubahan_harga_menunggu || 0);
               const items = order.items || [];
               const total = items.reduce((sum, item) => sum + Number(item.subtotal || 0), 0);
@@ -196,7 +196,7 @@ export function bindPemesanan(state) {
     const total = Number(data.total || 0);
     const paid = Number(data.total_dibayar || 0);
     const remaining = Math.max(0, total - paid);
-    const statusInfo = STATUS[data.status] || { label: data.status, className: '' };
+    const statusInfo = ORDER_STATUS[data.status] || { label: data.status, className: '' };
     const changes = items.flatMap(item => (item.perubahan_harga || []).map(change => ({ ...change, nama_item: item.nama_item })));
     const pendingChanges = changes.filter(change => change.status === 'menunggu');
     const completedChanges = changes.filter(change => change.status !== 'menunggu');
