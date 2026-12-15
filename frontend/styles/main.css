@@ -2307,3 +2307,29 @@ h1 {
 .budget-proof-card strong { font-size: 12px; font-weight: 600; }
 .budget-proof-card small { overflow: hidden; color: var(--muted, #6b7280); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .budget-proof-card:disabled { cursor: not-allowed; opacity: .65; }
+
+
+/* Master item CSV import and catalog */
+.master-import-toolbar { display:flex; justify-content:space-between; align-items:flex-end; gap:14px; margin-top:16px; }
+.master-import-toolbar .project-field { flex:1; max-width:420px; }
+.master-import-toolbar input[type=file] { width:100%; min-height:40px; padding:8px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+.master-import-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.master-import-status { margin-top:12px; color:var(--muted); font-size:12px; }
+.master-import-preview { margin-top:12px; }
+.master-preview-summary { display:flex; justify-content:space-between; gap:12px; margin-bottom:8px; font-size:12px; }
+.master-preview-summary span { color:var(--muted); }
+.master-import-preview .project-table { min-width:850px; font-size:11px; }
+.master-import-preview .project-table td small,.master-product-table td small { display:block; color:var(--muted); font-size:10px; }
+.master-row-invalid { background:#fff8f7; }
+.master-import-actions { margin-top:12px; }
+.master-product-list-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:22px; }
+.master-product-list-head h3 { margin:0; font-size:14px; }
+.master-product-list-head input { width:min(320px,100%); min-height:38px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; }
+.master-product-table { min-width:850px; font-size:11px; }
+.master-product-table td:nth-child(6) { text-align:right; white-space:nowrap; }
+@media(max-width:650px) {
+ .master-import-toolbar,.master-product-list-head { align-items:stretch; flex-direction:column; }
+ .master-import-toolbar .project-field { max-width:none; }
+ .master-preview-summary { flex-direction:column; }
+ .master-import-actions .button { flex:1; }
+}
