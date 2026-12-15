@@ -496,7 +496,7 @@ export function bindAdminMaster(state) {
   });
 
   document.getElementById('masterProductTemplate')?.addEventListener('click', () => {
-    const csv = '\\uFEFFkode,nama,satuan,kelompok,subkelompok,jenis_item,harga_referensi,aktif,sumber_id\\r\\nMAT-001,Semen Portland 50 kg,sak,MATERIAL,Beton & Semen,material,75000,true,\\r\\n';
+    const csv = '\uFEFFkode,nama,satuan,kelompok,subkelompok,jenis_item,harga_referensi,aktif,sumber_id\r\nMAT-001,Semen Portland 50 kg,sak,MATERIAL,Beton & Semen,material,75000,true,\r\n';
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url; link.download = 'template-master-item-rbcost.csv'; link.click();
