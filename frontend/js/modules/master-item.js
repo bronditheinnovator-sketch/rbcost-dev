@@ -137,7 +137,7 @@ export function bindMasterItem(state) {
   const mappingProgress = document.getElementById('masterMappingProgress'), previewRows = document.getElementById('masterItemPreviewRows');
   const footnote = document.getElementById('masterItemPreviewFootnote');
   const searchInput = document.getElementById('masterItemSearch'), statusFilter = document.getElementById('masterItemStatusFilter');
-  let searchTerm = '', selectedStatus = 'all';
+  let searchTerm = '', selectedStatus = 'all', skippedRows = 0;
   let taxonomy = [], items = [], groups = [];
   if (fileInput) fileInput.disabled = true;
   const confirmed = new Map();
@@ -167,7 +167,8 @@ export function bindMasterItem(state) {
     }).join('');
     mappingProgress.textContent=confirmed.size+' dari '+groups.length+' kombinasi kategori dikonfirmasi';
   }
-  function renderPreview(skippedCount=0) {
+  function renderPreview() {
+    const skippedCount = skippedRows;
     const codeMissing=items.filter(i=>!i.kode).length, withAlt=items.filter(i=>i.aux_uom).length, issueCount=items.filter(i=>i.issues.length).length;
     stats.innerHTML=[['Item terbaca',items.length],['Kategori sumber',groups.length],['Satuan alternatif',withAlt],['Kode kosong',codeMissing],['Perlu pemeriksaan',issueCount]]
       .map(([label,value])=>'<div><span>'+esc(label)+'</span><strong>'+Number(value).toLocaleString('id-ID')+'</strong></div>').join('');
@@ -188,7 +189,7 @@ export function bindMasterItem(state) {
     status.textContent='Berhasil membaca '+sourceSelect.value+': '+items.length.toLocaleString('id-ID')+' item dari sheet Raw.';
     analysis.hidden=false; renderMappings();
   }
-  function reset() { items=[]; groups=[]; confirmed.clear(); searchTerm=''; selectedStatus='all'; if(searchInput)searchInput.value=''; if(statusFilter)statusFilter.value='all'; fileInput.value=''; analysis.hidden=true; status.textContent='Belum ada file dipilih.'; }
+  function reset() { items=[]; groups=[]; skippedRows=0; confirmed.clear(); searchTerm=''; selectedStatus='all'; if(searchInput)searchInput.value=''; if(statusFilter)statusFilter.value='all'; fileInput.value=''; analysis.hidden=true; status.textContent='Belum ada file dipilih.'; }
   searchInput?.addEventListener('input', () => { searchTerm = searchInput.value.trim().toLocaleLowerCase('id-ID'); renderPreview(); });
   statusFilter?.addEventListener('change', () => { selectedStatus = statusFilter.value; renderPreview(); });
   fileInput?.addEventListener('change',async()=>{
@@ -197,7 +198,7 @@ export function bindMasterItem(state) {
     status.textContent='Membaca workbook...';
     try {
       const workbook=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});
-      const parsed=parseWorkbookRows(workbook); items=parsed.items; groups=buildGroups(items,taxonomy); confirmed.clear(); renderPreview(parsed.skipped.length);
+      const parsed=parseWorkbookRows(workbook); items=parsed.items; skippedRows=parsed.skipped.length; groups=buildGroups(items,taxonomy); confirmed.clear(); renderPreview();
     } catch(error) { reset(); status.textContent=error?.message||'Workbook gagal dibaca.'; showNotice(status.textContent); }
   });
   mappingRows?.addEventListener('click',event=>{
