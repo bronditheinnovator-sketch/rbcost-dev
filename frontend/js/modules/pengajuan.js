@@ -10,7 +10,7 @@ const ITEM_TYPES = {
 };
 
 const moneyPengajuan = (value) => formatRupiah(Number(value) || 0);
-const dateLabel = (value) => value ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(value)) : '-';
+const dateLabelPengajuan = (value) => value ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(value)) : '-';
 
 export function renderPengajuan(state) {
   const project = (state.profile?.proyek || []).find((p) => p.id === state.activeProjectId);
@@ -189,7 +189,7 @@ export function bindPengajuan(state) {
             const itemPreview = items.length ? `${items[0].nama_item || 'Item'}${items.length > 1 ? ` + ${items.length - 1} item lainnya` : ''}` : 'Belum ada item';
             const actions = `<button class="button secondary pr-action" data-id="${esc(r.id)}" data-action="detail" type="button">Detail</button>`;
             return `<tr>
-              <td class="pr-board-date">${esc(dateLabel(r.dibuat_pada))}</td>
+              <td class="pr-board-date">${esc(dateLabelPengajuan(r.dibuat_pada))}</td>
               <td><strong>${esc(r.nomor || 'Pengajuan')}</strong></td>
               <td>${esc(r.nama_pemohon || r.email_pemohon || '-')}</td>
               <td class="pr-board-items" title="${esc(items.map(i => i.nama_item).join(', '))}">${esc(itemPreview)}</td>
@@ -287,13 +287,13 @@ export function bindPengajuan(state) {
     const items = request.items || [];
     const statusLabel = { menunggu: 'Menunggu', disetujui: 'Disetujui', ditolak: 'Ditolak', dibatalkan: 'Dibatalkan' }[request.status] || request.status || '-';
     $('prDetailTitle').textContent = request.nomor || 'Detail Pengajuan';
-    $('prDetailMeta').textContent = dateLabel(request.dibuat_pada) + ' · ' + (request.nama_pemohon || request.email_pemohon || 'Pemohon tidak diketahui');
+    $('prDetailMeta').textContent = dateLabelPengajuan(request.dibuat_pada) + ' · ' + (request.nama_pemohon || request.email_pemohon || 'Pemohon tidak diketahui');
     $('prDetailContent').innerHTML = `
       <div class="pr-detail-summary">
         <div><span>Status</span><strong><span class="tag ${request.status === 'menunggu' ? 'wait' : request.status === 'ditolak' ? 'rejected' : ''}">${esc(statusLabel)}</span></strong></div>
         <div><span>Total pengajuan</span><strong>${moneyPengajuan(request.total)}</strong></div>
         <div><span>Pemohon</span><strong>${esc(request.nama_pemohon || request.email_pemohon || '-')}</strong></div>
-        <div><span>Tanggal pengajuan</span><strong>${esc(dateLabel(request.dibuat_pada))}</strong></div>
+        <div><span>Tanggal pengajuan</span><strong>${esc(dateLabelPengajuan(request.dibuat_pada))}</strong></div>
       </div>
       <h3>Rincian item (${items.length})</h3>
       <div class="project-table-wrap pr-detail-items-wrap"><table class="project-table pr-detail-items">
