@@ -38,7 +38,7 @@ function parseImportPrice(value) {
   let raw = String(value ?? '').trim().replace(/[^0-9,.-]/g, '');
   if (!raw) return 0;
   if (raw.includes('.') && raw.includes(',')) raw = raw.replace(/\\./g, '').replace(',', '.');
-  else if (raw.includes(',')) raw = raw.replace(',', '.');
+  else if (raw.includes(',')) {\n    raw = /,\\d{3}$/.test(raw) ? raw.replace(/,/g, '') : raw.replace(',', '.');\n  }
   else if ((raw.match(/\\./g) || []).length > 1) raw = raw.replace(/\\./g, '');
   const parsed = Number(raw);
   return Number.isFinite(parsed) ? parsed : NaN;
