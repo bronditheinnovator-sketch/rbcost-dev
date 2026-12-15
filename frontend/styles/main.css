@@ -2362,3 +2362,17 @@ h1 {
 .master-item-preview-table td:nth-child(n+6):nth-child(-n+8){text-align:right;white-space:nowrap}
 @media(max-width:760px){.master-source-controls,.master-item-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.master-item-stats>div:last-child{grid-column:1/-1}.master-mapping-toolbar{align-items:flex-start;flex-direction:column}}
 @media(max-width:520px){.master-source-controls{grid-template-columns:1fr}}
+
+
+/* Master Item parser: searchable full preview and stable sticky table headers */
+.master-preview-tools{display:flex;align-items:flex-end;gap:12px;margin:12px 0 8px}
+.master-search-field,.master-filter-field{display:grid;gap:5px;color:var(--muted);font-size:10px;min-width:0}
+.master-search-field{flex:1}
+.master-filter-field{width:min(290px,38%)}
+.master-preview-tools input,.master-preview-tools select{width:100%;min-height:38px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font-size:11px}
+.master-item-preview-wrap,.master-mapping-wrap{position:relative;isolation:isolate;overscroll-behavior:contain}
+.master-mapping-table,.master-item-preview-table{border-collapse:separate;border-spacing:0}
+.master-mapping-table thead th,.master-item-preview-table thead th{position:sticky;top:0;z-index:5;background:#f1f5f1;box-shadow:0 1px 0 var(--line);white-space:nowrap}
+.master-item-preview-table td{background:#fff}
+.master-item-preview-table tr.master-row-invalid td{background:#fff8f7}
+@media(max-width:650px){.master-preview-tools{align-items:stretch;flex-direction:column}.master-filter-field{width:100%}}
