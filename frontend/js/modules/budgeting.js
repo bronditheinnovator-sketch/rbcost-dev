@@ -1,7 +1,7 @@
 import { esc, formatRupiah, showNotice } from '../shared.js';
 import { RBC_RPC } from '../api/rbcost-rpc.js';
 
-const money = (value) => formatRupiah(Number(value) || 0);
+const moneyBudgeting = (value) => formatRupiah(Number(value) || 0);
 const amount = (item, key) => Number(item?.[key]) || 0;
 
 function total(items) {
@@ -17,10 +17,10 @@ function total(items) {
 
 function amountCells(values) {
   return `
-    <span>${money(values.budget)}</span>
-    <span>${money(values.aktual)}</span>
-    <span>${money(values.komitmen)}</span>
-    <strong class="${values.sisa < 0 ? 'budget-negative' : ''}">${money(values.sisa)}</strong>
+    <span>${moneyBudgeting(values.budget)}</span>
+    <span>${moneyBudgeting(values.aktual)}</span>
+    <span>${moneyBudgeting(values.komitmen)}</span>
+    <strong class="${values.sisa < 0 ? 'budget-negative' : ''}">${moneyBudgeting(values.sisa)}</strong>
   `;
 }
 
@@ -119,7 +119,7 @@ export function bindBudgeting(state) {
       ['Aktual', overall.aktual],
       ['Komitmen', overall.komitmen],
       ['Sisa Anggaran', overall.sisa]
-    ].map(([label, value]) => `<div class="budget-stat"><span>${label}</span><strong>${money(value)}</strong></div>`).join('');
+    ].map(([label, value]) => `<div class="budget-stat"><span>${label}</span><strong>${moneyBudgeting(value)}</strong></div>`).join('');
 
     if (!filtered.length) {
       treeEl.hidden = true;
@@ -150,8 +150,8 @@ export function bindBudgeting(state) {
       const lv1Closed = collapsedLv1.has(String(currentLv1));
       const lv1Row = `<tr class="budget-row-lv1">
         <td><button class="budget-toggle" type="button" data-budget-toggle="lv1" data-budget-key="${currentLv1}" aria-expanded="${!lv1Closed}" aria-label="${lv1Closed ? 'Buka' : 'Tutup'} ${esc(lv1)}"><span aria-hidden="true">${lv1Closed ? '▸' : '▾'}</span></button><strong>${esc(lv1)}</strong><span class="budget-level-tag">LV1</span></td>
-        <td>${money(lv1Total.budget)}</td><td>${money(lv1Total.aktual)}</td><td>${money(lv1Total.komitmen)}</td>
-        <td class="${lv1Total.sisa < 0 ? 'budget-negative' : ''}"><strong>${money(lv1Total.sisa)}</strong></td>
+        <td>${moneyBudgeting(lv1Total.budget)}</td><td>${moneyBudgeting(lv1Total.aktual)}</td><td>${moneyBudgeting(lv1Total.komitmen)}</td>
+        <td class="${lv1Total.sisa < 0 ? 'budget-negative' : ''}"><strong>${moneyBudgeting(lv1Total.sisa)}</strong></td>
       </tr>`;
       let lv2Index = 0;
       const lv2Rows = [...lv2Map.entries()].map(([lv2, items]) => {
@@ -161,8 +161,8 @@ export function bindBudgeting(state) {
         const lv2Total = total(items);
         const parentRow = `<tr class="budget-row-lv2" data-budget-parent-lv1="${currentLv1}" ${lv1Closed ? 'hidden' : ''}>
           <td><span class="budget-tree-branch" aria-hidden="true">↳</span><button class="budget-toggle budget-toggle-lv2" type="button" data-budget-toggle="lv2" data-budget-key="${lv2Key}" aria-expanded="${!lv2Closed}" aria-label="${lv2Closed ? 'Buka' : 'Tutup'} ${esc(lv2)}"><span aria-hidden="true">${lv2Closed ? '▸' : '▾'}</span></button><strong>${esc(lv2)}</strong><span class="budget-level-tag">LV2</span></td>
-          <td>${money(lv2Total.budget)}</td><td>${money(lv2Total.aktual)}</td><td>${money(lv2Total.komitmen)}</td>
-          <td class="${lv2Total.sisa < 0 ? 'budget-negative' : ''}"><strong>${money(lv2Total.sisa)}</strong></td>
+          <td>${moneyBudgeting(lv2Total.budget)}</td><td>${moneyBudgeting(lv2Total.aktual)}</td><td>${moneyBudgeting(lv2Total.komitmen)}</td>
+          <td class="${lv2Total.sisa < 0 ? 'budget-negative' : ''}"><strong>${moneyBudgeting(lv2Total.sisa)}</strong></td>
         </tr>`;
         const leafRows = items.map((item) => {
           const values = {
@@ -175,8 +175,8 @@ export function bindBudgeting(state) {
           };
           return `<tr class="budget-row-lv3" data-budget-parent-lv1="${currentLv1}" data-budget-parent-lv2="${lv2Key}" ${lv1Closed || lv2Closed ? 'hidden' : ''}>
             <td><span class="budget-tree-branch" aria-hidden="true">↳</span><button class="budget-lv3-open" type="button" data-budget-detail="${esc(item.id)}" title="Lihat rincian item dan transaksi">${esc(item.nama || 'Kategori tanpa nama')}</button><span class="budget-level-tag">LV3</span>${item.kode_akun ? `<small>Kode: ${esc(item.kode_akun)}</small>` : ''}</td>
-            <td>${money(values.budget)}</td><td>${money(values.aktual)}</td><td>${money(values.komitmen)}</td>
-            <td class="${values.sisa < 0 ? 'budget-negative' : ''}"><strong>${money(values.sisa)}</strong></td>
+            <td>${moneyBudgeting(values.budget)}</td><td>${moneyBudgeting(values.aktual)}</td><td>${moneyBudgeting(values.komitmen)}</td>
+            <td class="${values.sisa < 0 ? 'budget-negative' : ''}"><strong>${moneyBudgeting(values.sisa)}</strong></td>
           </tr>`;
         }).join('');
         return parentRow + leafRows;
@@ -254,18 +254,18 @@ export function bindBudgeting(state) {
       const statusClass = value => ({ open: 'wait', need_review: 'review', closed: 'closed' }[value] || '');
       detailContent.innerHTML = `
         <section class="budget-detail-summary">
-          <div><span>Budget kategori</span><strong>${money(category.nilai_budget)}</strong></div>
-          <div><span>Aktual kategori</span><strong>${money(category.nilai_aktual)}</strong></div>
-          <div><span>Komitmen kategori</span><strong>${money(category.nilai_komitmen)}</strong></div>
-          <div><span>Sisa kategori</span><strong>${money(category.sisa)}</strong></div>
+          <div><span>Budget kategori</span><strong>${moneyBudgeting(category.nilai_budget)}</strong></div>
+          <div><span>Aktual kategori</span><strong>${moneyBudgeting(category.nilai_aktual)}</strong></div>
+          <div><span>Komitmen kategori</span><strong>${moneyBudgeting(category.nilai_komitmen)}</strong></div>
+          <div><span>Sisa kategori</span><strong>${moneyBudgeting(category.sisa)}</strong></div>
         </section>
         <section class="budget-detail-section">
-          <div class="budget-detail-section-head"><div><h3>Item RAB</h3><p>Rincian penyusun budget awal kategori ini.</p></div><strong>${money(rabTotal)}</strong></div>
-          ${rabItems.length ? `<div class="budget-detail-table-wrap"><table class="budget-detail-table"><thead><tr><th>Nama item</th><th>Volume</th><th>Satuan</th><th>Nilai RAB</th></tr></thead><tbody>${rabItems.map(item => `<tr><td>${esc(item.nama_item)}</td><td>${Number(item.qty || 0).toLocaleString('id-ID')}</td><td>${esc(item.satuan || '-')}</td><td>${money(item.nilai_total)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="budget-detail-empty">Belum ada rincian item RAB yang tercatat untuk kategori ini.</p>'}
+          <div class="budget-detail-section-head"><div><h3>Item RAB</h3><p>Rincian penyusun budget awal kategori ini.</p></div><strong>${moneyBudgeting(rabTotal)}</strong></div>
+          ${rabItems.length ? `<div class="budget-detail-table-wrap"><table class="budget-detail-table"><thead><tr><th>Nama item</th><th>Volume</th><th>Satuan</th><th>Nilai RAB</th></tr></thead><tbody>${rabItems.map(item => `<tr><td>${esc(item.nama_item)}</td><td>${Number(item.qty || 0).toLocaleString('id-ID')}</td><td>${esc(item.satuan || '-')}</td><td>${moneyBudgeting(item.nilai_total)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="budget-detail-empty">Belum ada rincian item RAB yang tercatat untuk kategori ini.</p>'}
         </section>
         <section class="budget-detail-section">
-          <div class="budget-detail-section-head"><div><h3>Asal transaksi & pengeluaran</h3><p>Setiap baris berasal dari item Pemesanan yang terhubung ke LV3 ini.</p></div><strong>${money(transactionTotal)}</strong></div>
-          <div class="budget-detail-mini-totals"><span>Aktual tercatat <strong>${money(transactionActual)}</strong></span><span>Komitmen tersisa <strong>${money(transactionCommitment)}</strong></span></div>
+          <div class="budget-detail-section-head"><div><h3>Asal transaksi & pengeluaran</h3><p>Setiap baris berasal dari item Pemesanan yang terhubung ke LV3 ini.</p></div><strong>${moneyBudgeting(transactionTotal)}</strong></div>
+          <div class="budget-detail-mini-totals"><span>Aktual tercatat <strong>${moneyBudgeting(transactionActual)}</strong></span><span>Komitmen tersisa <strong>${moneyBudgeting(transactionCommitment)}</strong></span></div>
           ${transactions.length ? `<div class="budget-detail-transactions">${transactions.map(item => `
             <article class="budget-detail-transaction budget-detail-transaction-clickable" data-open-order-id="${esc(item.pemesanan_id)}" tabindex="0" role="button" aria-label="Buka detail Pemesanan ${esc(item.nomor_pengajuan || "")}">
               <div class="budget-detail-transaction-head">
@@ -273,10 +273,10 @@ export function bindBudgeting(state) {
                 <span class="tag ${statusClass(item.status_pemesanan)}">${esc(statusLabel(item.status_pemesanan))}</span>
               </div>
               ${item.dihapus_pada ? `<p class="budget-detail-deleted-warning">Pemesanan dihapus pada ${date(item.dihapus_pada)}. Alasan: ${esc(item.alasan_hapus || '-')}.</p>` : ''}
-              <div class="budget-detail-transaction-meta"><span>Qty: ${Number(item.qty || 0).toLocaleString('id-ID')} ${esc(item.satuan || '')}</span><span>Harga aktual: ${money(item.harga_aktual)}</span><span>Total item: <strong>${money(item.nilai_total)}</strong></span></div>
-              <div class="budget-detail-transaction-values"><span>Aktual <strong>${money(item.nilai_aktual)}</strong></span><span>Komitmen <strong>${money(item.nilai_komitmen)}</strong></span></div>
+              <div class="budget-detail-transaction-meta"><span>Qty: ${Number(item.qty || 0).toLocaleString('id-ID')} ${esc(item.satuan || '')}</span><span>Harga aktual: ${moneyBudgeting(item.harga_aktual)}</span><span>Total item: <strong>${moneyBudgeting(item.nilai_total)}</strong></span></div>
+              <div class="budget-detail-transaction-values"><span>Aktual <strong>${moneyBudgeting(item.nilai_aktual)}</strong></span><span>Komitmen <strong>${moneyBudgeting(item.nilai_komitmen)}</strong></span></div>
               ${Number(item.perubahan_harga_menunggu || 0) ? `<p class="budget-detail-note">${item.perubahan_harga_menunggu} perubahan harga menunggu persetujuan.</p>` : ''}
-              ${(item.penerimaan || []).length ? `<details class="budget-detail-receipts"><summary>Riwayat QC / penerimaan (${item.penerimaan.length})</summary><div>${item.penerimaan.map(receipt => `<p><span class="tag ${receipt.status === 'disetujui' ? 'closed' : receipt.status === 'menunggu_review' ? 'wait' : 'rejected'}">${esc(receipt.status)}</span> ${Number(receipt.qty_diterima || 0).toLocaleString('id-ID')} ${esc(item.satuan || '')} · ${money(receipt.nilai)} · ${date(receipt.dibuat_pada)}${receipt.catatan ? ' · ' + esc(receipt.catatan) : ''}${receipt.alasan_kembali ? ' · Alasan: ' + esc(receipt.alasan_kembali) : ''}</p>`).join('')}</div></details>` : ''}
+              ${(item.penerimaan || []).length ? `<details class="budget-detail-receipts"><summary>Riwayat QC / penerimaan (${item.penerimaan.length})</summary><div>${item.penerimaan.map(receipt => `<p><span class="tag ${receipt.status === 'disetujui' ? 'closed' : receipt.status === 'menunggu_review' ? 'wait' : 'rejected'}">${esc(receipt.status)}</span> ${Number(receipt.qty_diterima || 0).toLocaleString('id-ID')} ${esc(item.satuan || '')} · ${moneyBudgeting(receipt.nilai)} · ${date(receipt.dibuat_pada)}${receipt.catatan ? ' · ' + esc(receipt.catatan) : ''}${receipt.alasan_kembali ? ' · Alasan: ' + esc(receipt.alasan_kembali) : ''}</p>`).join('')}</div></details>` : ''}
             </article>`).join('')}</div>` : '<p class="budget-detail-empty">Belum ada transaksi Pemesanan yang terhubung ke kategori ini.</p>'}
         </section>
         <p class="budget-detail-footnote">Catatan: Aktual adalah nilai yang sudah diterapkan ke anggaran melalui persetujuan penerimaan QC. Komitmen adalah sisa nilai item Pemesanan yang belum dipindahkan ke Aktual. Pembayaran vendor tidak disamakan dengan realisasi biaya.</p>
@@ -325,16 +325,16 @@ export function bindBudgeting(state) {
               const difference = Number(item.harga_aktual || 0) - Number(item.harga_pengajuan || 0);
               return `<tr><td><strong>${esc(item.nama_item || '-')}</strong><small>${esc(item.kategori_nama || '')}</small></td>
                 <td class="order-items-qty">${esc(item.qty)} ${esc(item.satuan || '')}</td>
-                <td>${money(item.harga_pengajuan)}</td><td><strong>${money(item.harga_aktual)}</strong></td>
-                <td class="${difference > 0 ? 'order-delta-up' : difference < 0 ? 'order-delta-down' : ''}">${difference > 0 ? '+' : ''}${money(difference)}</td>
-                <td class="order-item-subtotal">${money(item.subtotal)}</td></tr>`;
+                <td>${moneyBudgeting(item.harga_pengajuan)}</td><td><strong>${moneyBudgeting(item.harga_aktual)}</strong></td>
+                <td class="${difference > 0 ? 'order-delta-up' : difference < 0 ? 'order-delta-down' : ''}">${difference > 0 ? '+' : ''}${moneyBudgeting(difference)}</td>
+                <td class="order-item-subtotal">${moneyBudgeting(item.subtotal)}</td></tr>`;
             }).join('')}</tbody>
           </table>
         </div>
-        ${priceChanges.length ? `<details class="order-price-history" open><summary>Riwayat perubahan harga (${priceChanges.length})</summary><div>${priceChanges.map(change => `<p><strong>${esc(change.nama_item || change.nama_item_pemesanan || 'Item')}</strong> · ${esc(change.status || '-')} · ${money(change.subtotal_lama)} → ${money(change.subtotal_baru)} · ${esc(change.alasan || '')} · ${esc(dateTime(change.diputuskan_pada || change.dibuat_pada))}</p>`).join('')}</div></details>` : ''}
-        <div class="order-detail-totals"><div><span>Total transaksi</span><strong>${money(data?.total)}</strong></div><div><span>Total dibayar</span><strong>${money(data?.total_dibayar)}</strong></div><div><span>Sisa tagihan</span><strong>${money(Math.max(0, Number(data?.total || 0) - Number(data?.total_dibayar || 0)))}</strong></div></div>
+        ${priceChanges.length ? `<details class="order-price-history" open><summary>Riwayat perubahan harga (${priceChanges.length})</summary><div>${priceChanges.map(change => `<p><strong>${esc(change.nama_item || change.nama_item_pemesanan || 'Item')}</strong> · ${esc(change.status || '-')} · ${moneyBudgeting(change.subtotal_lama)} → ${moneyBudgeting(change.subtotal_baru)} · ${esc(change.alasan || '')} · ${esc(dateTime(change.diputuskan_pada || change.dibuat_pada))}</p>`).join('')}</div></details>` : ''}
+        <div class="order-detail-totals"><div><span>Total transaksi</span><strong>${moneyBudgeting(data?.total)}</strong></div><div><span>Total dibayar</span><strong>${moneyBudgeting(data?.total_dibayar)}</strong></div><div><span>Sisa tagihan</span><strong>${moneyBudgeting(Math.max(0, Number(data?.total || 0) - Number(data?.total_dibayar || 0)))}</strong></div></div>
         <h3>Riwayat pembayaran</h3>
-        ${payments.length ? `<div class="order-payment-history-wrap"><table class="order-payment-history"><thead><tr><th>Waktu</th><th>Keterangan</th><th>Nominal</th><th>Status</th></tr></thead><tbody>${payments.map(payment => `<tr><td class="order-payment-time">${esc(dateTime(payment.dibuat_pada))}</td><td><strong>${esc(payment.catatan || 'Tanpa catatan')}</strong><small>${esc(payment.dibuat_oleh || '')}</small>${payment.dibatalkan && payment.alasan_batal ? `<small class="order-payment-cancel-reason">${esc(payment.alasan_batal)}</small>` : ''}</td><td class="order-payment-amount">${money(payment.jumlah)}</td><td>${payment.dibatalkan ? '<span class="tag rejected">Dibatalkan</span>' : '<span class="tag closed">Tercatat</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="pr-muted">Belum ada transaksi pembayaran.</p>'}
+        ${payments.length ? `<div class="order-payment-history-wrap"><table class="order-payment-history"><thead><tr><th>Waktu</th><th>Keterangan</th><th>Nominal</th><th>Status</th></tr></thead><tbody>${payments.map(payment => `<tr><td class="order-payment-time">${esc(dateTime(payment.dibuat_pada))}</td><td><strong>${esc(payment.catatan || 'Tanpa catatan')}</strong><small>${esc(payment.dibuat_oleh || '')}</small>${payment.dibatalkan && payment.alasan_batal ? `<small class="order-payment-cancel-reason">${esc(payment.alasan_batal)}</small>` : ''}</td><td class="order-payment-amount">${moneyBudgeting(payment.jumlah)}</td><td>${payment.dibatalkan ? '<span class="tag rejected">Dibatalkan</span>' : '<span class="tag closed">Tercatat</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="pr-muted">Belum ada transaksi pembayaran.</p>'}
         <h3>Bukti pembayaran <span class="pr-muted">(${proofs.length} file)</span></h3>
         ${proofs.length ? `<div class="budget-proof-gallery">${proofs.map((proof, index) => `<button type="button" class="budget-proof-card" data-proof-index="${index}" aria-label="Buka ${esc(proof.nama_file || 'bukti pembayaran')}"><span class="budget-proof-thumb">${String(proof.mime_type || '').startsWith('image/') ? 'Memuat gambar...' : (proof.mime_type === 'application/pdf' ? 'PDF' : 'FILE')}</span><strong>${esc(({ dana_masuk: 'Bukti dana masuk', transfer_vendor: 'Bukti transfer vendor', kuitansi: 'Kuitansi' })[proof.jenis_bukti] || proof.jenis_bukti || 'Bukti')}</strong><small>${esc(proof.nama_file || 'File bukti')}</small></button>`).join('')}</div>` : '<p class="pr-muted">Belum ada bukti pembayaran.</p>'}
         <p class="pr-muted">Popup ini merupakan tampilan detail baca-saja. Perubahan dan pencatatan transaksi tetap dilakukan melalui halaman Pemesanan.</p>
