@@ -4,9 +4,9 @@ import { RBC_RPC } from '../api/rbcost-rpc.js';
 const PRODUCT_TYPES = new Set(['material', 'subkon_qc', 'upah', 'subkon_pm']);
 
 function parseCsvText(text) {
-  const source = String(text || '').replace(/^\\uFEFF/, '');
-  const firstLine = source.split(/\\r?\\n/, 1)[0] || '';
-  const delimiter = [';', ',', '\\t'].sort((a, b) =>
+  const source = String(text || '').replace(/^\uFEFF/, '');
+  const firstLine = source.split(/\r?\n/, 1)[0] || '';
+  const delimiter = [';', ',', '\t'].sort((a, b) =>
     firstLine.split(b).length - firstLine.split(a).length
   )[0];
   const rows = [];
@@ -16,8 +16,8 @@ function parseCsvText(text) {
     if (ch === '"' && quoted && source[i + 1] === '"') { cell += '"'; i += 1; }
     else if (ch === '"') quoted = !quoted;
     else if (ch === delimiter && !quoted) { row.push(cell); cell = ''; }
-    else if ((ch === '\\n' || ch === '\\r') && !quoted) {
-      if (ch === '\\r' && source[i + 1] === '\\n') i += 1;
+    else if ((ch === '\n' || ch === '\r') && !quoted) {
+      if (ch === '\r' && source[i + 1] === '\n') i += 1;
       row.push(cell); cell = '';
       if (row.some(value => String(value).trim())) rows.push(row);
       row = [];
@@ -29,7 +29,7 @@ function parseCsvText(text) {
 }
 
 function normalizeHeader(value) {
-  return String(value || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')
+  return String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '');
 }
 
@@ -37,9 +37,10 @@ function parseImportPrice(value) {
   if (typeof value === 'number') return value;
   let raw = String(value ?? '').trim().replace(/[^0-9,.-]/g, '');
   if (!raw) return 0;
-  if (raw.includes('.') && raw.includes(',')) raw = raw.replace(/\\./g, '').replace(',', '.');
-  else if (raw.includes(',')) {\n    raw = /,\\d{3}$/.test(raw) ? raw.replace(/,/g, '') : raw.replace(',', '.');\n  }
-  else if ((raw.match(/\\./g) || []).length > 1) raw = raw.replace(/\\./g, '');
+  if (raw.includes('.') && raw.includes(',')) raw = raw.replace(/\./g, '').replace(',', '.');
+  else if (raw.includes(',')) {
+    raw = /,\d{3}$/.test(raw) ? raw.replace(/,/g, '') : raw.replace(',', '.');
+  } else if ((raw.match(/\./g) || []).length > 1) raw = raw.replace(/\./g, '');
   const parsed = Number(raw);
   return Number.isFinite(parsed) ? parsed : NaN;
 }
@@ -77,8 +78,7 @@ function normalizeProductCsv(rows) {
   return rows.slice(1).map((cells, index) => {
     const get = key => indexes[key] < 0 ? '' : String(cells[indexes[key]] ?? '').trim();
     const rawType = get('jenis_item');
-    const priceRaw = get('harga_referensi');
-    const price = parseImportPrice(priceRaw);
+    const price = parseImportPrice(get('harga_referensi'));
     const activeRaw = get('aktif').toLowerCase();
     const row = {
       kode: get('kode'), nama: get('nama'), satuan: get('satuan'),
@@ -96,7 +96,6 @@ function normalizeProductCsv(rows) {
     return row;
   });
 }
-
 
 /**
  * Modul Admin & Master Data:
