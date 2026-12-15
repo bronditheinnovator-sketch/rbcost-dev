@@ -61,16 +61,21 @@ function parseWorkbookRows(workbook) {
       if (name && !baseUom) skipped.push({ row: i + 1, name });
       continue;
     }
-    const auxUom = String(get(row, 'auxUom') ?? '').trim(), conversion = parseNumber(get(row, 'conversion'));
+    const auxUom = String(get(row, 'auxUom') ?? '').trim();
+    const auxQty = parseNumber(get(row, 'auxQty'));
+    const rawNeed = parseNumber(get(row, 'conversion'));
+    const conversion = auxUom && auxQty > 0 && rawNeed !== null ? rawNeed / auxQty : null;
     const item = {
       source_row: i + 1, kode: String(get(row, 'kode') ?? '').trim(),
       raw_lv1: String(get(row, 'lv1') ?? '').trim(), raw_lv2: String(get(row, 'lv2') ?? '').trim(),
       raw_lv3: String(get(row, 'lv3') ?? '').trim(), nama: name,
-      aux_qty: parseNumber(get(row, 'auxQty')), aux_uom: auxUom, qty_per_aux: conversion,
+      aux_qty: auxQty, aux_uom: auxUom, raw_neededin_aux_qty: rawNeed, qty_per_aux: conversion,
       base_uom: baseUom, planned_price: parseNumber(get(row, 'planned')),
       input_price: parseNumber(get(row, 'input')), actual_price: parseNumber(get(row, 'actual')), issues: []
     };
     if (!item.raw_lv1 || !item.raw_lv2) item.issues.push('Kategori sumber kosong');
+    if (auxUom && (!auxQty || auxQty <= 0)) item.issues.push('Qty alternatif kosong/tidak valid');
+    if (auxUom && (rawNeed === null || rawNeed <= 0)) item.issues.push('Jumlah satuan dasar alternatif tidak valid');
     if (auxUom && (!conversion || conversion <= 0)) item.issues.push('Konversi satuan tidak valid');
     if (!item.kode) item.issues.push('Kode sumber kosong');
     items.push(item);
@@ -158,7 +163,7 @@ export function bindMasterItem(state) {
       .map(([label,value])=>'<div><span>'+esc(label)+'</span><strong>'+Number(value).toLocaleString('id-ID')+'</strong></div>').join('');
     previewRows.innerHTML=items.slice(0,100).map(item=>{
       const category=[item.raw_lv1,item.raw_lv2,item.raw_lv3].filter(Boolean).join(' › ');
-      const unit=item.aux_uom?esc(item.aux_uom)+' = '+(item.qty_per_aux??'—')+' '+esc(item.base_uom):'—';
+      const unit=item.aux_uom?(item.aux_qty??'—')+' '+esc(item.aux_uom)+' = '+(item.raw_neededin_aux_qty??'—')+' '+esc(item.base_uom)+(item.qty_per_aux?' <small>(1 '+esc(item.aux_uom)+' = '+item.qty_per_aux.toLocaleString('id-ID',{maximumFractionDigits:4})+' '+esc(item.base_uom)+')</small>':''):'—';
       return `<tr class="${item.issues.length?'master-row-invalid':''}"><td>${item.source_row}</td><td><strong>${esc(item.kode||'Kode belum tersedia')}</strong><small>${esc(item.nama)}</small></td><td>${esc(category)}</td><td>${esc(item.base_uom)}</td><td>${unit}</td><td>${currency(item.planned_price)}</td><td>${currency(item.input_price)}</td><td>${currency(item.actual_price)}</td><td>${item.issues.length?'<span class="tag rejected">'+esc(item.issues.join('; '))+'</span>':'—'}</td></tr>`;
     }).join('');
     footnote.textContent=(items.length>100?'Menampilkan 100 dari '+items.length.toLocaleString('id-ID')+' item. ':'')+items.length+' item terbaca.'+(skippedCount?' '+skippedCount+' baris bernama dilewati karena satuan dasar kosong.':'');
