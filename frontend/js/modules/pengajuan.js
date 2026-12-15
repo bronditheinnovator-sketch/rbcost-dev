@@ -9,7 +9,7 @@ const ITEM_TYPES = {
   subkon_pm: 'Subkon PM'
 };
 
-const money = (value) => formatRupiah(Number(value) || 0);
+const moneyPengajuan = (value) => formatRupiah(Number(value) || 0);
 const dateLabel = (value) => value ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(value)) : '-';
 
 export function renderPengajuan(state) {
@@ -136,7 +136,7 @@ export function bindPengajuan(state) {
     const type = typeSelect.value;
     const categories = master.kategori.filter((k) => k.jenis_item === type);
     categorySelect.innerHTML = '<option value="">Pilih kategori budget</option>' + categories.map((k) =>
-      `<option value="${esc(k.id)}" data-sisa="${esc(k.sisa)}">${esc(k.nama)} · Sisa ${money(k.sisa)}</option>`
+      `<option value="${esc(k.id)}" data-sisa="${esc(k.sisa)}">${esc(k.nama)} · Sisa ${moneyPengajuan(k.sisa)}</option>`
     ).join('');
     categorySelect.disabled = categories.length === 0;
   }
@@ -153,12 +153,12 @@ export function bindPengajuan(state) {
         <thead><tr><th>Item</th><th>Jumlah</th><th>Harga</th><th>Subtotal</th><th></th></tr></thead>
         <tbody>${cart.map((item, i) => `
           <tr><td><strong>${esc(item.nama_item)}</strong><span class="pr-muted">${esc(item.kategori_nama)} · ${esc(ITEM_TYPES[item.jenis_item])}</span>${item.keterangan_pekerjaan ? `<span class="pr-muted">${esc(item.keterangan_pekerjaan)}</span>` : ''}</td>
-          <td>${esc(item.qty)} ${esc(item.satuan)}</td><td>${money(item.harga_satuan)}</td><td>${money(item.qty * item.harga_satuan)}</td>
+          <td>${esc(item.qty)} ${esc(item.satuan)}</td><td>${moneyPengajuan(item.harga_satuan)}</td><td>${moneyPengajuan(item.qty * item.harga_satuan)}</td>
           <td><button class="button secondary pr-remove" data-index="${i}" type="button" aria-label="Hapus item">Hapus</button></td></tr>
         `).join('')}</tbody>
       </table></div>` : '<p class="project-empty">Belum ada item. Pilih kebutuhan lalu klik Tambahkan ke daftar.</p>';
     const total = cart.reduce((sum, item) => sum + item.qty * item.harga_satuan, 0);
-    $('prCartTotal').textContent = `Total: ${money(total)}`;
+    $('prCartTotal').textContent = `Total: ${moneyPengajuan(total)}`;
     submitButton.disabled = cart.length === 0;
     submitButton.textContent = 'Kirim Pengajuan';
   }
@@ -193,7 +193,7 @@ export function bindPengajuan(state) {
               <td><strong>${esc(r.nomor || 'Pengajuan')}</strong></td>
               <td>${esc(r.nama_pemohon || r.email_pemohon || '-')}</td>
               <td class="pr-board-items" title="${esc(items.map(i => i.nama_item).join(', '))}">${esc(itemPreview)}</td>
-              <td class="pr-board-money"><strong>${money(r.total)}</strong></td>
+              <td class="pr-board-money"><strong>${moneyPengajuan(r.total)}</strong></td>
               <td><span class="tag ${r.status === 'menunggu' ? 'wait' : r.status === 'ditolak' ? 'rejected' : r.status === 'dibatalkan' ? 'cancelled' : ''}">${esc(statusLabel)}</span></td>
               <td><div class="pr-actions">${actions}</div></td>
             </tr>`;
@@ -232,7 +232,7 @@ export function bindPengajuan(state) {
     }
     const current = cart.filter((i) => i.kategori_id === category.id).reduce((sum, i) => sum + i.qty * i.harga_satuan, 0);
     if (current + qty * price > Number(category.sisa)) {
-      showNotice(`Total item melebihi sisa budget kategori (${money(category.sisa)}).`);
+      showNotice(`Total item melebihi sisa budget kategori (${moneyPengajuan(category.sisa)}).`);
       return;
     }
     cart.push({
@@ -291,7 +291,7 @@ export function bindPengajuan(state) {
     $('prDetailContent').innerHTML = `
       <div class="pr-detail-summary">
         <div><span>Status</span><strong><span class="tag ${request.status === 'menunggu' ? 'wait' : request.status === 'ditolak' ? 'rejected' : ''}">${esc(statusLabel)}</span></strong></div>
-        <div><span>Total pengajuan</span><strong>${money(request.total)}</strong></div>
+        <div><span>Total pengajuan</span><strong>${moneyPengajuan(request.total)}</strong></div>
         <div><span>Pemohon</span><strong>${esc(request.nama_pemohon || request.email_pemohon || '-')}</strong></div>
         <div><span>Tanggal pengajuan</span><strong>${esc(dateLabel(request.dibuat_pada))}</strong></div>
       </div>
@@ -301,10 +301,10 @@ export function bindPengajuan(state) {
         <tbody>${items.length ? items.map((item) => {
           const qty = Number(item.qty) || 0;
           const price = Number(item.harga_satuan) || 0;
-          return `<tr><td><strong>${esc(item.nama_item || item.nama_produk || '-')}</strong>${item.kategori_nama || item.nama_kategori ? `<span class="pr-muted">${esc(item.kategori_nama || item.nama_kategori)}</span>` : ''}${item.keterangan_pekerjaan ? `<span class="pr-muted">${esc(item.keterangan_pekerjaan)}</span>` : ''}</td><td>${esc(ITEM_TYPES[item.jenis_item] || item.jenis_item || '-')}</td><td>${esc(qty)} ${esc(item.satuan || '')}</td><td>${money(price)}</td><td><strong>${money(qty * price)}</strong></td></tr>`;
+          return `<tr><td><strong>${esc(item.nama_item || item.nama_produk || '-')}</strong>${item.kategori_nama || item.nama_kategori ? `<span class="pr-muted">${esc(item.kategori_nama || item.nama_kategori)}</span>` : ''}${item.keterangan_pekerjaan ? `<span class="pr-muted">${esc(item.keterangan_pekerjaan)}</span>` : ''}</td><td>${esc(ITEM_TYPES[item.jenis_item] || item.jenis_item || '-')}</td><td>${esc(qty)} ${esc(item.satuan || '')}</td><td>${moneyPengajuan(price)}</td><td><strong>${moneyPengajuan(qty * price)}</strong></td></tr>`;
         }).join('') : '<tr><td colspan="5">Tidak ada rincian item.</td></tr>'}</tbody>
       </table></div>
-      <div class="pr-detail-total"><span>Total pengajuan</span><strong>${money(request.total)}</strong></div>
+      <div class="pr-detail-total"><span>Total pengajuan</span><strong>${moneyPengajuan(request.total)}</strong></div>
       <section class="pr-detail-note"><h3>Catatan pengajuan</h3><p>${esc(request.catatan || request.catatan_pengajuan || 'Tidak ada catatan.')}</p></section>
       ${request.alasan_pembatalan ? `<section class="pr-detail-note"><h3>Catatan pembatalan</h3><p>${esc(request.alasan_pembatalan)}</p></section>` : request.catatan_keputusan || request.alasan_penolakan ? `<section class="pr-detail-note"><h3>Catatan keputusan</h3><p>${esc(request.catatan_keputusan || request.alasan_penolakan)}</p></section>` : ''}
     `;
@@ -348,7 +348,7 @@ export function bindPengajuan(state) {
       $('prApproveSummary').innerHTML = `
         <strong>${esc(request?.nomor || 'Pengajuan')}</strong>
         <span>${esc(request?.nama_pemohon || request?.email_pemohon || '')}</span>
-        <span>${(request?.items || []).length} item · Total ${money(request?.total)}</span>
+        <span>${(request?.items || []).length} item · Total ${moneyPengajuan(request?.total)}</span>
       `;
       $('prApproveError').hidden = true;
       $('prApproveError').textContent = '';
