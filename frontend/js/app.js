@@ -7,6 +7,7 @@ import { renderQc, bindQc } from './modules/qc.js';
 import { renderBudgeting, bindBudgeting } from './modules/budgeting.js';
 import { renderKalkulator } from './modules/kalkulator.js';
 import { renderAdminMaster, bindAdminMaster } from './modules/admin-master.js';
+import { renderMasterItem, bindMasterItem } from './modules/master-item.js';
 
 const state = {
   activeModule: 'pengajuan',
@@ -33,7 +34,8 @@ const MODULES = {
   qc: renderQc,
   budgeting: renderBudgeting,
   kalkulator: renderKalkulator,
-  admin: renderAdminMaster
+  admin: renderAdminMaster,
+  'master-item': renderMasterItem
 };
 
 function setText(id, value) {
@@ -163,7 +165,9 @@ function renderApp() {
   const nav = document.querySelector('#appPanel > .nav');
   const projectCount = Array.isArray(state.profile.proyek) ? state.profile.proyek.length : 0;
   const adminNav = document.querySelector('.nav button[data-module="admin"]');
+  const masterItemNav = document.querySelector('.nav button[data-module="master-item"]');
   if (adminNav) adminNav.hidden = !state.profile.is_admin;
+  if (masterItemNav) masterItemNav.hidden = !state.profile.is_admin;
   if (nav) nav.hidden = !state.profile.is_admin && projectCount === 0;
 
   if (!state.profile.is_admin && projectCount === 0) {
@@ -180,6 +184,7 @@ function renderApp() {
   state.refreshActiveModule = null;
   root.innerHTML = renderer(state);
   if (state.activeModule === 'admin') bindAdminMaster(state);
+  if (state.activeModule === 'master-item') bindMasterItem(state);
   if (state.activeModule === 'pemesanan') bindPemesanan(state);
   if (state.activeModule === 'qc') bindQc(state);
   if (state.activeModule === 'pengajuan') bindPengajuan(state);
