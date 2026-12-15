@@ -30,7 +30,9 @@ function canonicalLv1(raw) {
   const value = String(raw || '').trim();
   return SOURCE_CATEGORY_LABELS[value.toUpperCase()] || (['MATERIAL', 'UPAH'].includes(value.toUpperCase()) ? value.toUpperCase() : value);
 }
+function isSingleLevelSource(group) { return ['UPAH', 'SUBKON PM'].includes(canonicalLv1(group.raw_lv1).toUpperCase()); }
 function suggestMapping(group, taxonomy) {
+  if (isSingleLevelSource(group)) return null;
   const lv1 = canonicalLv1(group.raw_lv1);
   const lv2 = String(group.raw_lv2 || '').replace(/^[A-Z]\.\s*/i, '').trim();
   const match = taxonomy.find(path => path.lv1 === lv1 && normalize(path.lv2) === normalize(lv2));
@@ -73,7 +75,7 @@ function parseWorkbookRows(workbook) {
       base_uom: baseUom, planned_price: parseNumber(get(row, 'planned')),
       input_price: parseNumber(get(row, 'input')), actual_price: parseNumber(get(row, 'actual')), issues: []
     };
-    if (!item.raw_lv1 || !item.raw_lv2) item.issues.push('Kategori sumber kosong');
+    if (!item.raw_lv1 || (!isSingleLevelSource(item) && !item.raw_lv2)) item.issues.push('Kategori sumber kosong');
     if (auxUom && (!auxQty || auxQty <= 0)) item.issues.push('Qty alternatif kosong/tidak valid');
     if (auxUom && (rawNeed === null || rawNeed <= 0)) item.issues.push('Jumlah satuan dasar alternatif tidak valid');
     if (auxUom && (!conversion || conversion <= 0)) item.issues.push('Konversi satuan tidak valid');
@@ -119,6 +121,7 @@ export function renderMasterItem(state) {
       <div class="master-mapping-toolbar"><span id="masterMappingProgress">0 kategori dipetakan</span><button type="button" class="button secondary" id="masterAcceptSuggestions">Konfirmasi semua saran yang cocok</button></div>
       <div class="project-table-wrap master-mapping-wrap"><table class="project-table master-mapping-table"><thead><tr><th>Kategori sumber Excel</th><th>Item</th><th>Tujuan LV1 / LV2 Mekari</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="masterMappingRows"></tbody></table></div>
       <div class="master-step-heading master-step-heading-spaced"><span>04</span><div><h2>Preview item</h2><p>Contoh hasil ekstraksi. Belum ada data yang ditulis ke database.</p></div></div>
+      <div class="master-preview-tools"><label class="master-search-field"><span>Cari item</span><input id="masterItemSearch" type="search" placeholder="Cari kode, nama, atau kategori..."></label><label class="master-filter-field"><span>Filter</span><select id="masterItemStatusFilter"><option value="all">Semua item</option><option value="issues">Perlu pemeriksaan</option><option value="missing-code">Kode kosong</option><option value="unmapped">Kategori belum dipetakan</option><option value="alt-unit">Memiliki satuan alternatif</option><option value="ready">Tidak ada catatan & kategori terpetakan</option></select></label></div>
       <div class="project-table-wrap master-item-preview-wrap"><table class="project-table master-item-preview-table"><thead><tr><th>Baris</th><th>Kode / Nama item</th><th>Kategori sumber</th><th>Satuan dasar</th><th>Satuan alternatif / konversi</th><th>Harga rencana</th><th>Harga input</th><th>Harga aktual</th><th>Catatan</th></tr></thead><tbody id="masterItemPreviewRows"></tbody></table></div>
       <p class="project-form-help" id="masterItemPreviewFootnote"></p>
       <div class="master-import-actions"><button type="button" class="button secondary" id="masterItemReset">Hapus hasil pembacaan</button></div>
@@ -133,6 +136,8 @@ export function bindMasterItem(state) {
   const stats = document.getElementById('masterItemStats'), mappingRows = document.getElementById('masterMappingRows');
   const mappingProgress = document.getElementById('masterMappingProgress'), previewRows = document.getElementById('masterItemPreviewRows');
   const footnote = document.getElementById('masterItemPreviewFootnote');
+  const searchInput = document.getElementById('masterItemSearch'), statusFilter = document.getElementById('masterItemStatusFilter');
+  let searchTerm = '', selectedStatus = 'all';
   let taxonomy = [], items = [], groups = [];
   if (fileInput) fileInput.disabled = true;
   const confirmed = new Map();
@@ -146,13 +151,18 @@ export function bindMasterItem(state) {
     const paths = [...new Map(taxonomy.filter(p => p.lv2).map(p => [p.lv1 + '¦' + p.lv2, {lv1:p.lv1,lv2:p.lv2}])).values()]
       .sort((a,b) => a.lv1.localeCompare(b.lv1,'id') || a.lv2.localeCompare(b.lv2,'id'));
     mappingRows.innerHTML = groups.map(group => {
-      const saved = confirmed.get(group.key), suggestedKey = group.suggested ? group.suggested.lv1 + '¦' + group.suggested.lv2 : '';
+      const bypass = isSingleLevelSource(group), saved = confirmed.get(group.key), suggestedKey = group.suggested ? group.suggested.lv1 + '¦' + group.suggested.lv2 : '';
       const current = saved ? saved.lv1 + '¦' + saved.lv2 : suggestedKey;
       const options = ['<option value="">Pilih kategori Mekari...</option>', ...paths.map(p => {
         const value=p.lv1+'¦'+p.lv2;
         return '<option value="'+esc(value)+'"'+(value===current?' selected':'')+'>'+esc(p.lv1+' › '+p.lv2)+'</option>';
       })].join('');
       const label=[group.raw_lv1,group.raw_lv2,group.raw_lv3].filter(Boolean).join(' › ');
+      if (bypass) {
+        const target = canonicalLv1(group.raw_lv1).toUpperCase();
+        confirmed.set(group.key, { lv1: target, lv2: null, automatic: true });
+        return `<tr><td><strong>${esc(label || '(kategori kosong)')}</strong><small>LV2/LV3 sumber diabaikan sesuai aturan ${esc(target)}.</small></td><td>${group.count.toLocaleString('id-ID')}</td><td><strong>${esc(target)}</strong></td><td><span class="tag closed">Otomatis · tanpa mapping</span></td><td>—</td></tr>`;
+      }
       return `<tr><td><strong>${esc(label || '(kategori kosong)')}</strong><small>${group.suggested ? 'Saran: '+esc(group.suggested.lv1+' › '+group.suggested.lv2) : 'Tidak ada kecocokan otomatis'}</small></td><td>${group.count.toLocaleString('id-ID')}</td><td><select class="master-map-select" aria-label="Kategori tujuan">${options}</select></td><td>${confirmed.has(group.key)?'<span class="tag closed">Dikonfirmasi</span>':'<span class="tag wait">Belum dikonfirmasi</span>'}</td><td><button type="button" class="button secondary master-map-confirm" data-group-key="${esc(group.key)}">${confirmed.has(group.key)?'Ubah':'Konfirmasi'}</button></td></tr>`;
     }).join('');
     mappingProgress.textContent=confirmed.size+' dari '+groups.length+' kombinasi kategori dikonfirmasi';
@@ -161,16 +171,25 @@ export function bindMasterItem(state) {
     const codeMissing=items.filter(i=>!i.kode).length, withAlt=items.filter(i=>i.aux_uom).length, issueCount=items.filter(i=>i.issues.length).length;
     stats.innerHTML=[['Item terbaca',items.length],['Kategori sumber',groups.length],['Satuan alternatif',withAlt],['Kode kosong',codeMissing],['Perlu pemeriksaan',issueCount]]
       .map(([label,value])=>'<div><span>'+esc(label)+'</span><strong>'+Number(value).toLocaleString('id-ID')+'</strong></div>').join('');
-    previewRows.innerHTML=items.slice(0,100).map(item=>{
+    const filtered = items.filter(item => {
+      const haystack = [item.kode,item.nama,item.raw_lv1,item.raw_lv2,item.raw_lv3,item.base_uom,item.aux_uom].join(' ').toLocaleLowerCase('id-ID');
+      const matchesSearch = !searchTerm || haystack.includes(searchTerm);
+      const singleLevel = isSingleLevelSource(item), mapped = singleLevel || confirmed.has(sourceGroupKey(item));
+      const matchesStatus = selectedStatus === 'all' || (selectedStatus === 'issues' && item.issues.length > 0) || (selectedStatus === 'missing-code' && !item.kode) || (selectedStatus === 'unmapped' && !singleLevel && !mapped) || (selectedStatus === 'alt-unit' && !!item.aux_uom) || (selectedStatus === 'ready' && item.issues.length === 0 && mapped);
+      return matchesSearch && matchesStatus;
+    });
+    previewRows.innerHTML=filtered.map(item=>{
       const category=[item.raw_lv1,item.raw_lv2,item.raw_lv3].filter(Boolean).join(' › ');
       const unit=item.aux_uom?(item.aux_qty??'—')+' '+esc(item.aux_uom)+' = '+(item.raw_neededin_aux_qty??'—')+' '+esc(item.base_uom)+(item.qty_per_aux?' <small>(1 '+esc(item.aux_uom)+' = '+item.qty_per_aux.toLocaleString('id-ID',{maximumFractionDigits:4})+' '+esc(item.base_uom)+')</small>':''):'—';
       return `<tr class="${item.issues.length?'master-row-invalid':''}"><td>${item.source_row}</td><td><strong>${esc(item.kode||'Kode belum tersedia')}</strong><small>${esc(item.nama)}</small></td><td>${esc(category)}</td><td>${esc(item.base_uom)}</td><td>${unit}</td><td>${currency(item.planned_price)}</td><td>${currency(item.input_price)}</td><td>${currency(item.actual_price)}</td><td>${item.issues.length?'<span class="tag rejected">'+esc(item.issues.join('; '))+'</span>':'—'}</td></tr>`;
     }).join('');
-    footnote.textContent=(items.length>100?'Menampilkan 100 dari '+items.length.toLocaleString('id-ID')+' item. ':'')+items.length+' item terbaca.'+(skippedCount?' '+skippedCount+' baris bernama dilewati karena satuan dasar kosong.':'');
+    footnote.textContent='Menampilkan '+filtered.length.toLocaleString('id-ID')+' dari '+items.length.toLocaleString('id-ID')+' item sesuai pencarian/filter.'+(skippedCount?' '+skippedCount+' baris bernama dilewati karena satuan dasar kosong.':'');
     status.textContent='Berhasil membaca '+sourceSelect.value+': '+items.length.toLocaleString('id-ID')+' item dari sheet Raw.';
     analysis.hidden=false; renderMappings();
   }
-  function reset() { items=[]; groups=[]; confirmed.clear(); fileInput.value=''; analysis.hidden=true; status.textContent='Belum ada file dipilih.'; }
+  function reset() { items=[]; groups=[]; confirmed.clear(); searchTerm=''; selectedStatus='all'; if(searchInput)searchInput.value=''; if(statusFilter)statusFilter.value='all'; fileInput.value=''; analysis.hidden=true; status.textContent='Belum ada file dipilih.'; }
+  searchInput?.addEventListener('input', () => { searchTerm = searchInput.value.trim().toLocaleLowerCase('id-ID'); renderPreview(); });
+  statusFilter?.addEventListener('change', () => { selectedStatus = statusFilter.value; renderPreview(); });
   fileInput?.addEventListener('change',async()=>{
     const file=fileInput.files?.[0]; if(!file)return;
     if(!window.XLSX){status.textContent='Library pembaca Excel belum termuat. Muat ulang halaman.';return;}
