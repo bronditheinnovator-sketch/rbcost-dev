@@ -129,6 +129,7 @@ export function bindMasterItem(state) {
   const mappingProgress = document.getElementById('masterMappingProgress'), previewRows = document.getElementById('masterItemPreviewRows');
   const footnote = document.getElementById('masterItemPreviewFootnote');
   let taxonomy = [], items = [], groups = [];
+  if (fileInput) fileInput.disabled = true;
   const confirmed = new Map();
 
   async function loadTaxonomy() {
@@ -185,5 +186,8 @@ export function bindMasterItem(state) {
     renderMappings(); showNotice(count?count+' saran kategori dikonfirmasi.':'Tidak ada saran baru yang dapat dikonfirmasi.');
   });
   document.getElementById('masterItemReset')?.addEventListener('click',reset);
-  loadTaxonomy().catch(error=>{status.textContent=error?.message||'Referensi kategori gagal dimuat.';showNotice(status.textContent);});
+  loadTaxonomy().then(() => {
+    if (fileInput) fileInput.disabled = false;
+    status.textContent = 'Referensi kategori Mekari siap. Pilih file Excel untuk mulai membaca.';
+  }).catch(error=>{status.textContent=error?.message||'Referensi kategori gagal dimuat.';showNotice(status.textContent);});
 }
