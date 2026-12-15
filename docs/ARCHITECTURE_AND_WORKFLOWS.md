@@ -1,86 +1,114 @@
 # Arsitektur & Spesifikasi Alur RBCost
 
-Dokumen ini merangkum gabungan aturan dari:
-- Referensi lama: `AppScript Version/` (`Code.gs`, `WebApp.gs`, `RapImport.gs`, `RapMapping.gs`, `RapParser.gs`, `Audit.gs`, `Index.html`)
-- Catatan transisi: `RBCost_Context_Handoff.md`
-- 4 pratinjau UI terbaru: `pratinjau-pengajuan-rbcost.html`, `pratinjau-pemesanan-terbaru.html`, `RBCost-Pratinjau-QC.html`, `RBCost-Pratinjau-Persetujuan-Budget.html`
+Dokumen ini menjadi acuan target arsitektur RBCost. Keputusan terbaru pada Milestone 1 mengesampingkan referensi lama yang masih menyebut `rbcost_uji`.
 
----
+## 0. Keputusan arsitektur kanonis
 
-## 1. Perbandingan Arsitektur (Lama vs Baru)
+| Area | Keputusan |
+|---|---|
+| Frontend hosting | Cloudflare |
+| Koneksi frontend | Direct browser-to-Supabase |
+| Auth | Supabase Auth dengan Google OAuth dan PKCE |
+| Schema database internal | `rbcost` |
+| Schema API/PostgREST | `public` |
+| RPC frontend | `public.rbcost_*` |
+| File | Supabase Storage bucket privat `rbcost-bukti` |
+| Client key | Supabase publishable key (atau anon key lama); tidak ada service-role key di browser |
 
-| Komponen | Referensi Lama (`AppScript Version`) | Target Baru (`Development Ver`) |
+**Penting tentang schema:** `rbcost` adalah schema internal untuk tabel dan helper; `storage_private` juga merupakan schema non-exposed untuk helper Storage. Keduanya tidak perlu ditambahkan ke daftar exposed schemas PostgREST. Frontend memanggil fungsi RPC yang berada di `public`, misalnya `supabase.rpc('rbcost_sesi')`. Fungsi RPC yang disetujui menjalankan query ke `rbcost.*` dengan `SECURITY DEFINER`, validasi identitas, dan pemeriksaan role/proyek.
+
+Alur koneksi:
+
+```text
+Browser (RBCost)
+  ├── Supabase Auth (Google OAuth / PKCE)
+  ├── Supabase PostgREST: public.rbcost_* RPC
+  └── Supabase Storage: private bucket + Storage RLS
+
+Cloudflare
+  └── menyajikan file frontend statis
+
+Supabase PostgreSQL
+  └── schema internal rbcost (tables, helpers, audit, business transactions)
+```
+
+Cloudflare bukan API proxy pada arsitektur ini. Jangan menaruh service-role key di HTML, JavaScript browser, `wrangler.toml`, atau variabel konfigurasi publik.
+
+## 1. Perbandingan arsitektur lama vs target baru
+
+| Komponen | Referensi lama | Target baru |
 |---|---|---|
-| Server & Hosting | Google Apps Script (`doGet`, `google.script.run`) | Cloudflare Worker (`rbcost-supabase-uji`) |
-| Database | Google Sheets (tab `Budget`, `Budget Item`, `COA`, `Produk`, `Users`, `_Aktual`, `_Komitmen`, dll.) | Supabase PostgreSQL (schema `rbcost_uji`, akses lewat RPC `public.rbcost_uji_*`) |
-| Penyimpanan Lampiran | Google Drive / manual | Supabase Storage bucket privat `rbcost-bukti-uji` (JPG/PNG/WebP/PDF, maks. 10 MB, Signed URL) |
-| Autentikasi | Email + password di tab `Users` + `CacheService` | Google Sign-In via Supabase Auth (PKCE) + otorisasi per proyek di DB |
-| Sumber Data Transaksi | Mekari Jurnal API (read-only HMAC) sebagai pusat | **RBCost sebagai pintu depan pengajuan & kontrol budget**; Mekari untuk sinkronisasi master/produk & akuntansi Finance |
+| Server & hosting | Google Apps Script (`doGet`, `google.script.run`) | Cloudflare static assets / Worker |
+| Database | Google Sheets | Supabase PostgreSQL, schema internal `rbcost` |
+| Operasi database | Apps Script functions | RPC terpilih di schema API `public`, prefix `rbcost_*` |
+| Lampiran | Google Drive / manual | Supabase Storage privat `rbcost-bukti` |
+| Autentikasi | Email/password di tab Users + CacheService | Google Sign-In melalui Supabase Auth (PKCE) |
+| Otorisasi | Validasi di Apps Script/UI | Validasi wajib di fungsi RPC dan Storage RLS |
+| Sumber transaksi | Mekari Jurnal API (read-only HMAC) | RBCost sebagai pintu depan pengajuan dan kontrol budget; integrasi Mekari dipisah sebagai pekerjaan lanjutan |
 
----
+## 2. Status implementasi saat ini
 
-## 2. Alur Proses Kompleks (4 Tahap Terintegrasi)
+- SQL migration `001` membuat schema internal `rbcost` dan tabel inti.
+- SQL migration `002` mencabut akses tabel langsung dan memasang helper keamanan/audit.
+- SQL migration `003` membuat bucket privat dan policy berbasis proyek.
+- SQL migration `004` membuat RPC awal pada schema `public`: sesi, proyek, akses proyek, daftar budget, dan transfer budget.
+- SQL migration `005` membuat helper Storage di schema non-exposed `storage_private`, mengganti policy awal, dan mengunci EXECUTE helper internal.
+- Frontend masih menggunakan simulasi role dan bridge RPC placeholder; belum ada alur login atau request RPC end-to-end.
+- Worker masih menyajikan HTML placeholder melalui `APP_HTML`; build output belum terhubung ke static asset deployment.
+- Keberadaan file migration di GitHub tidak membuktikan migration tersebut sudah diterapkan pada project Supabase live.
+
+## 3. Perbandingan arsitektur (detail alur)
 
 ### Tahap 1 — Pengajuan (`pengajuan`)
-Sumber: `pratinjau-pengajuan-rbcost.html` + `RBCost_Context_Handoff.md` §4.2
-- Halaman daftar penuh untuk semua status: **Menunggu**, **Disetujui**, **Dibatalkan**.
+- Daftar penuh untuk semua status: **Menunggu**, **Disetujui**, **Dibatalkan**.
 - Filter berdasarkan pencarian teks (produk, pemohon, proyek), status, proyek, dan tanggal.
 - Dua jenis kebutuhan dalam keranjang pengajuan:
   1. **Barang / Material:** pilih produk, jumlah (`> 0`), satuan, harga satuan penawaran (`> 0`).
-  2. **Jasa Khusus (`Upah` / `Subkon PM`):** gunakan produk grup (`UJI-GROUP-UPAH`, `UJI-GROUP-SUBKON-PM`), wajib isi **keterangan pekerjaan** (3–300 karakter) dengan nilai paket total.
-- **Aturan peran:**
-  - **Pemohon & Approver** bisa membuat pengajuan baru, serta mengedit atau membatalkan pengajuan berstatus **Menunggu**.
-  - **Approver** bisa **Setujui** (cek kondisi budget terbaru; wajib konfirmasi ulang jika budget/isi pengajuan berubah saat proses) atau **Batalkan persetujuan** sesuai aturan yang berlaku.
-- Setiap aksi dicatat ke `audit_pengajuan`.
+  2. **Jasa Khusus (`Upah` / `Subkon PM`):** gunakan produk grup, wajib isi keterangan pekerjaan (3–300 karakter) dengan nilai paket total.
+- Pemohon dan Approver dapat membuat pengajuan; perubahan/pembatalan tunduk pada status dan aturan role.
+- Approver memeriksa kondisi budget terbaru sebelum menyetujui.
+- Setiap aksi dicatat ke audit log.
 
 ### Tahap 2 — Pemesanan (`pemesanan`)
-Sumber: `pratinjau-pemesanan-terbaru.html` + `RBCost_Context_Handoff.md` §4.3
-- Muncul otomatis setelah Pengajuan berstatus **Disetujui**.
+- Muncul setelah Pengajuan berstatus disetujui.
 - Siklus status: **Open → Need Review → Closed**.
-- Saat **Open**:
-  - Edit harga satuan transaksi per item (wajib alasan perubahan & masuk riwayat; harga total item tidak boleh turun di bawah jumlah yang sudah terbayar).
-  - Catat **pembayaran bertahap** ke vendor (tidak boleh melebihi sisa tagihan; pembatalan pembayaran wajib alasan dan diaudit).
-  - Unggah **3 jenis bukti wajib**:
-    1. `Bukti dana masuk`
-    2. `Bukti transfer vendor`
-    3. `Kuitansi`
-    *(Format JPG, PNG, WebP, atau PDF; maks. 10 MB per file; pratinjau gambar mendukung zoom 50%–300%).*
-- **Transisi otomatis ke `Need Review`:** terjadi ketika `total terbayar === total aktual transaksi`, ketiga bukti sudah ada file-nya, dan tidak ada usulan perubahan harga yang masih menggantung.
-- **Review oleh Approver:**
-  - **Tutup pemesanan (`Closed`):** mengunci harga & pembayaran.
-  - **Kembalikan ke Open:** wajib isi alasan koreksi agar Pemohon bisa memperbaiki lalu mengirim ulang.
-- **Blocker yang harus disambungkan sebelum tombol Tutup diaktifkan:**
-  1. Jika jenisnya **Upah / Subkon PM**, tidak masuk QC barang — nilainya langsung berpindah dari **Komitmen → Aktual** saat `Closed`.
-  2. Jika jenisnya **Barang** (termasuk subkon selain `Subkon PM`), nilai tetap di **Komitmen** saat `Closed` dan baru berpindah ke **Aktual** setelah disetujui di modul **QC**.
+- Saat Open, pengguna mengelola harga transaksi, pembayaran bertahap, dan bukti wajib.
+- Tiga jenis bukti: dana masuk, transfer vendor, dan kuitansi.
+- Transisi Need Review memerlukan pembayaran sesuai total aktual, seluruh bukti wajib, dan tidak ada usulan harga yang menggantung.
+- Approver dapat menutup pemesanan atau mengembalikannya untuk koreksi dengan alasan.
+- Upah/Subkon PM tidak masuk QC; barang dan subkon selain Subkon PM tetap mengikuti proses QC.
 
 ### Tahap 3 — QC / Penerimaan Barang (`qc`)
-Sumber: `RBCost-Pratinjau-QC.html` + `RBCost_Context_Handoff.md` §4.4 & §5
-- Hanya memproses item **barang** dari Pemesanan yang sudah **Closed** (dan bukti aktualnya telah disetujui).
-- **Aturan pengecualian (Perbaikan Blocker #1):** Hanya **Upah** dan **Subkon PM** yang dikecualikan dari QC. Subkon lain selain *Subkon PM* tetap harus melewati QC.
-- **Alur pencatatan:**
-  - **QC proyek** mencatat penerimaan bertahap per item (jumlah desimal hingga 4 angka di belakang koma), unggah foto barang (opsional untuk saat ini, JPG/PNG/WebP maks. 10 MB), dan catatan opsional → status catatan: **Menunggu review**.
-  - **Approver** meninjau jumlah, foto (dengan zoom), dan catatan:
-    - **Setujui penerimaan:** ditolak jika `jumlah disetujui sebelumnya + catatan ini > jumlah dipesan`. Setelah disetujui, nilai `(jumlah diterima × harga transaksi)` berpindah dari **Komitmen → Aktual**.
-    - **Kembalikan ke QC:** wajib isi alasan pengembalian agar QC bisa memperbaiki catatan.
+- Hanya memproses item yang wajib QC dari pemesanan yang sudah Closed.
+- Upah dan Subkon PM dikecualikan; subkon lain tetap harus melewati QC.
+- QC mencatat penerimaan bertahap; Approver meninjau dan menyetujui atau mengembalikan catatan.
+- Jumlah penerimaan yang disetujui tidak boleh melampaui jumlah pesanan.
 
 ### Tahap 4 — Budgeting (`budgeting`)
-Sumber: `RBCost-Pratinjau-Persetujuan-Budget.html` + `RapImport.gs` / `RapParser.gs` / `RapMapping.gs` + `RBCost_Context_Handoff.md` §4.1
-- **Struktur hierarki:** `Kelompok → Subkelompok → Kategori` (khusus `Upah` dan `Subkon PM` tampil sebagai satu baris Kelompok tunggal tanpa sublevel).
-- **Rumus saldo:** `Sisa = Budget - Aktual - Komitmen`.
-- **Sub-fitur utama:**
-  1. **Impor Budget (RAP .xlsx):** mengadopsi logika `RapImport.gs` / `RapParser.gs` / `RapMapping.gs` (multi-sheet `Material (Rencana)` + `Upah+SubkonPM (Rencana)`, pencocokan COA & Produk berjenjang: exact/alt/fuzzy_high/fuzzy_low/unmatched).
-  2. **Reset Budget:** jika proyek **belum punya transaksi**, bisa reset langsung dengan alasan + audit; jika **sudah punya transaksi**, harus mengajukan **izin reset** ke Approver agar riwayat tidak rusak.
-  3. **Transfer antar kategori:** total budget proyek harus tetap sama; langsung berlaku & masuk riwayat; jumlah maksimal transfer = `max(0, Sisa kategori sumber)`.
-  4. **Revisi total budget:** mengubah nilai budget kategori yang mengubah total proyek → berstatus **Menunggu** persetujuan Approver. Saat meninjau, Approver melihat seluruh dashboard dengan kategori berubah ditandai. Jika budget berubah sebelum disetujui (versi/basis berubah), permintaan otomatis dianggap kedaluwarsa (`stale`) dan tidak bisa disetujui.
+- Struktur: `Kelompok → Subkelompok → Kategori`.
+- Rumus saldo: `Sisa = Budget - Aktual - Komitmen`.
+- Fitur utama: impor RAP, reset budget, transfer antar kategori, revisi budget.
+- Transfer dan revisi harus atomik, ter-audit, serta tahan terhadap pengiriman ulang dan perubahan data bersamaan.
 
----
+## 4. Aturan keamanan & kualitas wajib
 
-## 3. Aturan Keamanan & Kualitas Wajib (Dari Handoff)
+1. **RPC-only untuk data aplikasi:** role client tidak memperoleh hak SELECT/INSERT/UPDATE/DELETE langsung pada tabel `rbcost.*`.
+2. **Schema internal tidak diekspos ke PostgREST:** frontend menggunakan RPC `public.rbcost_*`; `rbcost` tetap menjadi schema internal.
+3. **Otorisasi di database:** setiap RPC memvalidasi `auth.uid()`, status akun, role, dan keanggotaan proyek. Menyembunyikan tombol di UI bukan kontrol keamanan.
+4. **SECURITY DEFINER:** gunakan hanya jika dibutuhkan; tetapkan `search_path` yang aman, validasi semua input, dan batasi EXECUTE kepada role yang tepat.
+5. **Storage RLS:** policy menggunakan `storage_private.rbcost_storage_can_access_project`; helper tersebut memeriksa `auth.uid()` dan memanggil fungsi internal `rbcost.*` sebagai owner. Schema `storage_private` harus tetap non-exposed. Uji SELECT/INSERT/DELETE sebagai authenticated user; jangan mengasumsikan policy berhasil hanya karena migration berhasil dibuat.
+6. **Keuangan & konkurensi:** gunakan `NUMERIC`, transaksi atomik, row locking, validasi ulang di database, dan idempotency key yang terikat pada aktor/proyek/isi operasi.
+7. **Audit trail:** operasi penting harus menulis audit log; pengguna biasa tidak boleh mengubah atau menghapus log.
+8. **Secret:** publishable/anon key boleh digunakan di browser sesuai model Supabase; service-role key hanya di lingkungan server yang terlindungi.
+9. **Deployment:** uji frontend pada desktop dan mobile; verifikasi hasil build yang benar-benar disajikan Cloudflare; jalankan migration di staging sebelum production.
 
-1. **Otorisasi di Database/RPC (`security definer`):** UI boleh menyembunyikan tombol, tapi validasi peran (`Pemohon`, `Approver`, `QC`, `Admin`) dan keanggotaan proyek (`boleh_proyek`) **wajib** ditegakkan di fungsi RPC PostgreSQL. Akses langsung ke tabel `rbcost_uji.*` dicabut dari role client.
-2. **Keuangan & Konkurensi:** Gunakan tipe `NUMERIC` (bukan float), cegah pembagian dengan nol, gunakan `operation_id` untuk idempotensi, serta cek `versi` / `basis` sebelum menyetujui perubahan.
-3. **Audit Trail Immutable:** Semua perubahan penting (pengajuan, persetujuan, edit harga, pembayaran, pembatalan, dokumen, QC, impor/reset/transfer/revisi budget, perubahan akses) wajib menulis log audit yang tidak bisa diubah/dihapus pengguna biasa.
-4. **Prosedur Deploy Aman:**
-   - Uji tampilan lokal dengan Playwright pada lebar **1280px (desktop)** dan **390px / 320px (mobile)**.
-   - Uji migrasi SQL di dalam transaksi `BEGIN; ... ROLLBACK;` dengan data sintetis sebelum dijalankan permanen.
-   - Backup kode Worker live sebelum menimpa, dan verifikasi `SHA-256` halaman live sesudah deploy.
+## 5. Prosedur perubahan dan deploy
+
+- Perubahan schema harus berupa file migration baru dan berurutan.
+- Sebelum apply, verifikasi project Supabase, migration history, dan objek yang sudah ada.
+- Jalankan test SQL pada staging dengan data sintetis.
+- Jangan jalankan ulang migration baseline pada database berisi data tanpa rencana migrasi.
+- Backup konfigurasi dan pastikan secret tidak masuk Git.
+- Uji alur login, RPC, Storage, dan akses antar proyek sebelum pilot.
+
+Dokumen teknis, checklist, dan acceptance criteria Milestone 1 ada di [MILESTONE_1_IMPLEMENTATION.md](MILESTONE_1_IMPLEMENTATION.md).

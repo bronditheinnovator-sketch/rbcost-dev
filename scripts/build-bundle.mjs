@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Script } from 'node:vm';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const FRONTEND = resolve(ROOT, 'frontend');
@@ -22,12 +23,13 @@ const BUNDLE_ORDER = [
   'frontend/js/modules/budgeting.js',
   'frontend/js/modules/kalkulator.js',
   'frontend/js/modules/admin-master.js',
+  'frontend/js/modules/master-item.js',
   'frontend/js/app.js'
 ];
 
 /**
  * Menghapus sintaks import/export ES module agar file modular dapat digabungkan
- * menjadi satu bundel HTML tunggal untuk Cloudflare Worker + verifikasi SHA-256.
+ * menjadi satu index.html untuk Cloudflare Workers Static Assets.
  */
 function stripModuleSyntax(source) {
   return source
@@ -43,15 +45,33 @@ const bundledJs = BUNDLE_ORDER.map((relPath) => {
   return `/* === ${relPath} === */\n${stripModuleSyntax(code).trim()}`;
 }).join('\n\n');
 
+const bundleScript = `(() => {\n${bundledJs}\n})();`;
+
+// Validate the concatenated source as JavaScript before embedding it in HTML.
+new Script(bundleScript, { filename: 'rbcost-static-bundle.js' });
+
 const finalHtml = htmlTemplate
   .replace('<link rel="stylesheet" href="./styles/main.css">', `<style>\n${cssContent}\n</style>`)
-  .replace('<script type="module" src="./js/app.js"></script>', `<script>\n(() => {\n${bundledJs}\n})();\n</script>`);
+  .replace('<script type="module" src="./js/app.js"></script>', `<script>\n${bundleScript}\n</script>`);
+
+if (finalHtml.includes('type="module" src="./js/app.js"')) {
+  throw new Error('Tag app.js belum berhasil diganti saat proses bundling.');
+}
 
 mkdirSync(DIST, { recursive: true });
-const outFile = resolve(DIST, 'worker-bundle.html');
+const outFile = resolve(DIST, 'index.html');
 writeFileSync(outFile, finalHtml, 'utf8');
 
+// Keep the versioned Mekari category reference beside the generated static page.
+const dataDir = resolve(DIST, 'data');
+mkdirSync(dataDir, { recursive: true });
+writeFileSync(
+  resolve(dataDir, 'mekari-taxonomy.json'),
+  readFileSync(resolve(FRONTEND, 'data/mekari-taxonomy.json'), 'utf8'),
+  'utf8'
+);
+
 const sha256 = createHash('sha256').update(finalHtml, 'utf8').digest('hex');
-console.log(`Bundle selesai: ${outFile}`);
-console.log(`Ukuran        : ${Buffer.byteLength(finalHtml, 'utf8')} bytes`);
-console.log(`SHA-256       : ${sha256}`);
+console.log(`Static asset selesai: ${outFile}`);
+console.log(`Ukuran            : ${Buffer.byteLength(finalHtml, 'utf8')} bytes`);
+console.log(`SHA-256           : ${sha256}`);
