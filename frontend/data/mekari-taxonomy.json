@@ -1,0 +1,1042 @@
+{
+  "source": "Produk Mekari Jurnal (Notion sync from Mekari Web)",
+  "source_collection": "collection://84a2e391-0467-4269-ad3d-eb96079ce19e",
+  "snapshot_date": "2026-12-15",
+  "paths": [
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Aksesoris furniture dan kitchenset",
+      "lv3": "Bahan Lain"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Aksesoris furniture dan kitchenset",
+      "lv3": "Engsel & Hidrolik"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Aksesoris furniture dan kitchenset",
+      "lv3": "Lem"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Aksesoris furniture dan kitchenset",
+      "lv3": "Rak & Aksesoris Stainless"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Aksesoris furniture dan kitchenset",
+      "lv3": "Rel Laci"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Aksesoris furniture dan kitchenset",
+      "lv3": "Sink Cuci Piring"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Aksesoris furniture dan kitchenset",
+      "lv3": "Tarikan/Handle Laci"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Atap, Penutup Kanopi, Talang non Metal",
+      "lv3": "Atap Polycarbonate & Solarflat"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Atap, Penutup Kanopi, Talang non Metal",
+      "lv3": "Atap UPVC & Aksesoris"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Atap, Penutup Kanopi, Talang non Metal",
+      "lv3": "Genteng Beton"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Atap, Penutup Kanopi, Talang non Metal",
+      "lv3": "Genteng Keramik"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Atap, Penutup Kanopi, Talang non Metal",
+      "lv3": "Insulation/Peredam"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Atap, Penutup Kanopi, Talang non Metal",
+      "lv3": "Nok Genteng"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Atap, Penutup Kanopi, Talang non Metal",
+      "lv3": "Talang & Aksesoris"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Bata, Glassblock, Roster, Paving",
+      "lv3": "Bata Merah"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Bata, Glassblock, Roster, Paving",
+      "lv3": "Bata Ringan & Panel AAC"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Bata, Glassblock, Roster, Paving",
+      "lv3": "Bata Tempel Ekspos"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Bata, Glassblock, Roster, Paving",
+      "lv3": "Batako"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Bata, Glassblock, Roster, Paving",
+      "lv3": "Buis Beton"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Bata, Glassblock, Roster, Paving",
+      "lv3": "Glassblock"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Bata, Glassblock, Roster, Paving",
+      "lv3": "Kanstin"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Bata, Glassblock, Roster, Paving",
+      "lv3": "Paving Block"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Bata, Glassblock, Roster, Paving",
+      "lv3": "Roster"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Bata, Glassblock, Roster, Paving",
+      "lv3": "U-Ditch & Cover"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Besi Beton",
+      "lv3": "Besi Beton Ukuran <=10"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Besi Beton",
+      "lv3": "Besi Beton Ukuran >=12"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Besi Beton",
+      "lv3": "Wiremesh"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Besi Hollow",
+      "lv3": "Aksesoris Logam"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Besi Hollow",
+      "lv3": "Baja Profil (IWF/H-Beam)"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Besi Hollow",
+      "lv3": "Baja Ringan"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Besi Hollow",
+      "lv3": "Besi Pipa"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Besi Hollow",
+      "lv3": "Bondek"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Besi Hollow",
+      "lv3": "Genteng & Seng Metal"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Besi Hollow",
+      "lv3": "Hollow Galvanis"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Besi Hollow",
+      "lv3": "Hollow Hitam"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Besi Hollow",
+      "lv3": "Plat Besi & Bordes"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Besi Hollow",
+      "lv3": "Ram & Kawat"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Besi Hollow",
+      "lv3": "Spandek"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Besi Hollow",
+      "lv3": "Talang & Flashing"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Cat dan waterproofing",
+      "lv3": "Cat Batu"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Cat dan waterproofing",
+      "lv3": "Cat Duco"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Cat dan waterproofing",
+      "lv3": "Cat Eksterior"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Cat dan waterproofing",
+      "lv3": "Cat Interior"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Cat dan waterproofing",
+      "lv3": "Cat Kayu/Fibercement"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Cat dan waterproofing",
+      "lv3": "Cat Mockup"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Cat dan waterproofing",
+      "lv3": "Cat Plafon"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Cat dan waterproofing",
+      "lv3": "Cat Semen Ekspos (Gamma)"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Cat dan waterproofing",
+      "lv3": "Plamir & Sealer"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Cat dan waterproofing",
+      "lv3": "Waterproofing"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Elektrikal",
+      "lv3": "Aksesoris & Sensor Listrik"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Elektrikal",
+      "lv3": "Kabel & Aksesoris Grounding/Petir"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Elektrikal",
+      "lv3": "Kabel Data & TV"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Elektrikal",
+      "lv3": "Kabel NYM/NYY"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Elektrikal",
+      "lv3": "MCB & Panel"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Elektrikal",
+      "lv3": "Pipa Conduit & Aksesoris"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Elektrikal",
+      "lv3": "Stopkontak & Saklar"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Elektronik",
+      "lv3": "AC"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Elektronik",
+      "lv3": "Lainnya (Smart Lock)"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Elektronik",
+      "lv3": "Peralatan Dapur"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Elektronik",
+      "lv3": "Pompa Air"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Elektronik",
+      "lv3": "Ventilasi (Exhaust/Ceiling Fan)"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Elektronik",
+      "lv3": "Water Heater"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Gypsum dan aksesoris Plafon",
+      "lv3": "Aksesoris & Finishing Plafon"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Gypsum dan aksesoris Plafon",
+      "lv3": "List & Profil Plafon"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Gypsum dan aksesoris Plafon",
+      "lv3": "Papan GRC"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Gypsum dan aksesoris Plafon",
+      "lv3": "Papan Gypsum"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Gypsum dan aksesoris Plafon",
+      "lv3": "Rangka Plafon (Hollow Galvalum)"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Interior",
+      "lv3": "3D Wall Panel"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Interior",
+      "lv3": "Dekorasi Hijau"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Interior",
+      "lv3": "Panel Custom (MDF/Duco)"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Interior",
+      "lv3": "Penutup Jendela & Tirai"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Kayu Olahan dan HPL",
+      "lv3": "HPL"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Kayu Olahan dan HPL",
+      "lv3": "Kertasive"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Kayu Olahan dan HPL",
+      "lv3": "MDF"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Kayu Olahan dan HPL",
+      "lv3": "Melaminto"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Kayu Olahan dan HPL",
+      "lv3": "Multipleks Meranti"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Kayu Solid, Bambu, Kayu sintetis",
+      "lv3": "Bambu"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Kayu Solid, Bambu, Kayu sintetis",
+      "lv3": "Fibercement Dinding"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Kayu Solid, Bambu, Kayu sintetis",
+      "lv3": "Fibercement Lantai & Tangga"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Kayu Solid, Bambu, Kayu sintetis",
+      "lv3": "Handrail Fibercement"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Kayu Solid, Bambu, Kayu sintetis",
+      "lv3": "Handrail Kayu"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Kayu Solid, Bambu, Kayu sintetis",
+      "lv3": "Kayu Alba"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Kayu Solid, Bambu, Kayu sintetis",
+      "lv3": "Kayu Meranti/Borneo"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Kayu Solid, Bambu, Kayu sintetis",
+      "lv3": "Listplank GRC/Fibercement"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Kayu Solid, Bambu, Kayu sintetis",
+      "lv3": "WPC"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Keramik, Granit, vinyl, Wallpaper",
+      "lv3": "Keramik/HT Dinding"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Keramik, Granit, vinyl, Wallpaper",
+      "lv3": "Keramik/HT Lantai"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Keramik, Granit, vinyl, Wallpaper",
+      "lv3": "Plint"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Keramik, Granit, vinyl, Wallpaper",
+      "lv3": "Stepnosing"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Keramik, Granit, vinyl, Wallpaper",
+      "lv3": "Vinyl"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Keramik, Granit, vinyl, Wallpaper",
+      "lv3": "Wallpaper"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Kusen Jendela Pintu dan aksesorisnya",
+      "lv3": "Aksesoris Kusen/Jendela"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Kusen Jendela Pintu dan aksesorisnya",
+      "lv3": "Engsel & Aksesoris Pintu"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Kusen Jendela Pintu dan aksesorisnya",
+      "lv3": "Handel & Kunci"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Kusen Jendela Pintu dan aksesorisnya",
+      "lv3": "Kusen & Jendela Kayu"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Kusen Jendela Pintu dan aksesorisnya",
+      "lv3": "Pintu Kayu Engineering"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Kusen Jendela Pintu dan aksesorisnya",
+      "lv3": "Pintu Kayu Solid"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Kusen Jendela Pintu dan aksesorisnya",
+      "lv3": "Pintu Metal (Galvalume)"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Kusen Jendela Pintu dan aksesorisnya",
+      "lv3": "Pintu Pabrikan (Namo/Fortebello/Deco)"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Kusen Jendela Pintu dan aksesorisnya",
+      "lv3": "Pintu UPVC/PVC"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Lampu",
+      "lv3": "Bohlam"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Lampu",
+      "lv3": "Downlight Panel"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Lampu",
+      "lv3": "Fitting"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Lampu",
+      "lv3": "Lampu Baret"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Lampu",
+      "lv3": "Lampu Dekoratif"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Lampu",
+      "lv3": "Lampu Outdoor"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Lampu",
+      "lv3": "Lampu TL/Tube"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Lampu",
+      "lv3": "LED Strip & Travo"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Material dan Alat pendukung",
+      "lv3": "Aksesoris & Perlengkapan Lain"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Material dan Alat pendukung",
+      "lv3": "Alat Cat"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Material dan Alat pendukung",
+      "lv3": "Alat Plester & Keramik"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Material dan Alat pendukung",
+      "lv3": "Alat Tangan"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Material dan Alat pendukung",
+      "lv3": "Alat Ukur & Marking"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Material dan Alat pendukung",
+      "lv3": "Bahan Bantu Habis Pakai"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Material dan Alat pendukung",
+      "lv3": "Lem & Sealant"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Material dan Alat pendukung",
+      "lv3": "Mata Potong & Abrasif"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Material dan Alat pendukung",
+      "lv3": "Paku, Skrup & Baut"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Material dan Alat pendukung",
+      "lv3": "Plastik & Terpal"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Pasir Batu",
+      "lv3": "Batu Alam Hias"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Pasir Batu",
+      "lv3": "Batu Kali"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Pasir Batu",
+      "lv3": "Batu Koral"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Pasir Batu",
+      "lv3": "Batu Split & Agregat"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Pasir Batu",
+      "lv3": "Beton Readymix"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Pasir Batu",
+      "lv3": "Pasir & Urugan"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Plumbing",
+      "lv3": "Drainase (Floordrain/Roofdrain)"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Plumbing",
+      "lv3": "Keran & Stop Kran"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Plumbing",
+      "lv3": "Pengolahan Limbah"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Plumbing",
+      "lv3": "Pipa Air Bersih (1/2\"-1\")"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Plumbing",
+      "lv3": "Pipa Air Kotor (2\"-4\")"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Plumbing",
+      "lv3": "Pipa Air Panas (PEX)"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Plumbing",
+      "lv3": "Pipa Fleksibel & Stopkran"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Plumbing",
+      "lv3": "Sambungan Air Bersih"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Plumbing",
+      "lv3": "Sambungan Air Kotor"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Plumbing",
+      "lv3": "Tandon Air & Aksesoris"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Sanitair",
+      "lv3": "Aksesoris KM"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Sanitair",
+      "lv3": "Bathtub"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Sanitair",
+      "lv3": "Jetwasher"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Sanitair",
+      "lv3": "Keran Shower/Mixer"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Sanitair",
+      "lv3": "Keran Wastafel"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Sanitair",
+      "lv3": "Kloset Duduk"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Sanitair",
+      "lv3": "Kloset Jongkok"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Sanitair",
+      "lv3": "Shower"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Sanitair",
+      "lv3": "Wastafel"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Semen dan Mortar",
+      "lv3": "Aditif"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Semen dan Mortar",
+      "lv3": "Lem & Perekat Beton"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Semen dan Mortar",
+      "lv3": "Mortar Acian & Skimcoat"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Semen dan Mortar",
+      "lv3": "Mortar Nat & Floor Hardener"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Semen dan Mortar",
+      "lv3": "Mortar Perekat Bata"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Semen dan Mortar",
+      "lv3": "Mortar Perekat Keramik"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Semen dan Mortar",
+      "lv3": "Mortar Plaster & Render"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Semen dan Mortar",
+      "lv3": "Mortar Screed"
+    },
+    {
+      "lv1": "MATERIAL",
+      "lv2": "Semen dan Mortar",
+      "lv3": "Semen"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Atap dan rangka",
+      "lv3": "Rangka + Penutup Atap"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Atap dan rangka",
+      "lv3": "Rangka Baja Ringan (saja)"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Fibercement",
+      "lv3": "Bidang/Lantai"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Fibercement",
+      "lv3": "Handrail"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Fibercement",
+      "lv3": "Trap Tangga"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Furniture dan Pintu Kayu olahan",
+      "lv3": "Aksesoris"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Furniture dan Pintu Kayu olahan",
+      "lv3": "Dipan"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Furniture dan Pintu Kayu olahan",
+      "lv3": "Kitchenset"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Furniture dan Pintu Kayu olahan",
+      "lv3": "Pintu Kayu Olahan"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Furniture dan Pintu Kayu olahan",
+      "lv3": "Wardrobe & Lemari"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Gypsum",
+      "lv3": "Partisi Gypsum"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Gypsum",
+      "lv3": "Plafon Gypsum"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Kusen pintu jendela alumunium dan upvc",
+      "lv3": "Kaca & Aksesoris"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Kusen pintu jendela alumunium dan upvc",
+      "lv3": "Kusen & Daun Alumunium"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Kusen pintu jendela alumunium dan upvc",
+      "lv3": "UPVC Kusen & Jendela"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Kusen pintu jendela alumunium dan upvc",
+      "lv3": "UPVC Pintu & Aksesoris"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Lainnya",
+      "lv3": "3D Wall Panel & Panel Custom"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Lainnya",
+      "lv3": "Baja Struktur"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Lainnya",
+      "lv3": "Instalasi AC"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Lainnya",
+      "lv3": "Jasa Umum"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Lainnya",
+      "lv3": "Tabletop & Sink"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Lainnya",
+      "lv3": "Ventilasi & Kasa Nyamuk"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Las Besi",
+      "lv3": "Kanopi & Atap Besi"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Las Besi",
+      "lv3": "Pintu Besi"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Las Besi",
+      "lv3": "Railing, Pagar & Teralis"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Las Besi",
+      "lv3": "Struktur & Lainnya"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Las Besi",
+      "lv3": "Tangga Besi"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Pengecatan",
+      "lv3": "Cat Kusen/Handrail"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Pengecatan",
+      "lv3": "Cat Pintu"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Pengecatan",
+      "lv3": "Pengerokan Cat Lama"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Penutup Jendela",
+      "lv3": "Blinds"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Penutup Jendela",
+      "lv3": "Gorden & Vitrase"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Penutup Jendela",
+      "lv3": "Kaca Film"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Penutup Jendela",
+      "lv3": "Rel Gorden"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Taman",
+      "lv3": "Pohon & Tanaman Hias"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Taman",
+      "lv3": "Pot & Aksesoris"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Taman",
+      "lv3": "Tanah & Rumput"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Taman",
+      "lv3": "Tanaman Rambat & Menjuntai"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Vinyl",
+      "lv3": "Lantai Vinyl"
+    },
+    {
+      "lv1": "SUBKON PM",
+      "lv2": "Vinyl",
+      "lv3": "Plint & Stepnosing"
+    },
+    {
+      "lv1": "SUBKON-PURLOG",
+      "lv2": "Akomodasi & transport",
+      "lv3": "Akomodasi"
+    },
+    {
+      "lv1": "SUBKON-PURLOG",
+      "lv2": "Akomodasi & transport",
+      "lv3": "Pembuangan"
+    },
+    {
+      "lv1": "SUBKON-PURLOG",
+      "lv2": "Akomodasi & transport",
+      "lv3": "Transport & Pengiriman"
+    },
+    {
+      "lv1": "SUBKON-PURLOG",
+      "lv2": "PLN",
+      "lv3": "Instalasi Kwh Baru"
+    },
+    {
+      "lv1": "SUBKON-PURLOG",
+      "lv2": "PLN",
+      "lv3": "Pemindahan Kwh"
+    },
+    {
+      "lv1": "SUBKON-PURLOG",
+      "lv2": "PLN",
+      "lv3": "Token Listrik"
+    },
+    {
+      "lv1": "SUBKON-PURLOG",
+      "lv2": "Sumur",
+      "lv3": "Sumur Submersible"
+    },
+    {
+      "lv1": "UPAH",
+      "lv2": "Cat Besi Existing",
+      "lv3": null
+    },
+    {
+      "lv1": "UPAH",
+      "lv2": "Kanopi",
+      "lv3": null
+    },
+    {
+      "lv1": "UPAH",
+      "lv2": "Kusen/Pintu Alumunium-UPVC-PVC",
+      "lv3": null
+    },
+    {
+      "lv1": "UPAH",
+      "lv2": "Pagar & Pintu Besi",
+      "lv3": null
+    },
+    {
+      "lv1": "UPAH",
+      "lv2": "Railing & Handrail",
+      "lv3": null
+    },
+    {
+      "lv1": "UPAH",
+      "lv2": "Upah Sipil",
+      "lv3": null
+    },
+    {
+      "lv1": "UPAH",
+      "lv2": "Upah Tenaga Furniture",
+      "lv3": null
+    },
+    {
+      "lv1": "UPAH",
+      "lv2": "Upah Tenaga Harian",
+      "lv3": null
+    }
+  ]
+}
