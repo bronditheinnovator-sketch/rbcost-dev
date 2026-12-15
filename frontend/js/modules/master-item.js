@@ -1,0 +1,189 @@
+import { esc, showNotice } from '../shared.js';
+
+const SOURCE_CATEGORY_LABELS = { 'SUBKON-PM': 'SUBKON PM', 'SUBKON-PURLOG': 'SUBKON-PURLOG' };
+
+function normalize(value) {
+  return String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/^[a-z]\.\s*/i, '').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+function normalizeHeader(value) {
+  return String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+}
+function parseNumber(value) {
+  if (value === null || value === undefined || value === '') return null;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  let raw = String(value).trim().replace(/[^0-9,.-]/g, '');
+  if (!raw) return null;
+  if (raw.includes('.') && raw.includes(',')) raw = raw.replace(/\./g, '').replace(',', '.');
+  else if (raw.includes(',')) raw = /,\d{3}$/.test(raw) ? raw.replace(/,/g, '') : raw.replace(',', '.');
+  else if ((raw.match(/\./g) || []).length > 1) raw = raw.replace(/\./g, '');
+  const result = Number(raw);
+  return Number.isFinite(result) ? result : null;
+}
+function currency(value) {
+  return value === null || value === undefined ? '—' : 'Rp ' + Math.round(value).toLocaleString('id-ID');
+}
+function sourceGroupKey(row) {
+  return [row.raw_lv1, row.raw_lv2, row.raw_lv3].map(value => String(value || '').trim()).join('¦');
+}
+function canonicalLv1(raw) {
+  const value = String(raw || '').trim();
+  return SOURCE_CATEGORY_LABELS[value.toUpperCase()] || (['MATERIAL', 'UPAH'].includes(value.toUpperCase()) ? value.toUpperCase() : value);
+}
+function suggestMapping(group, taxonomy) {
+  const lv1 = canonicalLv1(group.raw_lv1);
+  const lv2 = String(group.raw_lv2 || '').replace(/^[A-Z]\.\s*/i, '').trim();
+  const match = taxonomy.find(path => path.lv1 === lv1 && normalize(path.lv2) === normalize(lv2));
+  return match ? { lv1: match.lv1, lv2: match.lv2 } : null;
+}
+function parseWorkbookRows(workbook) {
+  const sheet = workbook.Sheets.Raw;
+  if (!sheet) throw new Error('Sheet "Raw" tidak ditemukan. Pilih workbook database item operasional.');
+  const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: null, raw: true });
+  const headerIndex = rows.findIndex(row => {
+    const h = row.map(normalizeHeader);
+    return h.includes('rawcategory1') && h.includes('rawcategory2') && h.includes('rawbaseqtyuom') && h.some(x => x.startsWith('nama'));
+  });
+  if (headerIndex < 0) throw new Error('Header sheet Raw tidak dikenali. Pastikan file memakai format database item RUMAH/KOST.');
+  const headers = rows[headerIndex].map(normalizeHeader);
+  const find = (...names) => headers.findIndex(h => names.includes(h));
+  const ix = {
+    kode: find('kode'), lv1: find('rawcategory1'), lv2: find('rawcategory2'), lv3: find('rawcategory3'),
+    nama: headers.findIndex(h => h.startsWith('nama')),
+    auxQty: find('auxqty'), auxUom: find('rawauxqtyuom'), conversion: find('rawneededinauxqty'),
+    baseUom: find('rawbaseqtyuom'), planned: find('rencanarawcostbaseqty'), input: find('inputharga'), actual: find('aktualrawcostbaseqty')
+  };
+  const get = (row, key) => ix[key] < 0 ? null : row[ix[key]];
+  const items = [], skipped = [];
+  for (let i = headerIndex + 1; i < rows.length; i += 1) {
+    const row = rows[i], name = String(get(row, 'nama') ?? '').trim(), baseUom = String(get(row, 'baseUom') ?? '').trim();
+    if (!name || !baseUom) {
+      if (name && !baseUom) skipped.push({ row: i + 1, name });
+      continue;
+    }
+    const auxUom = String(get(row, 'auxUom') ?? '').trim(), conversion = parseNumber(get(row, 'conversion'));
+    const item = {
+      source_row: i + 1, kode: String(get(row, 'kode') ?? '').trim(),
+      raw_lv1: String(get(row, 'lv1') ?? '').trim(), raw_lv2: String(get(row, 'lv2') ?? '').trim(),
+      raw_lv3: String(get(row, 'lv3') ?? '').trim(), nama: name,
+      aux_qty: parseNumber(get(row, 'auxQty')), aux_uom: auxUom, qty_per_aux: conversion,
+      base_uom: baseUom, planned_price: parseNumber(get(row, 'planned')),
+      input_price: parseNumber(get(row, 'input')), actual_price: parseNumber(get(row, 'actual')), issues: []
+    };
+    if (!item.raw_lv1 || !item.raw_lv2) item.issues.push('Kategori sumber kosong');
+    if (auxUom && (!conversion || conversion <= 0)) item.issues.push('Konversi satuan tidak valid');
+    if (!item.kode) item.issues.push('Kode sumber kosong');
+    items.push(item);
+  }
+  const counts = new Map();
+  items.filter(item => item.kode).forEach(item => counts.set(item.kode.toLowerCase(), (counts.get(item.kode.toLowerCase()) || 0) + 1));
+  items.forEach(item => { if (item.kode && counts.get(item.kode.toLowerCase()) > 1) item.issues.push('Kode sumber duplikat'); });
+  return { items, skipped };
+}
+function buildGroups(items, taxonomy) {
+  const map = new Map();
+  for (const item of items) {
+    const key = sourceGroupKey(item);
+    if (!map.has(key)) map.set(key, { key, raw_lv1: item.raw_lv1, raw_lv2: item.raw_lv2, raw_lv3: item.raw_lv3, count: 0 });
+    map.get(key).count += 1;
+  }
+  return [...map.values()].map(group => ({ ...group, suggested: suggestMapping(group, taxonomy) }))
+    .sort((a,b) => String(a.raw_lv1).localeCompare(String(b.raw_lv1),'id') || String(a.raw_lv2).localeCompare(String(b.raw_lv2),'id') || String(a.raw_lv3).localeCompare(String(b.raw_lv3),'id'));
+}
+
+export function renderMasterItem(state) {
+  if (!state.profile?.is_admin) return '<div class="eyebrow">Master Item</div><h1>Akses Admin diperlukan</h1><section class="box"><p>Akun ini tidak memiliki hak untuk mengelola Master Item.</p></section>';
+  return `
+    <div class="eyebrow">Master Data · Admin</div>
+    <h1>Master Item</h1>
+    <p class="sub">Kelola katalog item dan siapkan konversi database operasional Excel ke struktur RBCost.</p>
+    <section class="box master-source-box">
+      <div class="master-step-heading"><span>01</span><div><h2>Ambil database operasional</h2><p>RUMAH menjadi baseline parser; KOST digunakan sebagai file pembanding.</p></div></div>
+      <div class="master-source-controls">
+        <label class="project-field" for="masterItemSource"><span>Jenis database</span><select id="masterItemSource"><option value="RUMAH">RUMAH · baseline parser</option><option value="KOST">KOST · validation dataset</option></select></label>
+        <label class="project-field" for="masterItemFile"><span>File Excel (.xlsx)</span><input id="masterItemFile" type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"></label>
+      </div>
+      <p class="project-form-help">Parser hanya membaca sheet <code>Raw</code>. Sheet RAB, FG, AHS, dan laporan lain tidak diproses.</p>
+      <div id="masterItemStatus" class="master-import-status" aria-live="polite">Belum ada file dipilih.</div>
+    </section>
+    <section class="box master-analysis-box" id="masterItemAnalysis" hidden>
+      <div class="master-step-heading"><span>02</span><div><h2>Hasil pembacaan</h2><p>Data dipisahkan menjadi identitas item, satuan, konversi, dan referensi harga.</p></div></div>
+      <div class="master-item-stats" id="masterItemStats"></div>
+      <div class="master-item-note"><strong>Struktur satuan terdeteksi</strong><p>Satuan dasar berasal dari <code>Raw-baseQTY-UOM</code>. Satuan alternatif berasal dari <code>Raw-auxQTY-UOM</code>, dengan faktor konversi dari <code>RawNeededinAuxQty</code>. Harga Rencana, Input Harga, dan Aktual tetap terpisah.</p></div>
+      <div class="master-step-heading master-step-heading-spaced"><span>03</span><div><h2>Mapping kategori sumber</h2><p>Setiap kombinasi kategori Excel perlu dipasangkan ke LV1/LV2 Mekari. Saran otomatis belum dianggap disetujui.</p></div></div>
+      <div class="master-mapping-toolbar"><span id="masterMappingProgress">0 kategori dipetakan</span><button type="button" class="button secondary" id="masterAcceptSuggestions">Konfirmasi semua saran yang cocok</button></div>
+      <div class="project-table-wrap master-mapping-wrap"><table class="project-table master-mapping-table"><thead><tr><th>Kategori sumber Excel</th><th>Item</th><th>Tujuan LV1 / LV2 Mekari</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="masterMappingRows"></tbody></table></div>
+      <div class="master-step-heading master-step-heading-spaced"><span>04</span><div><h2>Preview item</h2><p>Contoh hasil ekstraksi. Belum ada data yang ditulis ke database.</p></div></div>
+      <div class="project-table-wrap master-item-preview-wrap"><table class="project-table master-item-preview-table"><thead><tr><th>Baris</th><th>Kode / Nama item</th><th>Kategori sumber</th><th>Satuan dasar</th><th>Satuan alternatif / konversi</th><th>Harga rencana</th><th>Harga input</th><th>Harga aktual</th><th>Catatan</th></tr></thead><tbody id="masterItemPreviewRows"></tbody></table></div>
+      <p class="project-form-help" id="masterItemPreviewFootnote"></p>
+      <div class="master-import-actions"><button type="button" class="button secondary" id="masterItemReset">Hapus hasil pembacaan</button></div>
+      <p class="master-import-status master-import-status-warning">Import database belum diaktifkan. Mapping LV3 per item dan kode item kosong perlu diselesaikan sebelum data boleh masuk ke database.</p>
+    </section>`;
+}
+
+export function bindMasterItem(state) {
+  if (!state.profile?.is_admin) return;
+  const fileInput = document.getElementById('masterItemFile'), sourceSelect = document.getElementById('masterItemSource');
+  const status = document.getElementById('masterItemStatus'), analysis = document.getElementById('masterItemAnalysis');
+  const stats = document.getElementById('masterItemStats'), mappingRows = document.getElementById('masterMappingRows');
+  const mappingProgress = document.getElementById('masterMappingProgress'), previewRows = document.getElementById('masterItemPreviewRows');
+  const footnote = document.getElementById('masterItemPreviewFootnote');
+  let taxonomy = [], items = [], groups = [];
+  const confirmed = new Map();
+
+  async function loadTaxonomy() {
+    const response = await fetch('./data/mekari-taxonomy.json', { cache: 'no-cache' });
+    if (!response.ok) throw new Error('Referensi kategori Mekari tidak dapat dimuat.');
+    const data = await response.json(); taxonomy = Array.isArray(data.paths) ? data.paths : [];
+  }
+  function renderMappings() {
+    const paths = [...new Map(taxonomy.filter(p => p.lv2).map(p => [p.lv1 + '¦' + p.lv2, {lv1:p.lv1,lv2:p.lv2}])).values()]
+      .sort((a,b) => a.lv1.localeCompare(b.lv1,'id') || a.lv2.localeCompare(b.lv2,'id'));
+    mappingRows.innerHTML = groups.map(group => {
+      const saved = confirmed.get(group.key), suggestedKey = group.suggested ? group.suggested.lv1 + '¦' + group.suggested.lv2 : '';
+      const current = saved ? saved.lv1 + '¦' + saved.lv2 : suggestedKey;
+      const options = ['<option value="">Pilih kategori Mekari...</option>', ...paths.map(p => {
+        const value=p.lv1+'¦'+p.lv2;
+        return '<option value="'+esc(value)+'"'+(value===current?' selected':'')+'>'+esc(p.lv1+' › '+p.lv2)+'</option>';
+      })].join('');
+      const label=[group.raw_lv1,group.raw_lv2,group.raw_lv3].filter(Boolean).join(' › ');
+      return `<tr><td><strong>${esc(label || '(kategori kosong)')}</strong><small>${group.suggested ? 'Saran: '+esc(group.suggested.lv1+' › '+group.suggested.lv2) : 'Tidak ada kecocokan otomatis'}</small></td><td>${group.count.toLocaleString('id-ID')}</td><td><select class="master-map-select" aria-label="Kategori tujuan">${options}</select></td><td>${confirmed.has(group.key)?'<span class="tag closed">Dikonfirmasi</span>':'<span class="tag wait">Belum dikonfirmasi</span>'}</td><td><button type="button" class="button secondary master-map-confirm" data-group-key="${esc(group.key)}">${confirmed.has(group.key)?'Ubah':'Konfirmasi'}</button></td></tr>`;
+    }).join('');
+    mappingProgress.textContent=confirmed.size+' dari '+groups.length+' kombinasi kategori dikonfirmasi';
+  }
+  function renderPreview(skippedCount=0) {
+    const codeMissing=items.filter(i=>!i.kode).length, withAlt=items.filter(i=>i.aux_uom).length, issueCount=items.filter(i=>i.issues.length).length;
+    stats.innerHTML=[['Item terbaca',items.length],['Kategori sumber',groups.length],['Satuan alternatif',withAlt],['Kode kosong',codeMissing],['Perlu pemeriksaan',issueCount]]
+      .map(([label,value])=>'<div><span>'+esc(label)+'</span><strong>'+Number(value).toLocaleString('id-ID')+'</strong></div>').join('');
+    previewRows.innerHTML=items.slice(0,100).map(item=>{
+      const category=[item.raw_lv1,item.raw_lv2,item.raw_lv3].filter(Boolean).join(' › ');
+      const unit=item.aux_uom?esc(item.aux_uom)+' = '+(item.qty_per_aux??'—')+' '+esc(item.base_uom):'—';
+      return `<tr class="${item.issues.length?'master-row-invalid':''}"><td>${item.source_row}</td><td><strong>${esc(item.kode||'Kode belum tersedia')}</strong><small>${esc(item.nama)}</small></td><td>${esc(category)}</td><td>${esc(item.base_uom)}</td><td>${unit}</td><td>${currency(item.planned_price)}</td><td>${currency(item.input_price)}</td><td>${currency(item.actual_price)}</td><td>${item.issues.length?'<span class="tag rejected">'+esc(item.issues.join('; '))+'</span>':'—'}</td></tr>`;
+    }).join('');
+    footnote.textContent=(items.length>100?'Menampilkan 100 dari '+items.length.toLocaleString('id-ID')+' item. ':'')+items.length+' item terbaca.'+(skippedCount?' '+skippedCount+' baris bernama dilewati karena satuan dasar kosong.':'');
+    status.textContent='Berhasil membaca '+sourceSelect.value+': '+items.length.toLocaleString('id-ID')+' item dari sheet Raw.';
+    analysis.hidden=false; renderMappings();
+  }
+  function reset() { items=[]; groups=[]; confirmed.clear(); fileInput.value=''; analysis.hidden=true; status.textContent='Belum ada file dipilih.'; }
+  fileInput?.addEventListener('change',async()=>{
+    const file=fileInput.files?.[0]; if(!file)return;
+    if(!window.XLSX){status.textContent='Library pembaca Excel belum termuat. Muat ulang halaman.';return;}
+    status.textContent='Membaca workbook...';
+    try {
+      const workbook=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});
+      const parsed=parseWorkbookRows(workbook); items=parsed.items; groups=buildGroups(items,taxonomy); confirmed.clear(); renderPreview(parsed.skipped.length);
+    } catch(error) { reset(); status.textContent=error?.message||'Workbook gagal dibaca.'; showNotice(status.textContent); }
+  });
+  mappingRows?.addEventListener('click',event=>{
+    const button=event.target.closest('.master-map-confirm'); if(!button)return;
+    const group=groups.find(g=>g.key===button.dataset.groupKey), select=button.closest('tr')?.querySelector('.master-map-select');
+    if(!group||!select?.value){showNotice('Pilih kategori LV1 dan LV2 Mekari terlebih dahulu.');return;}
+    const [lv1,lv2]=select.value.split('¦'); confirmed.set(group.key,{lv1,lv2}); renderMappings();
+  });
+  document.getElementById('masterAcceptSuggestions')?.addEventListener('click',()=>{
+    let count=0; for(const group of groups)if(group.suggested&&!confirmed.has(group.key)){confirmed.set(group.key,group.suggested);count++;}
+    renderMappings(); showNotice(count?count+' saran kategori dikonfirmasi.':'Tidak ada saran baru yang dapat dikonfirmasi.');
+  });
+  document.getElementById('masterItemReset')?.addEventListener('click',reset);
+  loadTaxonomy().catch(error=>{status.textContent=error?.message||'Referensi kategori gagal dimuat.';showNotice(status.textContent);});
+}
