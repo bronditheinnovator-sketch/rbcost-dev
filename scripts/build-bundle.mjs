@@ -23,6 +23,7 @@ const BUNDLE_ORDER = [
   'frontend/js/modules/budgeting.js',
   'frontend/js/modules/kalkulator.js',
   'frontend/js/modules/admin-master.js',
+  'frontend/js/modules/master-item.js',
   'frontend/js/app.js'
 ];
 
@@ -60,6 +61,15 @@ if (finalHtml.includes('type="module" src="./js/app.js"')) {
 mkdirSync(DIST, { recursive: true });
 const outFile = resolve(DIST, 'index.html');
 writeFileSync(outFile, finalHtml, 'utf8');
+
+// Keep the versioned Mekari category reference beside the generated static page.
+const dataDir = resolve(DIST, 'data');
+mkdirSync(dataDir, { recursive: true });
+writeFileSync(
+  resolve(dataDir, 'mekari-taxonomy.json'),
+  readFileSync(resolve(FRONTEND, 'data/mekari-taxonomy.json'), 'utf8'),
+  'utf8'
+);
 
 const sha256 = createHash('sha256').update(finalHtml, 'utf8').digest('hex');
 console.log(`Static asset selesai: ${outFile}`);
