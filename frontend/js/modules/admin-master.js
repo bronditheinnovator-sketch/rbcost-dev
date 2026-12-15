@@ -82,15 +82,15 @@ function normalizeProductCsv(rows) {
     const activeRaw = get('aktif').toLowerCase();
     const row = {
       kode: get('kode'), nama: get('nama'), satuan: get('satuan'),
-      kelompok: get('kelompok'), subkelompok: get('subkelompok'),
+      kelompok: get('kelompok'), subkelompok: indexes.subkelompok < 0 ? null : get('subkelompok'),
       jenis_item: rawType, harga_referensi: price,
-      aktif: !['false', '0', 'tidak', 'nonaktif', 'inactive'].includes(activeRaw),
-      sumber_id: get('sumber_id'), _line: index + 2
+      aktif: indexes.aktif < 0 ? null : !['false', '0', 'tidak', 'nonaktif', 'inactive'].includes(activeRaw),
+      sumber_id: indexes.sumber_id < 0 ? null : get('sumber_id'), _line: index + 2
     };
     row.jenis_item = inferProductType(row);
     const errors = [];
     for (const key of ['kode', 'nama', 'satuan', 'kelompok']) if (!row[key]) errors.push(key + ' wajib diisi');
-    if (!Number.isFinite(price) || price < 0) errors.push('harga referensi tidak valid');
+    if (price !== null && (!Number.isFinite(price) || price < 0)) errors.push('harga referensi tidak valid');
     if (rawType && !PRODUCT_TYPES.has(rawType.toLowerCase().replace(/[ -]+/g, '_'))) errors.push('jenis_item tidak valid');
     row._errors = errors;
     return row;
@@ -450,7 +450,7 @@ export function bindAdminMaster(state) {
     importPreview.innerHTML = `
       <div class="master-preview-summary"><strong>${finalValid.length} item siap diimpor</strong><span>${stagedProducts.length - finalValid.length} baris dilewati karena validasi</span></div>
       <div class="project-table-wrap"><table class="project-table"><thead><tr><th>Baris</th><th>Kode / Nama</th><th>Kelompok</th><th>Jenis</th><th>Satuan</th><th>Harga</th><th>Validasi</th></tr></thead><tbody>
-      ${stagedProducts.slice(0, 100).map(item => `<tr class="${item._errors.length ? 'master-row-invalid' : ''}"><td>${item._line}</td><td><strong>${esc(item.kode || '-')}</strong><small>${esc(item.nama || '-')}</small></td><td>${esc(item.kelompok || '-') }<small>${esc(item.subkelompok || '')}</small></td><td>${esc(item.jenis_item)}</td><td>${esc(item.satuan || '-')}</td><td>${Number.isFinite(item.harga_referensi) ? 'Rp ' + Math.round(item.harga_referensi).toLocaleString('id-ID') : '-'}</td><td>${item._errors.length ? '<span class="tag rejected">' + esc(item._errors.join(', ')) + '</span>' : '<span class="tag closed">Valid</span>'}</td></tr>`).join('')}
+      ${stagedProducts.slice(0, 100).map(item => `<tr class="${item._errors.length ? 'master-row-invalid' : ''}"><td>${item._line}</td><td><strong>${esc(item.kode || '-')}</strong><small>${esc(item.nama || '-')}</small></td><td>${esc(item.kelompok || '-') }<small>${esc(item.subkelompok || '')}</small></td><td>${esc(item.jenis_item)}</td><td>${esc(item.satuan || '-')}</td><td>${item.harga_referensi !== null && Number.isFinite(item.harga_referensi) ? 'Rp ' + Math.round(item.harga_referensi).toLocaleString('id-ID') : '-'}</td><td>${item._errors.length ? '<span class="tag rejected">' + esc(item._errors.join(', ')) + '</span>' : '<span class="tag closed">Valid</span>'}</td></tr>`).join('')}
       </tbody></table></div>${stagedProducts.length > 100 ? '<p class="project-form-help">Preview menampilkan 100 baris pertama.</p>' : ''}
     `;
     importPreview.hidden = false;
