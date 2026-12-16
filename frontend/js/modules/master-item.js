@@ -1,4 +1,5 @@
 import { esc, showNotice } from '../shared.js';
+import { RBC_RPC } from '../api/rbcost-rpc.js';
 
 const SOURCE_CATEGORY_LABELS = { 'SUBKON-PM': 'SUBKON PM', 'SUBKON-PURLOG': 'SUBKON-PURLOG' };
 
@@ -98,12 +99,125 @@ function buildGroups(items, taxonomy) {
     .sort((a,b) => String(a.raw_lv1).localeCompare(String(b.raw_lv1),'id') || String(a.raw_lv2).localeCompare(String(b.raw_lv2),'id') || String(a.raw_lv3).localeCompare(String(b.raw_lv3),'id'));
 }
 
+
+function renderCatalogRows(items) {
+  if (!items.length) {
+    return '<tr><td colspan="9">Tidak ada item yang cocok.</td></tr>';
+  }
+
+  return items.map(item => {
+    const mekariId = String(item.mekari_item_id || '').trim();
+    const mekariCode = String(item.mekari_kode_produk || '').trim();
+    const mekariName = String(item.mekari_nama_produk || '').trim();
+    const mekariCategory = [
+      item.mekari_lv1, item.mekari_lv2, item.mekari_lv3
+    ].filter(Boolean).join(' › ');
+
+    return `
+      <tr>
+        <td>
+          <strong>${esc(item.kode || '—')}</strong>
+          <small>${esc(item.nama || 'Tanpa nama')}</small>
+        </td>
+        <td>
+          ${esc(item.kelompok || '—')}
+          <small>${esc(item.subkelompok || '')}</small>
+        </td>
+        <td>${esc(item.satuan || '—')}</td>
+        <td>${esc(item.jenis_item || '—')}</td>
+        <td>
+          <span class="tag ${item.aktif === true ? 'closed' : 'wait'}">
+            ${item.aktif === true ? 'Aktif' : 'Nonaktif'}
+          </span>
+        </td>
+        <td>${currency(item.harga_referensi)}</td>
+        <td>
+          <strong>${esc(mekariId || 'Belum terhubung')}</strong>
+          <small>${esc(mekariCode)}</small>
+        </td>
+        <td>
+          ${esc(mekariName || '—')}
+          <small>${esc(mekariCategory)}</small>
+        </td>
+        <td>${esc(item.excel_kode || '—')}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
 export function renderMasterItem(state) {
   if (!state.profile?.is_admin) return '<div class="eyebrow">Master Item</div><h1>Akses Admin diperlukan</h1><section class="box"><p>Akun ini tidak memiliki hak untuk mengelola Master Item.</p></section>';
   return `
     <div class="eyebrow">Master Data · Admin</div>
     <h1>Master Item</h1>
     <p class="sub">Kelola katalog item dan siapkan konversi database operasional Excel ke struktur RBCost.</p>
+
+    <section class="box master-catalog-box">
+      <div class="master-step-heading">
+        <span>00</span>
+        <div>
+          <h2>Katalog Item</h2>
+          <p>Daftar item operasional yang sudah tersimpan di database RBCost.</p>
+        </div>
+        <button type="button" class="button secondary" id="masterCatalogReload">Muat Ulang</button>
+      </div>
+
+      <div class="master-item-stats" id="masterCatalogStats">
+        <div><span>Total item</span><strong>—</strong></div>
+        <div><span>Item aktif</span><strong>—</strong></div>
+        <div><span>Memiliki Mekari ID</span><strong>—</strong></div>
+        <div><span>Belum memiliki Mekari ID</span><strong>—</strong></div>
+      </div>
+
+      <div class="master-preview-tools">
+        <label class="master-search-field">
+          <span>Cari katalog</span>
+          <input id="masterCatalogSearch" type="search" placeholder="Cari kode, nama, kategori, atau Mekari ID...">
+        </label>
+        <label class="master-filter-field">
+          <span>Status</span>
+          <select id="masterCatalogFilter">
+            <option value="all">Semua item</option>
+            <option value="active">Aktif</option>
+            <option value="inactive">Nonaktif</option>
+            <option value="has-mekari">Sudah terhubung Mekari</option>
+            <option value="no-mekari">Belum memiliki Mekari ID</option>
+          </select>
+        </label>
+      </div>
+
+      <div id="masterCatalogStatus" class="master-import-status" aria-live="polite">Memuat katalog item...</div>
+
+      <div class="project-table-wrap master-item-preview-wrap">
+        <table class="project-table master-item-preview-table">
+          <thead>
+            <tr>
+              <th>Kode & nama item</th>
+              <th>Kelompok</th>
+              <th>Satuan</th>
+              <th>Jenis</th>
+              <th>Status</th>
+              <th>Harga referensi</th>
+              <th>Mekari ID / kode</th>
+              <th>Nama & kategori Mekari</th>
+              <th>Kode Excel</th>
+            </tr>
+          </thead>
+          <tbody id="masterCatalogRows">
+            <tr><td colspan="9">Memuat data katalog...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="master-preview-tools">
+        <p class="project-form-help" id="masterCatalogFootnote">Menunggu data katalog.</p>
+        <div class="master-import-actions">
+          <button type="button" class="button secondary" id="masterCatalogPrev" disabled>Sebelumnya</button>
+          <span id="masterCatalogPage">Halaman 1</span>
+          <button type="button" class="button secondary" id="masterCatalogNext" disabled>Berikutnya</button>
+        </div>
+      </div>
+    </section>
     <section class="box master-source-box">
       <div class="master-step-heading"><span>01</span><div><h2>Ambil database operasional</h2><p>RUMAH menjadi baseline parser; KOST digunakan sebagai file pembanding.</p></div></div>
       <div class="master-source-controls">
@@ -141,6 +255,152 @@ export function bindMasterItem(state) {
   let taxonomy = [], items = [], groups = [];
   if (fileInput) fileInput.disabled = true;
   const confirmed = new Map();
+
+  const catalogRows = document.getElementById('masterCatalogRows');
+  const catalogStats = document.getElementById('masterCatalogStats');
+  const catalogStatus = document.getElementById('masterCatalogStatus');
+  const catalogSearch = document.getElementById('masterCatalogSearch');
+  const catalogFilter = document.getElementById('masterCatalogFilter');
+  const catalogFootnote = document.getElementById('masterCatalogFootnote');
+  const catalogPageLabel = document.getElementById('masterCatalogPage');
+  const catalogPrev = document.getElementById('masterCatalogPrev');
+  const catalogNext = document.getElementById('masterCatalogNext');
+  const catalogReload = document.getElementById('masterCatalogReload');
+
+  let catalogItems = [];
+  let catalogPage = 1;
+  let catalogLoaded = false;
+  let catalogLoading = false;
+  const catalogPageSize = 50;
+
+  function getFilteredCatalog() {
+    const query = (catalogSearch?.value || '').trim().toLocaleLowerCase('id-ID');
+    const filter = catalogFilter?.value || 'all';
+
+    return catalogItems.filter(item => {
+      const haystack = [
+        item.kode, item.nama, item.kelompok, item.subkelompok,
+        item.satuan, item.jenis_item, item.excel_kode,
+        item.mekari_item_id, item.mekari_kode_produk,
+        item.mekari_nama_produk, item.mekari_lv1,
+        item.mekari_lv2, item.mekari_lv3
+      ].join(' ').toLocaleLowerCase('id-ID');
+
+      const matchesSearch = !query || haystack.includes(query);
+      const hasMekari = Boolean(String(item.mekari_item_id || '').trim());
+      const matchesFilter =
+        filter === 'all' ||
+        (filter === 'active' && item.aktif === true) ||
+        (filter === 'inactive' && item.aktif !== true) ||
+        (filter === 'has-mekari' && hasMekari) ||
+        (filter === 'no-mekari' && !hasMekari);
+
+      return matchesSearch && matchesFilter;
+    });
+  }
+
+  function renderCatalog() {
+    const filtered = getFilteredCatalog();
+    const totalPages = Math.max(1, Math.ceil(filtered.length / catalogPageSize));
+    catalogPage = Math.min(catalogPage, totalPages);
+
+    const start = (catalogPage - 1) * catalogPageSize;
+    const pageItems = filtered.slice(start, start + catalogPageSize);
+    const activeCount = catalogItems.filter(item => item.aktif === true).length;
+    const mekariCount = catalogItems.filter(
+      item => Boolean(String(item.mekari_item_id || '').trim())
+    ).length;
+
+    catalogStats.innerHTML = [
+      ['Total item', catalogItems.length],
+      ['Item aktif', activeCount],
+      ['Memiliki Mekari ID', mekariCount],
+      ['Belum memiliki Mekari ID', catalogItems.length - mekariCount]
+    ].map(([label, value]) =>
+      '<div><span>' + esc(label) + '</span><strong>' +
+      Number(value).toLocaleString('id-ID') + '</strong></div>'
+    ).join('');
+
+    catalogRows.innerHTML = renderCatalogRows(pageItems);
+    const shownFrom = filtered.length ? start + 1 : 0;
+    const shownTo = Math.min(start + catalogPageSize, filtered.length);
+
+    catalogFootnote.textContent =
+      'Menampilkan ' + shownFrom.toLocaleString('id-ID') + '–' +
+      shownTo.toLocaleString('id-ID') + ' dari ' +
+      filtered.length.toLocaleString('id-ID') +
+      ' item hasil pencarian. Total database: ' +
+      catalogItems.length.toLocaleString('id-ID') + ' item.';
+
+    catalogPageLabel.textContent = 'Halaman ' + catalogPage + ' dari ' + totalPages;
+    catalogPrev.disabled = catalogPage <= 1;
+    catalogNext.disabled = catalogPage >= totalPages;
+  }
+
+  async function loadCatalog() {
+    if (catalogLoading) return;
+    catalogLoading = true;
+    catalogReload.disabled = true;
+    catalogStatus.textContent = 'Mengambil data katalog dari database...';
+
+    try {
+      const result = await state.bridge.callRpc(
+        RBC_RPC.DAFTAR_PRODUK_ADMIN,
+        { p_cari: '' }
+      );
+
+      if (!Array.isArray(result)) {
+        throw new Error('Format data katalog tidak sesuai. RPC harus mengembalikan array JSON.');
+      }
+
+      catalogItems = result;
+      catalogLoaded = true;
+      catalogPage = 1;
+      renderCatalog();
+      catalogStatus.textContent =
+        'Katalog berhasil dimuat dari database RBCost.';
+    } catch (error) {
+      catalogStatus.textContent = error?.message || 'Gagal mengambil data katalog.';
+      if (!catalogLoaded) {
+        catalogRows.innerHTML = '<tr><td colspan="9">Data katalog gagal dimuat.</td></tr>';
+        catalogFootnote.textContent = 'Periksa koneksi, hak akses Admin, dan RPC katalog.';
+      }
+      showNotice(catalogStatus.textContent);
+    } finally {
+      catalogLoading = false;
+      catalogReload.disabled = false;
+    }
+  }
+
+  catalogSearch?.addEventListener('input', () => {
+    catalogPage = 1;
+    renderCatalog();
+  });
+
+  catalogFilter?.addEventListener('change', () => {
+    catalogPage = 1;
+    renderCatalog();
+  });
+
+  catalogPrev?.addEventListener('click', () => {
+    if (catalogPage > 1) {
+      catalogPage -= 1;
+      renderCatalog();
+    }
+  });
+
+  catalogNext?.addEventListener('click', () => {
+    const totalPages = Math.max(1, Math.ceil(getFilteredCatalog().length / catalogPageSize));
+    if (catalogPage < totalPages) {
+      catalogPage += 1;
+      renderCatalog();
+    }
+  });
+
+  catalogReload?.addEventListener('click', loadCatalog);
+
+  loadCatalog();
+
 
   async function loadTaxonomy() {
     const response = await fetch('./data/mekari-taxonomy.json', { cache: 'no-cache' });
