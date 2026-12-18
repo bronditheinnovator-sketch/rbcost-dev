@@ -44,7 +44,6 @@ def main():
     p.add_argument("--mapping",type=Path,default=DEFAULT_MAPPING,help="CSV kandidat V7.9; dapat memakai RBCOST_MAPPING_CSV.")
     p.add_argument("--output",type=Path,default=None)
     a=p.parse_args()
-    root=Path(__file__).resolve().parents[4]
     if a.source is None:
         raise ValueError("Sumber Excel belum ditentukan. Gunakan --source atau set RBCOST_MAPPING_SOURCE.")
     if a.mapping is None:
