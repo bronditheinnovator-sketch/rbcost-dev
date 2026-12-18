@@ -1,13 +1,13 @@
 from __future__ import annotations
-import argparse, csv, hashlib, shutil, sys
+import argparse, csv, hashlib, os, shutil, sys
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
 FIELDS = ["mekari_item_id","mekari_kode_produk","mekari_nama_produk","mekari_lv1","mekari_lv2","mekari_lv3","mekari_satuan","mapping_status","mapping_method","mapping_notes"]
 COUNTS = {"Mapped":1100,"Suggested":7,"Needs Review":19,"Create in Mekari":5}
-DEFAULT_SOURCE = Path(r"D:\Dandi\ItemDatabase\RBCost-Excel-Mapping\input\Item Database v26-10.1 - RUMAH (update harga) - Copy.xlsx")
-DEFAULT_MAPPING = Path("tools/master-item-mapping/workspace/output/v7_9_candidate_mapping_20261218_132911/candidate_mapping.csv")
+DEFAULT_SOURCE = Path(os.environ["RBCOST_MAPPING_SOURCE"]).expanduser() if os.getenv("RBCOST_MAPPING_SOURCE") else None
+DEFAULT_MAPPING = Path(os.environ["RBCOST_MAPPING_CSV"]).expanduser() if os.getenv("RBCOST_MAPPING_CSV") else None
 
 def clean(v): return str(v or "").strip()
 def file_hash(p):
@@ -40,12 +40,16 @@ def read_mapping(path):
 
 def main():
     p=argparse.ArgumentParser(description="RBCost V7.9 copy-only Excel mapping apply")
-    p.add_argument("--source",type=Path,default=DEFAULT_SOURCE)
-    p.add_argument("--mapping",type=Path,default=None)
+    p.add_argument("--source",type=Path,default=DEFAULT_SOURCE,help="Workbook sumber; dapat memakai RBCOST_MAPPING_SOURCE.")
+    p.add_argument("--mapping",type=Path,default=DEFAULT_MAPPING,help="CSV kandidat V7.9; dapat memakai RBCOST_MAPPING_CSV.")
     p.add_argument("--output",type=Path,default=None)
     a=p.parse_args()
     root=Path(__file__).resolve().parents[4]
-    source=a.source.resolve(); mapping=(a.mapping or root/DEFAULT_MAPPING).resolve()
+    if a.source is None:
+        raise ValueError("Sumber Excel belum ditentukan. Gunakan --source atau set RBCOST_MAPPING_SOURCE.")
+    if a.mapping is None:
+        raise ValueError("CSV mapping belum ditentukan. Gunakan --mapping atau set RBCOST_MAPPING_CSV.")
+    source=a.source.expanduser().resolve(); mapping=a.mapping.expanduser().resolve()
     if not source.is_file(): raise FileNotFoundError(source)
     if not mapping.is_file(): raise FileNotFoundError(mapping)
     rows=read_mapping(mapping); mapped=[r for r in rows if clean(r["mapping_status"])=="Mapped"]
