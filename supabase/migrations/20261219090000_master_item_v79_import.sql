@@ -40,7 +40,7 @@ BEGIN
     )
     WHERE coalesce(btrim(x.mekari_item_id), '') = ''
        OR coalesce(array_length(x.excel_rows, 1), 0) < 1
-       OR EXISTS (SELECT 1 FROM unnest(x.excel_rows) n WHERE n <= 0)
+       OR EXISTS (SELECT 1 FROM unnest(x.excel_rows) AS u(row_num) WHERE u.row_num <= 0)
   ) THEN
     RAISE EXCEPTION 'Setiap item wajib memiliki Mekari ID dan nomor baris Excel positif.';
   END IF;
@@ -109,8 +109,8 @@ BEGIN
     btrim(x.mekari_item_id),
     now(),
     nullif(btrim(x.excel_kode), ''),
-    (SELECT min(n) FROM unnest(x.excel_rows) n),
-    ARRAY(SELECT DISTINCT n FROM unnest(x.excel_rows) n ORDER BY n),
+    (SELECT min(u.row_num) FROM unnest(x.excel_rows) AS u(row_num)),
+    ARRAY(SELECT DISTINCT u.row_num FROM unnest(x.excel_rows) AS u(row_num) ORDER BY u.row_num),
     btrim(x.mekari_item_id),
     nullif(btrim(x.mekari_kode_produk), ''),
     btrim(x.mekari_nama_produk),
