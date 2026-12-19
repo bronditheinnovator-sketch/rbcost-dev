@@ -514,9 +514,9 @@ export function bindMasterItem(state) {
     const importButton = document.getElementById('masterItemImport');
     const importStatus = document.getElementById('masterItemImportStatus');
     const ready = importGroups.filter(x => !x.issues.length);
-    if (importButton) importButton.disabled = ready.length === 0 || held > 0;
+    if (importButton) importButton.disabled = ready.length === 0;
     if (importStatus) importStatus.textContent = held
-      ? ready.length.toLocaleString('id-ID')+' ID siap, '+held.toLocaleString('id-ID')+' ID ditahan. Perbaiki sumber/mapping sebelum import.'
+      ? ready.length.toLocaleString('id-ID')+' ID siap diimport; '+held.toLocaleString('id-ID')+' ID ditahan dan tidak ikut dikirim.'
       : ready.length.toLocaleString('id-ID')+' ID unik lolos validasi. Import akan upsert berdasarkan Mekari ID.';
     analysis.hidden=false; renderMappings();
   }
@@ -546,18 +546,19 @@ export function bindMasterItem(state) {
   document.getElementById('masterItemImport')?.addEventListener('click', async () => {
     const button = document.getElementById('masterItemImport');
     const importStatus = document.getElementById('masterItemImportStatus');
-    const payload = buildImportPayload(items);
-    const blocked = payload.filter(item => item.issues.length);
-    if (blocked.length || !payload.length) {
-      showNotice('Import dibatalkan: masih ada Mekari ID yang belum lolos validasi.');
+    const allGroups = buildImportPayload(items);
+    const heldCount = allGroups.filter(item => item.issues.length).length;
+    const payload = allGroups.filter(item => !item.issues.length).map(({issues, ...item}) => item);
+    if (!payload.length) {
+      showNotice('Belum ada Mekari ID yang lolos validasi untuk diimport.');
       return;
     }
-    if (!window.confirm('Import '+payload.length.toLocaleString('id-ID')+' Mekari ID unik ke RBCost? Data lama di luar ID ini tidak akan dihapus.')) return;
+    if (!window.confirm('Import '+payload.length.toLocaleString('id-ID')+' Mekari ID unik ke RBCost? '+heldCount.toLocaleString('id-ID')+' ID bermasalah akan ditahan. Data lama di luar ID ini tidak akan dihapus.')) return;
     button.disabled = true;
     importStatus.textContent = 'Mengirim import ke database...';
     try {
-      const result = await state.bridge.callRpc(RBC_RPC.IMPORT_MASTER_ITEM_V79, { p_items: payload.map(({issues, ...item}) => item) });
-      importStatus.textContent = 'Import selesai: '+Number(result?.baru || 0).toLocaleString('id-ID')+' baru, '+Number(result?.diperbarui || 0).toLocaleString('id-ID')+' diperbarui.';
+      const result = await state.bridge.callRpc(RBC_RPC.IMPORT_MASTER_ITEM_V79, { p_items: payload });
+      importStatus.textContent = 'Import selesai: '+Number(result?.baru || 0).toLocaleString('id-ID')+' baru, '+Number(result?.diperbarui || 0).toLocaleString('id-ID')+' diperbarui. '+heldCount.toLocaleString('id-ID')+' ID tetap ditahan.';
       showNotice(importStatus.textContent);
       await loadCatalog();
     } catch (error) {
