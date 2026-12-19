@@ -12,7 +12,7 @@ CREATE OR REPLACE FUNCTION public.rbcost_import_master_item_v79(p_items jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = rbcost, pg_temp
+SET search_path = ''
 AS $$
 DECLARE
   v_uid uuid := auth.uid();
