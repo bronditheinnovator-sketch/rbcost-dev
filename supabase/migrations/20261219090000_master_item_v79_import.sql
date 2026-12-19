@@ -130,6 +130,7 @@ BEGIN
     satuan = EXCLUDED.satuan,
     kelompok = EXCLUDED.kelompok,
     subkelompok = EXCLUDED.subkelompok,
+    jenis_item = EXCLUDED.jenis_item,
     sumber = EXCLUDED.sumber,
     sumber_id = EXCLUDED.sumber_id,
     diubah_pada = now(),
