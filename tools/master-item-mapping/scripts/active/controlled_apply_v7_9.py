@@ -92,6 +92,8 @@ def main():
         if occupied: raise RuntimeError(f"Area Q:Z sudah terisi, contoh baris: {occupied}")
         for i,r in enumerate(mapped,1):
             n=int(r["excel_row"]); values=tuple(clean(r[k]) or None for k in FIELDS)
+            # Mekari IDs are identifiers, not quantities: force text before writing to prevent Excel numeric coercion.
+            draw.Range(f"Q{n}").NumberFormat = "@"
             draw.Range(f"Q{n}:Z{n}").Value=(values,)
             if i%100==0 or i==len(mapped): print(f"Progress {i}/{len(mapped)}")
         dst.Save(); dst.Close(SaveChanges=False); dst=None
