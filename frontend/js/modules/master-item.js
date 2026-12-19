@@ -257,7 +257,7 @@ export function renderMasterItem(state) {
       <div class="project-table-wrap master-item-preview-wrap"><table class="project-table master-item-preview-table"><thead><tr><th>No. item</th><th>Item & catatan pemeriksaan</th><th>Kategori sumber</th><th>Satuan dasar</th><th>Satuan alternatif / konversi</th><th>Harga rencana</th><th>Harga input</th><th>Harga aktual</th></tr></thead><tbody id="masterItemPreviewRows"></tbody></table></div>
       <p class="project-form-help" id="masterItemPreviewFootnote"></p>
       <div class="master-import-actions"><button type="button" class="button secondary" id="masterItemReset">Hapus hasil pembacaan</button></div>
-      <div class="master-import-actions"><button type="button" class="button primary" id="masterItemImport" disabled>Import item siap</button><span id="masterItemImportStatus" class="project-form-help">Import terkunci sampai seluruh item lolos validasi.</span></div>
+      <div class="master-import-actions"><button type="button" class="button primary" id="masterItemImport" disabled>Import item siap</button><span id="masterItemImportStatus" class="project-form-help">Import terkunci sampai seluruh item lolos validasi.</span></div><p class="master-import-status master-import-status-warning">Catatan deployment: RPC dan kolom excel_rows harus tersedia di database (migration V7.9 belum diterapkan pada database live).</p>
     </section>`;
 }
 
@@ -460,7 +460,7 @@ export function bindMasterItem(state) {
     return [...byId.entries()].map(([id, rows]) => {
       const first = rows[0];
       const issues = [];
-      const jenisMap = { MATERIAL: 'material', UPAH: 'upah', 'SUBKON PM': 'subkon_pm' };
+      const jenisMap = { MATERIAL: 'material', UPAH: 'upah', 'SUBKON PM': 'subkon_pm', 'SUBKON-PM': 'subkon_pm' };
       const lv1 = String(first.mekari_lv1 || '').trim().toUpperCase();
       const jenis = jenisMap[lv1] || '';
       if (!jenis) issues.push(lv1 === 'SUBKON-PURLOG' ? 'SUBKON-PURLOG belum memiliki klasifikasi jenis_item' : 'LV1 Mekari belum memiliki aturan jenis_item');
@@ -469,7 +469,7 @@ export function bindMasterItem(state) {
       }
       if (rows.some(row => row.issues.length)) issues.push('Satu atau lebih baris sumber memiliki catatan pemeriksaan');
       if (!first.nama || !first.base_uom || !first.mekari_nama_produk || !first.mekari_lv1) issues.push('Field wajib kosong');
-      if (first.mapping_status && first.mapping_status.toLowerCase() !== 'mapped') issues.push('Status mapping bukan Mapped');
+      if (rows.some(row => row.mapping_status.toLowerCase() !== 'mapped')) issues.push('Status mapping harus Mapped pada seluruh baris sumber');
       return {
         mekari_item_id: id,
         excel_rows: rows.map(row => row.source_row).sort((a,b) => a-b),
