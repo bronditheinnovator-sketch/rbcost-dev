@@ -501,8 +501,10 @@ export function bindMasterItem(state) {
     const skippedCount = skippedRows;
     const codeMissing=items.filter(i=>!i.kode).length, withAlt=items.filter(i=>i.aux_uom).length, issueCount=items.filter(i=>i.issues.length).length;
     const importGroups = buildImportPayload(items);
+    const missingIdRows = items.filter(item => !item.mekari_item_id).length;
     const held = importGroups.filter(x => x.issues.length).length;
-    stats.innerHTML=[['Baris Excel terbaca',items.length],['Mekari ID unik',importGroups.length],['Siap import',importGroups.length-held],['Ditahan',held],['Satuan alternatif',withAlt]]
+    const readyCount = importGroups.length - held;
+    stats.innerHTML=[['Baris Excel terbaca',items.length],['Mekari ID unik',importGroups.length],['Siap import',readyCount],['ID ditahan',held],['Baris tanpa ID',missingIdRows]]
       .map(([label,value])=>'<div><span>'+esc(label)+'</span><strong>'+Number(value).toLocaleString('id-ID')+'</strong></div>').join('');
     const filtered = items.filter(item => {
       const haystack = [item.kode,item.nama,item.raw_lv1,item.raw_lv2,item.raw_lv3,item.base_uom,item.aux_uom].join(' ').toLocaleLowerCase('id-ID');
@@ -524,7 +526,7 @@ export function bindMasterItem(state) {
     const ready = importGroups.filter(x => !x.issues.length);
     if (importButton) importButton.disabled = ready.length === 0;
     if (importStatus) importStatus.textContent = held
-      ? ready.length.toLocaleString('id-ID')+' ID siap diimport; '+held.toLocaleString('id-ID')+' ID ditahan dan tidak ikut dikirim.'
+      ? ready.length.toLocaleString('id-ID')+' ID siap diimport; '+held.toLocaleString('id-ID')+' ID ditahan dan '+missingIdRows.toLocaleString('id-ID')+' baris tanpa ID tidak ikut dikirim.'
       : ready.length.toLocaleString('id-ID')+' ID unik lolos validasi. Import akan upsert berdasarkan Mekari ID.';
     analysis.hidden=false; renderMappings();
   }
@@ -556,17 +558,18 @@ export function bindMasterItem(state) {
     const importStatus = document.getElementById('masterItemImportStatus');
     const allGroups = buildImportPayload(items);
     const heldCount = allGroups.filter(item => item.issues.length).length;
+    const missingIdRows = items.filter(item => !item.mekari_item_id).length;
     const payload = allGroups.filter(item => !item.issues.length).map(({issues, ...item}) => item);
     if (!payload.length) {
       showNotice('Belum ada Mekari ID yang lolos validasi untuk diimport.');
       return;
     }
-    if (!window.confirm('Import '+payload.length.toLocaleString('id-ID')+' Mekari ID unik ke RBCost? '+heldCount.toLocaleString('id-ID')+' ID bermasalah akan ditahan. Data lama di luar ID ini tidak akan dihapus.')) return;
+    if (!window.confirm('Import '+payload.length.toLocaleString('id-ID')+' Mekari ID unik ke RBCost? '+heldCount.toLocaleString('id-ID')+' ID bermasalah dan '+missingIdRows.toLocaleString('id-ID')+' baris tanpa ID akan ditahan. Data lama di luar ID ini tidak akan dihapus.')) return;
     button.disabled = true;
     importStatus.textContent = 'Mengirim import ke database...';
     try {
       const result = await state.bridge.callRpc(RBC_RPC.IMPORT_MASTER_ITEM_V79, { p_items: payload });
-      importStatus.textContent = 'Import selesai: '+Number(result?.baru || 0).toLocaleString('id-ID')+' baru, '+Number(result?.diperbarui || 0).toLocaleString('id-ID')+' diperbarui. '+heldCount.toLocaleString('id-ID')+' ID tetap ditahan.';
+      importStatus.textContent = 'Import selesai: '+Number(result?.baru || 0).toLocaleString('id-ID')+' baru, '+Number(result?.diperbarui || 0).toLocaleString('id-ID')+' diperbarui. '+heldCount.toLocaleString('id-ID')+' ID dan '+missingIdRows.toLocaleString('id-ID')+' baris tanpa ID tetap ditahan.';
       showNotice(importStatus.textContent);
       await loadCatalog();
     } catch (error) {
