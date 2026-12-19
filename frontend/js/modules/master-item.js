@@ -101,9 +101,17 @@ function parseWorkbookRows(workbook) {
     if (item.mekari_lv1.toUpperCase() === 'MATERIAL' && !item.mekari_lv2) item.issues.push('LV2 Mekari kosong');
     items.push(item);
   }
-  const counts = new Map();
-  items.filter(item => item.kode).forEach(item => counts.set(item.kode.toLowerCase(), (counts.get(item.kode.toLowerCase()) || 0) + 1));
-  items.forEach(item => { if (item.kode && counts.get(item.kode.toLowerCase()) > 1) item.issues.push('Kode sumber duplikat'); });
+  const codeIdentities = new Map();
+  items.filter(item => item.kode).forEach(item => {
+    const key = item.kode.toLowerCase();
+    if (!codeIdentities.has(key)) codeIdentities.set(key, new Set());
+    codeIdentities.get(key).add(item.mekari_item_id || 'NO_MEKARI_ID');
+  });
+  items.forEach(item => {
+    if (item.kode && codeIdentities.get(item.kode.toLowerCase())?.size > 1) {
+      item.issues.push('Kode Excel dipakai oleh lebih dari satu Mekari ID');
+    }
+  });
   return { items, skipped };
 }
 function buildGroups(items, taxonomy) {
