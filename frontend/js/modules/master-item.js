@@ -525,7 +525,7 @@ export function bindMasterItem(state) {
     const importStatus = document.getElementById('masterItemImportStatus');
     const ready = importGroups.filter(x => !x.issues.length);
     if (importButton) importButton.disabled = ready.length === 0;
-    if (importStatus) importStatus.textContent = held
+    if (importStatus) importStatus.textContent = (held || missingIdRows)
       ? ready.length.toLocaleString('id-ID')+' ID siap diimport; '+held.toLocaleString('id-ID')+' ID ditahan dan '+missingIdRows.toLocaleString('id-ID')+' baris tanpa ID tidak ikut dikirim.'
       : ready.length.toLocaleString('id-ID')+' ID unik lolos validasi. Import akan upsert berdasarkan Mekari ID.';
     analysis.hidden=false; renderMappings();
