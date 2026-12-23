@@ -21,7 +21,10 @@ const headers = [
   'MekariLV1',
   'MekariLV2',
   'MekariLV3',
-  'MappingStatus'
+  'MappingStatus',
+  'Rencana-RawCost-BaseQTY',
+  'InputHarga',
+  'Aktual-RawCost-BaseQTY'
 ];
 
 function row({
@@ -39,12 +42,16 @@ function row({
   mekariLv1 = 'MATERIAL',
   mekariLv2 = 'Besi dan baja',
   mekariLv3 = 'Besi beton',
-  mappingStatus = 'Mapped'
+  mappingStatus = 'Mapped',
+  plannedPrice = 5100,
+  inputPrice = 5200,
+  actualPrice = 5300
 } = {}) {
   return [
     kode, rawLv1, rawLv2, rawLv3, nama, baseUom, excelKode,
     mekariId, mekariCode, mekariName, mekariUom,
-    mekariLv1, mekariLv2, mekariLv3, mappingStatus
+    mekariLv1, mekariLv2, mekariLv3, mappingStatus,
+    plannedPrice, inputPrice, actualPrice
   ];
 }
 
@@ -111,4 +118,28 @@ test('Master Item: mapping kategori sumber tetap harus dikonfirmasi', () => {
   const parsed = parseRows([row()]);
   const [payload] = buildImportPayload(parsed.items, new Map());
   assert.ok(payload.issues.includes('Kategori sumber belum dikonfirmasi'));
+});
+
+
+test('Master Item: Harga Aktual diteruskan sebagai sumber harga referensi', () => {
+  const parsed = parseRows([row({ plannedPrice: 1100, inputPrice: 2200, actualPrice: 3300 })]);
+  const [item] = parsed.items;
+  assert.equal(item.planned_price, 1100);
+  assert.equal(item.input_price, 2200);
+  assert.equal(item.actual_price, 3300);
+
+  const [payload] = buildImportPayload(parsed.items, confirmed);
+  assert.equal(payload.actual_price, 3300);
+  assert.equal(payload.planned_price, undefined);
+  assert.equal(payload.input_price, undefined);
+  assert.deepEqual(payload.issues, []);
+});
+
+test('Master Item: harga Aktual yang berbeda pada Mekari ID sama ditahan', () => {
+  const parsed = parseRows([
+    row({ actualPrice: 3300 }),
+    row({ actualPrice: 4400, mekariId: '104800211' })
+  ]);
+  const [payload] = buildImportPayload(parsed.items, confirmed);
+  assert.ok(payload.issues.includes('Data operasional/metadata berbeda antarbaris dengan Mekari ID sama'));
 });
