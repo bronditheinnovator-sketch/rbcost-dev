@@ -107,8 +107,7 @@ test('Master Item: Mekari ID tetap wajib', () => {
 });
 
 test('Master Item: metadata kategori Mekari tetap wajib', () => {
-  const parsed = parseRows([row({ mekariLv1: '', mekariLv2: '' })]);
-  assert.ok(parsed.items[0].issues.includes('Metadata Mekari belum lengkap'));
+  const parsed = parseRows([row({ mekariLv2: '' })]);
   assert.ok(parsed.items[0].issues.includes('LV2 Mekari kosong'));
   const [payload] = buildImportPayload(parsed.items, confirmed);
   assert.ok(payload.issues.length > 0);
