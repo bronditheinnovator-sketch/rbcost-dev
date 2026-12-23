@@ -39,7 +39,7 @@ function suggestMapping(group, taxonomy) {
   const match = taxonomy.find(path => path.lv1 === lv1 && normalize(path.lv2) === normalize(lv2));
   return match ? { lv1: match.lv1, lv2: match.lv2 } : null;
 }
-function parseWorkbookRows(workbook) {
+export function parseWorkbookRows(workbook) {
   const sheet = workbook.Sheets.Raw;
   if (!sheet) throw new Error('Sheet "Raw" tidak ditemukan. Pilih workbook database item operasional.');
   const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: null, raw: true });
@@ -113,6 +113,55 @@ function buildGroups(items, taxonomy) {
     .sort((a,b) => String(a.raw_lv1).localeCompare(String(b.raw_lv1),'id') || String(a.raw_lv2).localeCompare(String(b.raw_lv2),'id') || String(a.raw_lv3).localeCompare(String(b.raw_lv3),'id'));
 }
 
+
+export function buildImportPayload(sourceItems, confirmedMappings = new Map()) {
+  const byId = new Map();
+  for (const item of sourceItems) {
+    const id = String(item.mekari_item_id || '').trim();
+    if (!id) continue;
+    if (!byId.has(id)) byId.set(id, []);
+    byId.get(id).push(item);
+  }
+  return [...byId.entries()].map(([id, rows]) => {
+    const first = rows[0];
+    const issues = [];
+    const mappedTargets = rows.map(row => isSingleLevelSource(row)
+      ? { lv1: canonicalLv1(row.raw_lv1).toUpperCase(), lv2: null, automatic: true }
+      : confirmedMappings.get(sourceGroupKey(row)) || null);
+    const target = mappedTargets.find(Boolean) || null;
+    if (mappedTargets.some(value => !value)) issues.push('Kategori sumber belum dikonfirmasi');
+    if (target && mappedTargets.some(value =>
+      !value || value.lv1 !== target.lv1 || (value.lv2 || '') !== (target.lv2 || '')
+    )) issues.push('Baris dengan Mekari ID sama memiliki mapping kategori berbeda');
+    const jenisMap = { MATERIAL: 'material', UPAH: 'upah', 'SUBKON PM': 'subkon_pm', 'SUBKON-PM': 'subkon_pm' };
+    const lv1 = String(first.mekari_lv1 || '').trim().toUpperCase();
+    const jenis = jenisMap[lv1] || '';
+    if (!jenis) issues.push(lv1 === 'SUBKON-PURLOG' ? 'SUBKON-PURLOG belum memiliki klasifikasi jenis_item' : 'LV1 Mekari belum memiliki aturan jenis_item');
+    if (rows.some(row => row.nama !== first.nama || row.base_uom !== first.base_uom || row.mekari_nama_produk !== first.mekari_nama_produk || row.mekari_lv1 !== first.mekari_lv1 || row.mekari_lv2 !== first.mekari_lv2 || row.mekari_lv3 !== first.mekari_lv3)) {
+      issues.push('Data operasional/metadata berbeda antarbaris dengan Mekari ID sama');
+    }
+    if (rows.some(row => row.issues.length)) issues.push('Satu atau lebih baris sumber memiliki catatan pemeriksaan');
+    if (!first.nama || !first.base_uom || !first.mekari_nama_produk || !first.mekari_lv1) issues.push('Field wajib kosong');
+    if (rows.some(row => row.mapping_status.toLowerCase() !== 'mapped')) issues.push('Status mapping harus Mapped pada seluruh baris sumber');
+    return {
+      mekari_item_id: id,
+      excel_rows: rows.map(row => row.source_row).sort((a,b) => a-b),
+      excel_kode: first.excel_kode || first.kode,
+      nama: first.nama,
+      satuan: first.base_uom.toLowerCase() === 'm1' ? 'm' : first.base_uom,
+      kelompok: target?.lv1 || '',
+      subkelompok: target?.lv2 || '',
+      jenis_item: jenis,
+      mekari_kode_produk: first.mekari_kode_produk || null,
+      mekari_nama_produk: first.mekari_nama_produk,
+      mekari_satuan: first.mekari_satuan || null,
+      mekari_lv1: first.mekari_lv1,
+      mekari_lv2: first.mekari_lv2 || null,
+      mekari_lv3: first.mekari_lv3 || null,
+      issues
+    };
+  });
+}
 
 function renderCatalogRows(items) {
   if (!items.length) {
@@ -444,54 +493,6 @@ export function bindMasterItem(state) {
       return `<tr><td><strong>${esc(label || '(kategori kosong)')}</strong><small>${group.suggested ? 'Saran: '+esc(group.suggested.lv1+' › '+group.suggested.lv2) : 'Tidak ada kecocokan otomatis'}</small></td><td>${group.count.toLocaleString('id-ID')}</td><td><select class="master-map-select" aria-label="Kategori tujuan">${options}</select></td><td>${confirmed.has(group.key)?'<span class="tag closed">Dikonfirmasi</span>':'<span class="tag wait">Belum dikonfirmasi</span>'}</td><td><button type="button" class="button secondary master-map-confirm" data-group-key="${esc(group.key)}">${confirmed.has(group.key)?'Ubah':'Konfirmasi'}</button></td></tr>`;
     }).join('');
     mappingProgress.textContent=confirmed.size+' dari '+groups.length+' kombinasi kategori dikonfirmasi';
-  }
-  function buildImportPayload(sourceItems, confirmedMappings = new Map()) {
-    const byId = new Map();
-    for (const item of sourceItems) {
-      const id = String(item.mekari_item_id || '').trim();
-      if (!id) continue;
-      if (!byId.has(id)) byId.set(id, []);
-      byId.get(id).push(item);
-    }
-    return [...byId.entries()].map(([id, rows]) => {
-      const first = rows[0];
-      const issues = [];
-      const mappedTargets = rows.map(row => isSingleLevelSource(row)
-        ? { lv1: canonicalLv1(row.raw_lv1).toUpperCase(), lv2: null, automatic: true }
-        : confirmedMappings.get(sourceGroupKey(row)) || null);
-      const target = mappedTargets.find(Boolean) || null;
-      if (mappedTargets.some(value => !value)) issues.push('Kategori sumber belum dikonfirmasi');
-      if (target && mappedTargets.some(value =>
-        !value || value.lv1 !== target.lv1 || (value.lv2 || '') !== (target.lv2 || '')
-      )) issues.push('Baris dengan Mekari ID sama memiliki mapping kategori berbeda');
-      const jenisMap = { MATERIAL: 'material', UPAH: 'upah', 'SUBKON PM': 'subkon_pm', 'SUBKON-PM': 'subkon_pm' };
-      const lv1 = String(first.mekari_lv1 || '').trim().toUpperCase();
-      const jenis = jenisMap[lv1] || '';
-      if (!jenis) issues.push(lv1 === 'SUBKON-PURLOG' ? 'SUBKON-PURLOG belum memiliki klasifikasi jenis_item' : 'LV1 Mekari belum memiliki aturan jenis_item');
-      if (rows.some(row => row.nama !== first.nama || row.base_uom !== first.base_uom || row.mekari_nama_produk !== first.mekari_nama_produk || row.mekari_lv1 !== first.mekari_lv1 || row.mekari_lv2 !== first.mekari_lv2 || row.mekari_lv3 !== first.mekari_lv3)) {
-        issues.push('Data operasional/metadata berbeda antarbaris dengan Mekari ID sama');
-      }
-      if (rows.some(row => row.issues.length)) issues.push('Satu atau lebih baris sumber memiliki catatan pemeriksaan');
-      if (!first.nama || !first.base_uom || !first.mekari_nama_produk || !first.mekari_lv1) issues.push('Field wajib kosong');
-      if (rows.some(row => row.mapping_status.toLowerCase() !== 'mapped')) issues.push('Status mapping harus Mapped pada seluruh baris sumber');
-      return {
-        mekari_item_id: id,
-        excel_rows: rows.map(row => row.source_row).sort((a,b) => a-b),
-        excel_kode: first.excel_kode || first.kode,
-        nama: first.nama,
-        satuan: first.base_uom.toLowerCase() === 'm1' ? 'm' : first.base_uom,
-        kelompok: target?.lv1 || '',
-        subkelompok: target?.lv2 || '',
-        jenis_item: jenis,
-        mekari_kode_produk: first.mekari_kode_produk || null,
-        mekari_nama_produk: first.mekari_nama_produk,
-        mekari_satuan: first.mekari_satuan || null,
-        mekari_lv1: first.mekari_lv1,
-        mekari_lv2: first.mekari_lv2 || null,
-        mekari_lv3: first.mekari_lv3 || null,
-        issues
-      };
-    });
   }
   function renderPreview() {
     const skippedCount = skippedRows;
