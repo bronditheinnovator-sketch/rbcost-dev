@@ -93,6 +93,7 @@ export function parseWorkbookRows(workbook) {
     if (auxUom && (!auxQty || auxQty <= 0)) item.issues.push('Qty alternatif kosong/tidak valid');
     if (auxUom && (rawNeed === null || rawNeed <= 0)) item.issues.push('Jumlah satuan dasar alternatif tidak valid');
     if (auxUom && (!conversion || conversion <= 0)) item.issues.push('Konversi satuan tidak valid');
+    if (item.actual_price !== null && item.actual_price < 0) item.issues.push('Harga aktual tidak boleh negatif');
     if (!item.mekari_item_id) item.issues.push('Mekari ID kosong');
     if (item.mapping_status && item.mapping_status.toLowerCase() !== 'mapped') item.issues.push('Status mapping bukan Mapped');
     if (!item.mekari_nama_produk || !item.mekari_lv1) item.issues.push('Metadata Mekari belum lengkap');
@@ -137,7 +138,7 @@ export function buildImportPayload(sourceItems, confirmedMappings = new Map()) {
     const lv1 = String(first.mekari_lv1 || '').trim().toUpperCase();
     const jenis = jenisMap[lv1] || '';
     if (!jenis) issues.push(lv1 === 'SUBKON-PURLOG' ? 'SUBKON-PURLOG belum memiliki klasifikasi jenis_item' : 'LV1 Mekari belum memiliki aturan jenis_item');
-    if (rows.some(row => row.nama !== first.nama || row.base_uom !== first.base_uom || row.mekari_nama_produk !== first.mekari_nama_produk || row.mekari_lv1 !== first.mekari_lv1 || row.mekari_lv2 !== first.mekari_lv2 || row.mekari_lv3 !== first.mekari_lv3)) {
+    if (rows.some(row => row.nama !== first.nama || row.base_uom !== first.base_uom || row.mekari_nama_produk !== first.mekari_nama_produk || row.mekari_lv1 !== first.mekari_lv1 || row.mekari_lv2 !== first.mekari_lv2 || row.mekari_lv3 !== first.mekari_lv3 || row.actual_price !== first.actual_price)) {
       issues.push('Data operasional/metadata berbeda antarbaris dengan Mekari ID sama');
     }
     if (rows.some(row => row.issues.length)) issues.push('Satu atau lebih baris sumber memiliki catatan pemeriksaan');
@@ -152,6 +153,7 @@ export function buildImportPayload(sourceItems, confirmedMappings = new Map()) {
       kelompok: target?.lv1 || '',
       subkelompok: target?.lv2 || '',
       jenis_item: jenis,
+      actual_price: first.actual_price,
       mekari_kode_produk: first.mekari_kode_produk || null,
       mekari_nama_produk: first.mekari_nama_produk,
       mekari_satuan: first.mekari_satuan || null,
