@@ -125,7 +125,7 @@ BEGIN
     jenis_item text, mekari_kode_produk text, mekari_nama_produk text,
     mekari_satuan text, mekari_lv1 text, mekari_lv2 text, mekari_lv3 text,
     actual_price numeric
-  ) x
+  )
   LEFT JOIN rbcost.produk existing
     ON existing.mekari_item_id = btrim(x.mekari_item_id)
   ON CONFLICT (mekari_item_id) WHERE mekari_item_id IS NOT NULL
