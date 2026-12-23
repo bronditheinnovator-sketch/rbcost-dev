@@ -265,7 +265,7 @@ export function renderMasterItem(state) {
       <div class="project-table-wrap master-item-preview-wrap"><table class="project-table master-item-preview-table"><thead><tr><th>No. item</th><th>Item & catatan pemeriksaan</th><th>Kategori sumber</th><th>Satuan dasar</th><th>Satuan alternatif / konversi</th><th>Harga rencana</th><th>Harga input</th><th>Harga aktual</th></tr></thead><tbody id="masterItemPreviewRows"></tbody></table></div>
       <p class="project-form-help" id="masterItemPreviewFootnote"></p>
       <div class="master-import-actions"><button type="button" class="button secondary" id="masterItemReset">Hapus hasil pembacaan</button></div>
-      <div class="master-import-actions"><button type="button" class="button primary" id="masterItemImport" disabled>Import item siap</button><span id="masterItemImportStatus" class="project-form-help">Import terkunci sampai seluruh item lolos validasi.</span></div><p class="master-import-status master-import-status-warning">Catatan deployment: RPC dan kolom excel_rows harus tersedia di database (migration V7.9 belum diterapkan pada database live).</p>
+      <div class="master-import-actions"><button type="button" class="button primary" id="masterItemImport" disabled>Import item siap</button><span id="masterItemImportStatus" class="project-form-help">Import terkunci sampai seluruh item lolos validasi.</span></div><p class="master-import-status master-import-status-warning">Database aktif sudah memiliki RPC impor Master Item V7.9 dan kolom excel_rows. Item hanya dapat diimpor setelah validasi dan konfirmasi mapping kategori.</p>
     </section>`;
 }
 
@@ -457,7 +457,7 @@ export function bindMasterItem(state) {
     }).join('');
     mappingProgress.textContent=confirmed.size+' dari '+groups.length+' kombinasi kategori dikonfirmasi';
   }
-  function buildImportPayload(sourceItems) {
+  function buildImportPayload(sourceItems, confirmedMappings = new Map()) {
     const byId = new Map();
     for (const item of sourceItems) {
       const id = String(item.mekari_item_id || '').trim();
@@ -468,6 +468,14 @@ export function bindMasterItem(state) {
     return [...byId.entries()].map(([id, rows]) => {
       const first = rows[0];
       const issues = [];
+      const mappedTargets = rows.map(row => isSingleLevelSource(row)
+        ? { lv1: canonicalLv1(row.raw_lv1).toUpperCase(), lv2: null, automatic: true }
+        : confirmedMappings.get(sourceGroupKey(row)) || null);
+      const target = mappedTargets.find(Boolean) || null;
+      if (mappedTargets.some(value => !value)) issues.push('Kategori sumber belum dikonfirmasi');
+      if (target && mappedTargets.some(value =>
+        !value || value.lv1 !== target.lv1 || (value.lv2 || '') !== (target.lv2 || '')
+      )) issues.push('Baris dengan Mekari ID sama memiliki mapping kategori berbeda');
       const jenisMap = { MATERIAL: 'material', UPAH: 'upah', 'SUBKON PM': 'subkon_pm', 'SUBKON-PM': 'subkon_pm' };
       const lv1 = String(first.mekari_lv1 || '').trim().toUpperCase();
       const jenis = jenisMap[lv1] || '';
@@ -484,8 +492,8 @@ export function bindMasterItem(state) {
         excel_kode: first.excel_kode || first.kode,
         nama: first.nama,
         satuan: first.base_uom.toLowerCase() === 'm1' ? 'm' : first.base_uom,
-        kelompok: first.mekari_lv1,
-        subkelompok: first.mekari_lv2 || '',
+        kelompok: target?.lv1 || '',
+        subkelompok: target?.lv2 || '',
         jenis_item: jenis,
         mekari_kode_produk: first.mekari_kode_produk || null,
         mekari_nama_produk: first.mekari_nama_produk,
@@ -500,7 +508,7 @@ export function bindMasterItem(state) {
   function renderPreview() {
     const skippedCount = skippedRows;
     const codeMissing=items.filter(i=>!i.kode).length, withAlt=items.filter(i=>i.aux_uom).length, issueCount=items.filter(i=>i.issues.length).length;
-    const importGroups = buildImportPayload(items);
+    const importGroups = buildImportPayload(items, confirmed);
     const missingIdRows = items.filter(item => !item.mekari_item_id).length;
     const held = importGroups.filter(x => x.issues.length).length;
     const readyCount = importGroups.length - held;
@@ -556,7 +564,7 @@ export function bindMasterItem(state) {
   document.getElementById('masterItemImport')?.addEventListener('click', async () => {
     const button = document.getElementById('masterItemImport');
     const importStatus = document.getElementById('masterItemImportStatus');
-    const allGroups = buildImportPayload(items);
+    const allGroups = buildImportPayload(items, confirmed);
     const heldCount = allGroups.filter(item => item.issues.length).length;
     const missingIdRows = items.filter(item => !item.mekari_item_id).length;
     const payload = allGroups.filter(item => !item.issues.length).map(({issues, ...item}) => item);
