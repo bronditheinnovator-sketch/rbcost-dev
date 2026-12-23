@@ -63,7 +63,12 @@ export function createSupabaseBridge(config = {}) {
     async signInWithGoogle(redirectTo = window.location.origin) {
       const { data, error } = await getClient().auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo }
+        options: {
+          redirectTo,
+          queryParams: {
+            prompt: 'select_account'
+          }
+        }
       });
       if (error) throw error;
       return data;
