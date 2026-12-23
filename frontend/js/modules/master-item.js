@@ -93,7 +93,6 @@ function parseWorkbookRows(workbook) {
     if (auxUom && (!auxQty || auxQty <= 0)) item.issues.push('Qty alternatif kosong/tidak valid');
     if (auxUom && (rawNeed === null || rawNeed <= 0)) item.issues.push('Jumlah satuan dasar alternatif tidak valid');
     if (auxUom && (!conversion || conversion <= 0)) item.issues.push('Konversi satuan tidak valid');
-    if (!item.kode) item.issues.push('Kode sumber kosong');
     if (!item.mekari_item_id) item.issues.push('Mekari ID kosong');
     if (item.mapping_status && item.mapping_status.toLowerCase() !== 'mapped') item.issues.push('Status mapping bukan Mapped');
     if (!item.mekari_nama_produk || !item.mekari_lv1) item.issues.push('Metadata Mekari belum lengkap');
@@ -101,17 +100,6 @@ function parseWorkbookRows(workbook) {
     if (item.mekari_lv1.toUpperCase() === 'MATERIAL' && !item.mekari_lv2) item.issues.push('LV2 Mekari kosong');
     items.push(item);
   }
-  const codeIdentities = new Map();
-  items.filter(item => item.kode).forEach(item => {
-    const key = item.kode.toLowerCase();
-    if (!codeIdentities.has(key)) codeIdentities.set(key, new Set());
-    codeIdentities.get(key).add(item.mekari_item_id || 'NO_MEKARI_ID');
-  });
-  items.forEach(item => {
-    if (item.kode && codeIdentities.get(item.kode.toLowerCase())?.size > 1) {
-      item.issues.push('Kode Excel dipakai oleh lebih dari satu Mekari ID');
-    }
-  });
   return { items, skipped };
 }
 function buildGroups(items, taxonomy) {
@@ -261,7 +249,7 @@ export function renderMasterItem(state) {
       <div class="master-mapping-toolbar"><span id="masterMappingProgress">0 kategori dipetakan</span><button type="button" class="button secondary" id="masterAcceptSuggestions">Konfirmasi semua saran yang cocok</button></div>
       <div class="project-table-wrap master-mapping-wrap"><table class="project-table master-mapping-table"><thead><tr><th>Kategori sumber Excel</th><th>Item</th><th>Tujuan LV1 / LV2 Mekari</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="masterMappingRows"></tbody></table></div>
       <div class="master-step-heading master-step-heading-spaced"><span>04</span><div><h2>Preview item</h2><p>Contoh hasil ekstraksi. Belum ada data yang ditulis ke database.</p></div></div>
-      <div class="master-preview-tools"><label class="master-search-field"><span>Cari item</span><input id="masterItemSearch" type="search" placeholder="Cari kode, nama, atau kategori..."></label><label class="master-filter-field"><span>Filter</span><select id="masterItemStatusFilter"><option value="all">Semua item</option><option value="issues">Perlu pemeriksaan</option><option value="missing-code">Kode kosong</option><option value="unmapped">Kategori belum dipetakan</option><option value="alt-unit">Memiliki satuan alternatif</option><option value="ready">Tidak ada catatan & kategori terpetakan</option></select></label></div>
+      <div class="master-preview-tools"><label class="master-search-field"><span>Cari item</span><input id="masterItemSearch" type="search" placeholder="Cari kode, nama, atau kategori..."></label><label class="master-filter-field"><span>Filter</span><select id="masterItemStatusFilter"><option value="all">Semua item</option><option value="issues">Perlu pemeriksaan</option><option value="missing-code">Kode lama kosong (opsional)</option><option value="unmapped">Kategori belum dipetakan</option><option value="alt-unit">Memiliki satuan alternatif</option><option value="ready">Tidak ada catatan & kategori terpetakan</option></select></label></div>
       <div class="project-table-wrap master-item-preview-wrap"><table class="project-table master-item-preview-table"><thead><tr><th>No. item</th><th>Item & catatan pemeriksaan</th><th>Kategori sumber</th><th>Satuan dasar</th><th>Satuan alternatif / konversi</th><th>Harga rencana</th><th>Harga input</th><th>Harga aktual</th></tr></thead><tbody id="masterItemPreviewRows"></tbody></table></div>
       <p class="project-form-help" id="masterItemPreviewFootnote"></p>
       <div class="master-import-actions"><button type="button" class="button secondary" id="masterItemReset">Hapus hasil pembacaan</button></div>
@@ -507,7 +495,7 @@ export function bindMasterItem(state) {
   }
   function renderPreview() {
     const skippedCount = skippedRows;
-    const codeMissing=items.filter(i=>!i.kode).length, withAlt=items.filter(i=>i.aux_uom).length, issueCount=items.filter(i=>i.issues.length).length;
+    const withAlt=items.filter(i=>i.aux_uom).length, issueCount=items.filter(i=>i.issues.length).length;
     const importGroups = buildImportPayload(items, confirmed);
     const missingIdRows = items.filter(item => !item.mekari_item_id).length;
     const held = importGroups.filter(x => x.issues.length).length;
@@ -525,7 +513,7 @@ export function bindMasterItem(state) {
       const category=[item.raw_lv1,item.raw_lv2,item.raw_lv3].filter(Boolean).join(' › ');
       const unit=item.aux_uom?(item.aux_qty??'—')+' '+esc(item.aux_uom)+' = '+(item.raw_neededin_aux_qty??'—')+' '+esc(item.base_uom)+(item.qty_per_aux?' <small>(1 '+esc(item.aux_uom)+' = '+item.qty_per_aux.toLocaleString('id-ID',{maximumFractionDigits:4})+' '+esc(item.base_uom)+')</small>':''):'—';
       const issueText=item.issues.length?'<span class="master-item-issue-text">'+esc(item.issues.join('; '))+'</span>':'<span class="master-item-no-issue">Tidak ada catatan</span>';
-      return `<tr class="${item.issues.length?'master-row-invalid':''}"><td><strong>${index+1}</strong><small>Baris Excel: ${item.source_row}</small></td><td><strong>${esc(item.kode||'Kode belum tersedia')}</strong><small>${esc(item.nama)}</small><div class="master-item-inline-issue"><span class="master-item-issue-label">Pemeriksaan</span>${issueText}</div></td><td>${esc(category)}</td><td>${esc(item.base_uom)}</td><td>${unit}</td><td>${currency(item.planned_price)}</td><td>${currency(item.input_price)}</td><td>${currency(item.actual_price)}</td></tr>`;
+      return `<tr class="${item.issues.length?'master-row-invalid':''}"><td><strong>${index+1}</strong><small>Baris Excel: ${item.source_row}</small></td><td><strong>${esc(item.kode||'Tanpa kode lama (opsional)')}</strong><small>${esc(item.nama)}</small><div class="master-item-inline-issue"><span class="master-item-issue-label">Pemeriksaan</span>${issueText}</div></td><td>${esc(category)}</td><td>${esc(item.base_uom)}</td><td>${unit}</td><td>${currency(item.planned_price)}</td><td>${currency(item.input_price)}</td><td>${currency(item.actual_price)}</td></tr>`;
     }).join('');
     footnote.textContent='Menampilkan '+filtered.length.toLocaleString('id-ID')+' dari '+items.length.toLocaleString('id-ID')+' baris Excel. '+skippedCount.toLocaleString('id-ID')+' baris dilewati. Import menggabungkan baris dengan Mekari ID yang sama.';
     status.textContent='Berhasil membaca '+sourceSelect.value+': '+items.length.toLocaleString('id-ID')+' baris dari sheet Raw.';
