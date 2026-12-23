@@ -1,0 +1,114 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  parseWorkbookRows,
+  buildImportPayload
+} from '../frontend/js/modules/master-item.js';
+
+const headers = [
+  'Kode',
+  'RawCategory1',
+  'RawCategory2',
+  'RawCategory3',
+  'Nama',
+  'Raw-baseQTY-UOM',
+  'ExcelKode',
+  'MekariItemID',
+  'MekariKodeProduk',
+  'MekariNamaProduk',
+  'MekariSatuan',
+  'MekariLV1',
+  'MekariLV2',
+  'MekariLV3',
+  'MappingStatus'
+];
+
+function row({
+  kode = '',
+  rawLv1 = 'MATERIAL',
+  rawLv2 = 'A. Besi dan baja',
+  rawLv3 = '',
+  nama = 'Besi beton polos 10 mm',
+  baseUom = 'batang',
+  excelKode = '',
+  mekariId = '104800211',
+  mekariCode = 'M-BESI-010',
+  mekariName = 'Besi beton polos 10 mm',
+  mekariUom = 'Batang',
+  mekariLv1 = 'MATERIAL',
+  mekariLv2 = 'Besi dan baja',
+  mekariLv3 = 'Besi beton',
+  mappingStatus = 'Mapped'
+} = {}) {
+  return [
+    kode, rawLv1, rawLv2, rawLv3, nama, baseUom, excelKode,
+    mekariId, mekariCode, mekariName, mekariUom,
+    mekariLv1, mekariLv2, mekariLv3, mappingStatus
+  ];
+}
+
+function parseRows(dataRows) {
+  const previous = globalThis.XLSX;
+  globalThis.XLSX = {
+    utils: {
+      sheet_to_json: () => [headers, ...dataRows]
+    }
+  };
+  try {
+    return parseWorkbookRows({ Sheets: { Raw: {} } });
+  } finally {
+    if (previous === undefined) delete globalThis.XLSX;
+    else globalThis.XLSX = previous;
+  }
+}
+
+const confirmed = new Map([
+  ['MATERIAL¦A. Besi dan baja¦', { lv1: 'MATERIAL', lv2: 'Besi dan baja' }]
+]);
+
+test('Master Item: Mekari ID valid tetap lolos saat Kode dan ExcelKode kosong', () => {
+  const parsed = parseRows([row({ kode: '', excelKode: '' })]);
+  assert.equal(parsed.items.length, 1);
+  assert.deepEqual(parsed.items[0].issues, []);
+
+  const [payload] = buildImportPayload(parsed.items, confirmed);
+  assert.equal(payload.mekari_item_id, '104800211');
+  assert.equal(payload.excel_kode, '');
+  assert.deepEqual(payload.issues, []);
+});
+
+test('Master Item: Kode Excel lama yang sama boleh dipakai oleh Mekari ID berbeda', () => {
+  const parsed = parseRows([
+    row({ kode: 'BB52', excelKode: 'BB52', mekariId: '104800211', nama: 'Besi beton 10 mm', mekariName: 'Besi beton 10 mm' }),
+    row({ kode: 'BB52', excelKode: 'BB52', mekariId: '104800212', nama: 'Besi beton 12 mm', mekariName: 'Besi beton 12 mm', mekariCode: 'M-BESI-012' })
+  ]);
+
+  assert.equal(parsed.items.every(item => item.issues.length === 0), true);
+  const payload = buildImportPayload(parsed.items, confirmed);
+  assert.equal(payload.length, 2);
+  assert.equal(payload.every(item => item.issues.length === 0), true);
+  assert.deepEqual(payload.map(item => item.mekari_item_id), ['104800211', '104800212']);
+  assert.equal(payload.every(item => item.excel_kode === 'BB52'), true);
+});
+
+test('Master Item: Mekari ID tetap wajib', () => {
+  const parsed = parseRows([row({ mekariId: '' })]);
+  assert.equal(parsed.items.length, 1);
+  assert.ok(parsed.items[0].issues.includes('Mekari ID kosong'));
+  assert.equal(buildImportPayload(parsed.items, confirmed).length, 0);
+});
+
+test('Master Item: metadata kategori Mekari tetap wajib', () => {
+  const parsed = parseRows([row({ mekariLv1: '', mekariLv2: '' })]);
+  assert.ok(parsed.items[0].issues.includes('Metadata Mekari belum lengkap'));
+  assert.ok(parsed.items[0].issues.includes('LV2 Mekari kosong'));
+  const [payload] = buildImportPayload(parsed.items, confirmed);
+  assert.ok(payload.issues.length > 0);
+});
+
+test('Master Item: mapping kategori sumber tetap harus dikonfirmasi', () => {
+  const parsed = parseRows([row()]);
+  const [payload] = buildImportPayload(parsed.items, new Map());
+  assert.ok(payload.issues.includes('Kategori sumber belum dikonfirmasi'));
+});
