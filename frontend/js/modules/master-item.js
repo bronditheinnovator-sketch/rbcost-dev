@@ -165,48 +165,20 @@ export function buildImportPayload(sourceItems, confirmedMappings = new Map()) {
   });
 }
 
-function renderCatalogRows(items) {
-  if (!items.length) {
-    return '<tr><td colspan="9">Tidak ada item yang cocok.</td></tr>';
-  }
+function renderCatalogRows(items, allItems) {
+  if (!items.length) return '<tr><td colspan="6">Tidak ada item yang cocok.</td></tr>';
 
   return items.map(item => {
-    const mekariId = String(item.mekari_item_id || '').trim();
-    const mekariCode = String(item.mekari_kode_produk || '').trim();
-    const mekariName = String(item.mekari_nama_produk || '').trim();
-    const mekariCategory = [
-      item.mekari_lv1, item.mekari_lv2, item.mekari_lv3
-    ].filter(Boolean).join(' › ');
-
+    const index = allItems.indexOf(item);
     return `
       <tr>
-        <td>
-          <strong>${esc(item.kode || '—')}</strong>
-          <small>${esc(item.nama || 'Tanpa nama')}</small>
-        </td>
-        <td>
-          ${esc(item.kelompok || '—')}
-          <small>${esc(item.subkelompok || '')}</small>
-        </td>
-        <td>${esc(item.satuan || '—')}</td>
-        <td>${esc(item.jenis_item || '—')}</td>
-        <td>
-          <span class="tag ${item.aktif === true ? 'closed' : 'wait'}">
-            ${item.aktif === true ? 'Aktif' : 'Nonaktif'}
-          </span>
-        </td>
-        <td>${currency(item.harga_referensi)}</td>
-        <td>
-          <strong>${esc(mekariId || 'Belum terhubung')}</strong>
-          <small>${esc(mekariCode)}</small>
-        </td>
-        <td>
-          ${esc(mekariName || '—')}
-          <small>${esc(mekariCategory)}</small>
-        </td>
-        <td>${esc(item.excel_kode || '—')}</td>
-      </tr>
-    `;
+        <td><strong>${esc(item.nama || 'Tanpa nama')}</strong><small>${esc(item.kode || 'Tanpa kode')}</small></td>
+        <td>${esc(item.kelompok || '—')}<small>${esc(item.subkelompok || '')}</small></td>
+        <td>${esc(item.satuan || '—')}<small>${esc(item.jenis_item || '—')}</small></td>
+        <td><span class="tag ${item.aktif === true ? 'closed' : 'wait'}">${item.aktif === true ? 'Aktif' : 'Nonaktif'}</span></td>
+        <td class="master-catalog-price">${currency(item.harga_referensi)}</td>
+        <td><button type="button" class="button secondary master-detail-button" data-catalog-index="${index}">Detail</button></td>
+      </tr>`;
   }).join('');
 }
 
@@ -254,34 +226,35 @@ export function renderMasterItem(state) {
       <div id="masterCatalogStatus" class="master-import-status" aria-live="polite">Memuat katalog item...</div>
 
       <div class="project-table-wrap master-item-preview-wrap">
-        <table class="project-table master-item-preview-table">
-          <thead>
-            <tr>
-              <th>Kode & nama item</th>
-              <th>Kelompok</th>
-              <th>Satuan</th>
-              <th>Jenis</th>
-              <th>Status</th>
-              <th>Harga referensi</th>
-              <th>Mekari ID / kode</th>
-              <th>Nama & kategori Mekari</th>
-              <th>Kode Excel</th>
-            </tr>
-          </thead>
-          <tbody id="masterCatalogRows">
-            <tr><td colspan="9">Memuat data katalog...</td></tr>
-          </tbody>
+        <table class="project-table master-item-preview-table master-catalog-table">
+          <thead><tr><th>Nama item</th><th>Kelompok</th><th>Satuan / jenis</th><th>Status</th><th>Harga referensi</th><th>Aksi</th></tr></thead>
+          <tbody id="masterCatalogRows"><tr><td colspan="6">Memuat data katalog...</td></tr></tbody>
         </table>
       </div>
 
-      <div class="master-preview-tools">
+      <div class="master-catalog-pagination">
         <p class="project-form-help" id="masterCatalogFootnote">Menunggu data katalog.</p>
-        <div class="master-import-actions">
-          <button type="button" class="button secondary" id="masterCatalogPrev" disabled>Sebelumnya</button>
-          <span id="masterCatalogPage">Halaman 1</span>
-          <button type="button" class="button secondary" id="masterCatalogNext" disabled>Berikutnya</button>
+        <div class="master-catalog-page-controls">
+          <label>Baris
+            <select id="masterCatalogPageSize"><option value="10">10</option><option value="20" selected>20</option><option value="50">50</option><option value="100">100</option></select>
+          </label>
+          <button type="button" class="button secondary" id="masterCatalogFirst" disabled>«</button>
+          <button type="button" class="button secondary" id="masterCatalogPrev" disabled>‹</button>
+          <div id="masterCatalogPageNumbers" class="master-catalog-page-numbers"></div>
+          <button type="button" class="button secondary" id="masterCatalogNext" disabled>›</button>
+          <button type="button" class="button secondary" id="masterCatalogLast" disabled>»</button>
+          <label>Ke
+            <input id="masterCatalogJump" type="number" min="1" value="1">
+          </label>
+          <button type="button" class="button secondary" id="masterCatalogGo">Buka</button>
         </div>
       </div>
+      <dialog id="masterCatalogDetail" class="master-catalog-detail-dialog">
+        <div class="master-catalog-detail-shell">
+          <div class="master-catalog-detail-head"><div><span class="eyebrow">Detail katalog</span><h2 id="masterCatalogDetailTitle">Detail item</h2><p id="masterCatalogDetailCode"></p></div><button type="button" class="button secondary" id="masterCatalogDetailClose">Tutup</button></div>
+          <div id="masterCatalogDetailBody" class="master-catalog-detail-body"></div>
+        </div>
+      </dialog>
     </section>
     <section class="box master-source-box">
       <div class="master-step-heading"><span>01</span><div><h2>Ambil database operasional</h2><p>RUMAH menjadi baseline parser; KOST digunakan sebagai file pembanding.</p></div></div>
@@ -330,13 +303,24 @@ export function bindMasterItem(state) {
   const catalogPageLabel = document.getElementById('masterCatalogPage');
   const catalogPrev = document.getElementById('masterCatalogPrev');
   const catalogNext = document.getElementById('masterCatalogNext');
+  const catalogFirst = document.getElementById('masterCatalogFirst');
+  const catalogLast = document.getElementById('masterCatalogLast');
+  const catalogPageNumbers = document.getElementById('masterCatalogPageNumbers');
+  const catalogPageSizeSelect = document.getElementById('masterCatalogPageSize');
+  const catalogJump = document.getElementById('masterCatalogJump');
+  const catalogGo = document.getElementById('masterCatalogGo');
+  const catalogDetail = document.getElementById('masterCatalogDetail');
+  const catalogDetailBody = document.getElementById('masterCatalogDetailBody');
+  const catalogDetailTitle = document.getElementById('masterCatalogDetailTitle');
+  const catalogDetailCode = document.getElementById('masterCatalogDetailCode');
+  const catalogDetailClose = document.getElementById('masterCatalogDetailClose');
   const catalogReload = document.getElementById('masterCatalogReload');
 
   let catalogItems = [];
   let catalogPage = 1;
   let catalogLoaded = false;
   let catalogLoading = false;
-  const catalogPageSize = 50;
+  let catalogPageSize = 20;
 
   function getFilteredCatalog() {
     const query = (catalogSearch?.value || '').trim().toLocaleLowerCase('id-ID');
@@ -386,7 +370,7 @@ export function bindMasterItem(state) {
       Number(value).toLocaleString('id-ID') + '</strong></div>'
     ).join('');
 
-    catalogRows.innerHTML = renderCatalogRows(pageItems);
+    catalogRows.innerHTML = renderCatalogRows(pageItems, catalogItems);
     const shownFrom = filtered.length ? start + 1 : 0;
     const shownTo = Math.min(start + catalogPageSize, filtered.length);
 
@@ -400,6 +384,19 @@ export function bindMasterItem(state) {
     catalogPageLabel.textContent = 'Halaman ' + catalogPage + ' dari ' + totalPages;
     catalogPrev.disabled = catalogPage <= 1;
     catalogNext.disabled = catalogPage >= totalPages;
+    catalogFirst.disabled = catalogPage <= 1;
+    catalogLast.disabled = catalogPage >= totalPages;
+    catalogJump.max = String(totalPages);
+    catalogJump.value = String(catalogPage);
+    const pages = [];
+    const firstPage = Math.max(1, Math.min(catalogPage - 2, totalPages - 4));
+    const lastPage = Math.min(totalPages, firstPage + 4);
+    for (let page = firstPage; page <= lastPage; page += 1) {
+      pages.push('<button type="button" class="button secondary master-page-number' +
+        (page === catalogPage ? ' active' : '') + '" data-page="' + page +
+        '" aria-current="' + (page === catalogPage ? 'page' : 'false') + '">' + page + '</button>');
+    }
+    catalogPageNumbers.innerHTML = pages.join('');
   }
 
   async function loadCatalog() {
@@ -456,10 +453,62 @@ export function bindMasterItem(state) {
 
   catalogNext?.addEventListener('click', () => {
     const totalPages = Math.max(1, Math.ceil(getFilteredCatalog().length / catalogPageSize));
-    if (catalogPage < totalPages) {
-      catalogPage += 1;
+    if (catalogPage < totalPages) { catalogPage += 1; renderCatalog(); }
+  });
+  catalogFirst?.addEventListener('click', () => { catalogPage = 1; renderCatalog(); });
+  catalogLast?.addEventListener('click', () => {
+    catalogPage = Math.max(1, Math.ceil(getFilteredCatalog().length / catalogPageSize));
+    renderCatalog();
+  });
+  catalogPageNumbers?.addEventListener('click', event => {
+    const button = event.target.closest('button[data-page]');
+    if (!button) return;
+    catalogPage = Number(button.dataset.page);
+    renderCatalog();
+  });
+  catalogPageSizeSelect?.addEventListener('change', () => {
+    catalogPageSize = Number(catalogPageSizeSelect.value) || 20;
+    catalogPage = 1;
+    renderCatalog();
+  });
+  catalogGo?.addEventListener('click', () => {
+    const totalPages = Math.max(1, Math.ceil(getFilteredCatalog().length / catalogPageSize));
+    const target = Number(catalogJump.value);
+    if (Number.isInteger(target) && target >= 1 && target <= totalPages) {
+      catalogPage = target;
       renderCatalog();
+    } else {
+      catalogJump.value = String(catalogPage);
     }
+  });
+  catalogRows?.addEventListener('click', event => {
+    const button = event.target.closest('button[data-catalog-index]');
+    if (!button) return;
+    const item = catalogItems[Number(button.dataset.catalogIndex)];
+    if (!item) return;
+    const category = [item.mekari_lv1, item.mekari_lv2, item.mekari_lv3].filter(Boolean).join(' › ') || '—';
+    const fields = [
+      ['Nama operasional', item.nama], ['Kode internal', item.kode],
+      ['Kelompok', [item.kelompok, item.subkelompok].filter(Boolean).join(' › ')],
+      ['Satuan', item.satuan], ['Jenis item', item.jenis_item],
+      ['Harga referensi', currency(item.harga_referensi)],
+      ['Status', item.aktif === true ? 'Aktif' : 'Nonaktif'],
+      ['Mekari Item ID', item.mekari_item_id], ['Kode produk Mekari', item.mekari_kode_produk],
+      ['Nama produk Mekari', item.mekari_nama_produk], ['Kategori Mekari', category],
+      ['Satuan Mekari', item.mekari_satuan], ['Kode Excel (referensi lama)', item.excel_kode],
+      ['Jumlah baris Excel', item.excel_rows]
+    ];
+    catalogDetailTitle.textContent = item.nama || 'Tanpa nama';
+    catalogDetailCode.textContent = item.kode || 'Tanpa kode';
+    catalogDetailBody.innerHTML = fields.map(([label, value]) =>
+      '<div class="master-detail-field"><span>' + esc(label) + '</span><strong>' +
+      esc(value === null || value === undefined || value === '' ? '—' : value) +
+      '</strong></div>').join('');
+    if (!catalogDetail.open) catalogDetail.showModal();
+  });
+  catalogDetailClose?.addEventListener('click', () => catalogDetail.close());
+  catalogDetail?.addEventListener('click', event => {
+    if (event.target === catalogDetail) catalogDetail.close();
   });
 
   catalogReload?.addEventListener('click', loadCatalog);
