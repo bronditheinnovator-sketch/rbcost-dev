@@ -240,7 +240,7 @@ export function renderMasterItem(state) {
           </label>
           <button type="button" class="button secondary" id="masterCatalogFirst" disabled>«</button>
           <button type="button" class="button secondary" id="masterCatalogPrev" disabled>‹</button>
-          <div id="masterCatalogPageNumbers" class="master-catalog-page-numbers"></div>
+          <div id="masterCatalogPageNumbers" class="master-catalog-page-numbers"></div><span id="masterCatalogPage" hidden>Halaman 1</span>
           <button type="button" class="button secondary" id="masterCatalogNext" disabled>›</button>
           <button type="button" class="button secondary" id="masterCatalogLast" disabled>»</button>
           <label>Ke
@@ -424,7 +424,7 @@ export function bindMasterItem(state) {
     } catch (error) {
       catalogStatus.textContent = error?.message || 'Gagal mengambil data katalog.';
       if (!catalogLoaded) {
-        catalogRows.innerHTML = '<tr><td colspan="9">Data katalog gagal dimuat.</td></tr>';
+        catalogRows.innerHTML = '<tr><td colspan="6">Data katalog gagal dimuat.</td></tr>';
         catalogFootnote.textContent = 'Periksa koneksi, hak akses Admin, dan RPC katalog.';
       }
       showNotice(catalogStatus.textContent);
