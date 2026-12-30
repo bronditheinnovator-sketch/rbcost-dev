@@ -32,10 +32,20 @@ function canonicalLv1(raw) {
   return SOURCE_CATEGORY_LABELS[value.toUpperCase()] || (['MATERIAL', 'UPAH'].includes(value.toUpperCase()) ? value.toUpperCase() : value);
 }
 function isSingleLevelSource(group) { return ['UPAH', 'SUBKON PM'].includes(canonicalLv1(group.raw_lv1).toUpperCase()); }
-function suggestMapping(group, taxonomy) {
+export function suggestMapping(group, taxonomy) {
   if (isSingleLevelSource(group)) return null;
   const lv1 = canonicalLv1(group.raw_lv1);
   const lv2 = String(group.raw_lv2 || '').replace(/^[A-Z]\.\s*/i, '').trim();
+
+  // Legacy Excel groups several metal families together. Suggest the existing
+  // Mekari "Besi Hollow" LV2 for review; never auto-confirm this broad alias.
+  if (lv1 === 'MATERIAL' && normalize(lv2) === normalize('Besi, Metal / Logam Composite')) {
+    const metalMatch = taxonomy.find(path =>
+      path.lv1 === 'MATERIAL' && normalize(path.lv2) === normalize('Besi Hollow')
+    );
+    return metalMatch ? { lv1: metalMatch.lv1, lv2: metalMatch.lv2 } : null;
+  }
+
   const match = taxonomy.find(path => path.lv1 === lv1 && normalize(path.lv2) === normalize(lv2));
   return match ? { lv1: match.lv1, lv2: match.lv2 } : null;
 }
