@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 
 import {
   parseWorkbookRows,
-  buildImportPayload
+  buildImportPayload,
+  suggestMapping
 } from '../frontend/js/modules/master-item.js';
 
 const headers = [
@@ -141,4 +142,27 @@ test('Master Item: harga Aktual yang berbeda pada Mekari ID sama ditahan', () =>
   ]);
   const [payload] = buildImportPayload(parsed.items, confirmed);
   assert.ok(payload.issues.includes('Data operasional/metadata berbeda antarbaris dengan Mekari ID sama'));
+});
+
+test('Master Item: kategori metal legacy memberi saran Besi Hollow tanpa auto-confirm', () => {
+  const taxonomy = [
+    { lv1: 'MATERIAL', lv2: 'Besi Hollow' },
+    { lv1: 'MATERIAL', lv2: 'Besi Beton' }
+  ];
+  const suggestion = suggestMapping({
+    raw_lv1: 'MATERIAL',
+    raw_lv2: 'D. Besi, Metal / Logam Composite'
+  }, taxonomy);
+
+  assert.deepEqual(suggestion, { lv1: 'MATERIAL', lv2: 'Besi Hollow' });
+  const parsed = parseRows([row({
+    rawLv2: 'D. Besi, Metal / Logam Composite',
+    mekariLv2: 'Besi Hollow'
+  })]);
+  const [unconfirmed] = buildImportPayload(parsed.items, new Map());
+  assert.ok(unconfirmed.issues.includes('Kategori sumber belum dikonfirmasi'));
+  const [confirmedItem] = buildImportPayload(parsed.items, new Map([
+    ['MATERIAL¦D. Besi, Metal / Logam Composite¦', suggestion]
+  ]));
+  assert.deepEqual(confirmedItem.issues, []);
 });
