@@ -120,3 +120,20 @@ test('QC: Subkon Purlog dikecualikan, subkon lain tetap masuk QC', () => {
   assert.equal(isExcludedFromQc({ categoryName: 'SUBKON-PURLOG' }), true);
   assert.equal(isExcludedFromQc({ group: 'Subkon Atap' }), false);
 });
+
+test('Upah: kategori otomatis dan satu baris budget bila hanya ada satu kategori', async () => {
+  const { automaticCategory } = await import('../frontend/js/modules/pengajuan.js');
+  const { singleLevelCategory } = await import('../frontend/js/modules/budgeting.js');
+  const upah = { id: 'u', kelompok: 'UPAH', jenis_item: 'upah' };
+  const material = { id: 'm', kelompok: 'MATERIAL', jenis_item: 'material' };
+  assert.equal(automaticCategory([upah, material], 'upah'), upah);
+  assert.equal(automaticCategory([upah, material], 'material'), null);
+  assert.equal(automaticCategory([upah, { ...upah, id: 'u2' }], 'upah'), null);
+  assert.equal(automaticCategory([material], 'upah'), null);
+  assert.equal(singleLevelCategory([upah, material], 'UPAH'), upah);
+  assert.equal(singleLevelCategory([upah, material], 'MATERIAL'), null);
+  assert.equal(singleLevelCategory([upah, { ...upah, id: 'u2' }], 'UPAH'), null);
+  const purlog = { id: 'p', kelompok: 'SUBKON PURLOG', jenis_item: 'subkon_qc' };
+  assert.equal(automaticCategory([purlog], 'subkon_qc'), null);
+  assert.equal(singleLevelCategory([purlog], 'SUBKON PURLOG'), null);
+});

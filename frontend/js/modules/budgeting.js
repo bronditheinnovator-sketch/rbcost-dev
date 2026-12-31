@@ -1,5 +1,6 @@
 import { esc, formatRupiah, showNotice } from '../shared.js';
 import { RBC_RPC } from '../api/rbcost-rpc.js';
+import { isSingleLevelType, singleLevelLabel } from './pengajuan.js';
 
 const moneyBudgeting = (value) => formatRupiah(Number(value) || 0);
 const amount = (item, key) => Number(item?.[key]) || 0;
@@ -13,6 +14,12 @@ function total(items) {
       ? amount(item, 'nilai_budget') - amount(item, 'nilai_aktual') - amount(item, 'nilai_komitmen')
       : amount(item, 'sisa'))
   }), { budget: 0, aktual: 0, komitmen: 0, sisa: 0 });
+}
+
+/** Kelompok Upah/Subkon PM yang hanya berisi satu kategori ditampilkan sebagai satu baris. */
+export function singleLevelCategory(categories, lv1) {
+  const group = categories.filter((item) => (item.kelompok || 'Belum dikelompokkan') === lv1);
+  return group.length === 1 && isSingleLevelType(group[0].jenis_item) ? group[0] : null;
 }
 
 function amountCells(values) {
@@ -44,7 +51,7 @@ export function renderBudgeting(state) {
     <dialog id="budgetDetailDialog" class="budget-detail-dialog">
       <div class="budget-detail-shell">
         <header class="budget-detail-head">
-          <div><div class="eyebrow">Drill-down anggaran · LV3</div><h2 id="budgetDetailTitle">Detail kategori</h2><p id="budgetDetailSubtitle"></p></div>
+          <div><div class="eyebrow">Rincian anggaran</div><h2 id="budgetDetailTitle">Detail kategori</h2><p id="budgetDetailSubtitle"></p></div>
           <button type="button" class="button secondary" id="budgetDetailClose">Tutup</button>
         </header>
         <div id="budgetDetailContent" class="budget-detail-content">Pilih kategori untuk melihat detail.</div>
@@ -110,7 +117,7 @@ export function bindBudgeting(state) {
   function render() {
     const query = ($('budgetSearch')?.value || '').trim().toLocaleLowerCase('id');
     const filtered = categories.filter((item) =>
-      [item.kelompok, item.subkelompok, item.nama, item.kode_akun]
+      [item.kelompok, item.subkelompok, item.nama, item.kode_akun, singleLevelLabel(item.jenis_item)]
         .some((value) => String(value || '').toLocaleLowerCase('id').includes(query))
     );
     const overall = total(categories);
@@ -147,6 +154,14 @@ export function bindBudgeting(state) {
       const currentLv1 = lv1Index++;
       const lv1Items = [...lv2Map.values()].flat();
       const lv1Total = total(lv1Items);
+      const single = singleLevelCategory(categories, lv1);
+      if (single) {
+        return `<tr class="budget-row-lv1">
+          <td><button class="budget-lv3-open budget-single-open" type="button" data-budget-detail="${esc(single.id)}" title="Lihat rincian transaksi">${esc(singleLevelLabel(single.jenis_item))}</button><span class="budget-level-tag">LV1</span></td>
+          <td>${moneyBudgeting(lv1Total.budget)}</td><td>${moneyBudgeting(lv1Total.aktual)}</td><td>${moneyBudgeting(lv1Total.komitmen)}</td>
+          <td class="${lv1Total.sisa < 0 ? 'budget-negative' : ''}"><strong>${moneyBudgeting(lv1Total.sisa)}</strong></td>
+        </tr>`;
+      }
       const lv1Closed = collapsedLv1.has(String(currentLv1));
       const lv1Row = `<tr class="budget-row-lv1">
         <td><button class="budget-toggle" type="button" data-budget-toggle="lv1" data-budget-key="${currentLv1}" aria-expanded="${!lv1Closed}" aria-label="${lv1Closed ? 'Buka' : 'Tutup'} ${esc(lv1)}"><span aria-hidden="true">${lv1Closed ? '▸' : '▾'}</span></button><strong>${esc(lv1)}</strong><span class="budget-level-tag">LV1</span></td>

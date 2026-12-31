@@ -2208,6 +2208,7 @@ h1 {
   font:inherit; text-align:left; cursor:pointer; text-decoration:underline;
   text-decoration-color:#cbd5cc; text-underline-offset:3px;
 }
+.budget-single-open { font-weight:600; }
 .budget-lv3-open:hover { color:var(--green); text-decoration-color:var(--green); }
 .budget-detail-dialog {
   width:min(1080px,calc(100vw - 32px)); max-width:1080px;

@@ -14,6 +14,18 @@ const ITEM_TYPES = {
 export function isServiceType(type) {
   return type === 'upah' || type === 'subkon_pm' || type === 'subkon_qc';
 }
+/** Hanya Upah dan Subkon PM yang satu level. Subkon Purlog tetap memakai level kategori Mekari. */
+export function isSingleLevelType(type) {
+  return type === 'upah' || type === 'subkon_pm';
+}
+export function singleLevelLabel(type) {
+  return isSingleLevelType(type) ? ITEM_TYPES[type] : '';
+}
+/** Upah dan Subkon PM cukup satu kategori per proyek, sehingga PM tidak perlu memilihnya. */
+export function automaticCategory(categories, type) {
+  const matches = categories.filter((k) => k.jenis_item === type);
+  return isSingleLevelType(type) && matches.length === 1 ? matches[0] : null;
+}
 /** Pemesanan hanya menyalin nama item, sehingga keterangan ikut dimasukkan ke nama. */
 export function serviceItemName(type, description) {
   return `${ITEM_TYPES[type]} · ${String(description).trim()}`;
@@ -44,12 +56,13 @@ export function renderPengajuan(state) {
         <div class="pr-form-grid">
           <label class="project-field"><span>Jenis kebutuhan</span><select id="prType" required><option value="material">Material</option><option value="subkon_qc">Subkon Purlog</option><option value="upah">Upah</option><option value="subkon_pm">Subkon PM</option></select></label>
           <label class="project-field pr-span-2" id="prProductWrap"><span>Produk / kebutuhan</span><select id="prProduct" required><option value="">Memuat katalog...</option></select></label>
-          <label class="project-field"><span>Kategori budget</span><select id="prCategory" required><option value="">Pilih kategori</option></select></label>
+          <label class="project-field" id="prCategoryWrap"><span>Kategori budget</span><select id="prCategory" required><option value="">Pilih kategori</option></select></label>
           <label class="project-field"><span>Jumlah</span><input id="prQty" type="number" min="0.0001" step="0.0001" value="1" required></label>
           <label class="project-field"><span>Satuan</span><input id="prUnit" maxlength="40" required placeholder="mis. sak, m², OH"></label>
           <label class="project-field"><span>Harga satuan (Rp)</span><input id="prPrice" type="number" min="1" step="1" required></label>
           <label class="project-field pr-span-2" id="prDescriptionWrap" hidden><span>Keterangan pekerjaan (wajib 3–300 karakter)</span><textarea id="prDescription" rows="2" maxlength="300" placeholder="Jelaskan lingkup pekerjaan secara spesifik"></textarea></label>
         </div>
+        <p id="prCategoryInfo" class="project-form-help" aria-live="polite" hidden></p>
         <div class="project-form-actions"><button class="button secondary" type="submit">+ Tambahkan ke daftar</button></div>
       </form>
       <div id="prCartArea"></div>
@@ -148,6 +161,15 @@ export function bindPengajuan(state) {
       `<option value="${esc(k.id)}" data-sisa="${esc(k.sisa)}">${esc(k.nama)} · Sisa ${moneyPengajuan(k.sisa)}</option>`
     ).join('');
     categorySelect.disabled = categories.length === 0;
+
+    const automatic = automaticCategory(master.kategori, type);
+    const missing = isServiceType(type) && !categories.length;
+    if (automatic) categorySelect.value = automatic.id;
+    $('prCategoryWrap').hidden = Boolean(automatic) || missing;
+    $('prCategoryInfo').hidden = !automatic && !missing;
+    $('prCategoryInfo').textContent = automatic
+      ? `Otomatis masuk budget ${ITEM_TYPES[type]} · Sisa ${moneyPengajuan(automatic.sisa)}`
+      : missing ? `Proyek ini belum memiliki kategori ${ITEM_TYPES[type]}. Hubungi Admin.` : '';
   }
 
   function updateServiceFields() {
