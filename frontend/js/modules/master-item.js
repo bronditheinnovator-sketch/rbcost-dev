@@ -1,5 +1,18 @@
 import { esc, showNotice } from '../shared.js';
 import { RBC_RPC } from '../api/rbcost-rpc.js';
+import {
+  createMekariIndex, describeMatchDifferences, isExcludedLv1, matchExcelItem, matchItemKey, matchLv1Key, matchNameKey
+} from '../../../domain/item-matching-rules.js';
+
+const MATCH_STORAGE_KEY = 'rbcost.masterItem.matchDecisions.v1';
+const MATCH_ROW_LIMIT = 200;
+const CATALOG_ROW_LIMIT = 1000;
+// Keputusan pemilik data: Gordyn memakai harga aktual tertinggi dari baris-barisnya.
+const HIGHEST_PRICE_IDS = new Set(['104800958']);
+const MATCH_LABELS = {
+  exact: 'Cocok otomatis', file: 'ID dari file', confirmed: 'Dipilih peninjau', review: 'Perlu ditinjau',
+  none: 'Tidak ada saran', create: 'Buat di Mekari', skip: 'Dilewati', excluded: 'Tidak diimpor', invalid: 'ID bermasalah'
+};
 
 const SOURCE_CATEGORY_LABELS = { 'SUBKON-PM': 'SUBKON PM', 'SUBKON-PURLOG': 'SUBKON-PURLOG' };
 
@@ -49,6 +62,87 @@ export function suggestMapping(group, taxonomy) {
   const match = taxonomy.find(path => path.lv1 === lv1 && normalize(path.lv2) === normalize(lv2));
   return match ? { lv1: match.lv1, lv2: match.lv2 } : null;
 }
+function identityIssues(item) {
+  const issues = [];
+  if (!item.mekari_item_id) issues.push('Mekari ID kosong');
+  if (item.mapping_status && item.mapping_status.toLowerCase() !== 'mapped') issues.push('Status mapping bukan Mapped');
+  if (!item.mekari_nama_produk || !item.mekari_lv1) issues.push('Metadata Mekari belum lengkap');
+  if (item.mekari_lv1.toUpperCase() === 'MATERIAL' && !item.mekari_lv2) issues.push('LV2 Mekari kosong');
+  return issues;
+}
+function withMekariProduct(item, product, status) {
+  const next = {
+    ...item, mekari_item_id: String(product.id), mekari_kode_produk: product.kode || '',
+    mekari_nama_produk: product.nama, mekari_satuan: product.satuan || '', mekari_lv1: product.lv1 || '',
+    mekari_lv2: product.lv2 || '', mekari_lv3: product.lv3 || '', mapping_status: 'Mapped',
+    category_source: 'mekari', match_status: status
+  };
+  next.issues = [...item.source_issues, ...identityIssues(next)];
+  return next;
+}
+/**
+ * Mencocokkan hasil parser dengan daftar Mekari terbaru dan keputusan peninjau.
+ * Item tanpa keputusan tetap tanpa Mekari ID sehingga tidak dapat diimpor.
+ */
+export function applyMekariMatches(parsedItems, products, decisions = new Map()) {
+  const index = createMekariIndex(products);
+  return parsedItems.map(item => {
+    // Berlaku juga untuk file yang sudah memiliki Mekari ID per pekerjaan.
+    if (isExcludedLv1(item.raw_lv1)) return { ...item, issues: [], match_status: 'excluded', match_candidates: [] };
+    if (item.mekari_item_id) {
+      const product = index.byId.get(item.mekari_item_id);
+      if (item.mapping_status && item.mapping_status.toLowerCase() !== 'mapped') {
+        return { ...item, match_status: 'invalid', match_candidates: [] };
+      }
+      const problem = !product ? 'Mekari ID tidak ditemukan pada daftar Mekari terbaru'
+        : item.mekari_nama_produk && matchNameKey(item.mekari_nama_produk) !== matchNameKey(product.nama)
+          ? 'Nama produk Mekari di file berbeda dari daftar Mekari terbaru' : '';
+      if (problem) return { ...item, issues: [...item.issues, problem], match_status: 'invalid', match_candidates: [] };
+      return { ...withMekariProduct(item, product, 'file'), match_candidates: [] };
+    }
+    const match = matchExcelItem(item, index);
+    if (match.status === 'excluded') return { ...item, match_status: 'excluded', match_candidates: [] };
+    if (match.status === 'exact') return { ...withMekariProduct(item, match.product, 'exact'), match_candidates: [] };
+    const decision = decisions.get(matchItemKey(item));
+    const chosen = decision?.action === 'pick' ? index.byId.get(String(decision.id)) : null;
+    if (chosen) return { ...withMekariProduct(item, chosen, 'confirmed'), match_candidates: match.candidates };
+    const status = ['create', 'skip'].includes(decision?.action) ? decision.action : match.status;
+    return { ...item, match_status: status, match_candidates: match.candidates };
+  });
+}
+/** RUMAH adalah sumber harga utama. KOST hanya menambah item baru dan tidak mengubah item yang sudah ada. */
+export function isKostSource(source, fileName = '') {
+  return String(source).toUpperCase() === 'KOST' || /kost/i.test(String(fileName));
+}
+/**
+ * Mekari ID yang sudah tersimpan. Melempar error bila daftar mungkin tidak lengkap,
+ * karena item lama yang dikira baru akan menimpa harga RUMAH.
+ */
+export function existingMekariIds(rows) {
+  if (!Array.isArray(rows)) throw new Error('Daftar item RBCost tidak dapat dibaca.');
+  if (rows.length >= CATALOG_ROW_LIMIT) throw new Error('Daftar item RBCost mungkin terpotong, sehingga item baru tidak dapat dipastikan.');
+  const ids = new Set(rows.map(row => String(row.mekari_item_id || '').trim()
+    || (row.sumber === 'mekari_v79' ? String(row.sumber_id || '').trim() : '')
+    || (/^MKR-(.+)$/.exec(String(row.kode || ''))?.[1] || '')).filter(Boolean));
+  if (!ids.size) throw new Error('Belum ada item RUMAH di RBCost. Import RUMAH lebih dahulu.');
+  return ids;
+}
+/** existingIds hanya diisi untuk KOST. */
+export function selectImportable(groups, existingIds = null) {
+  return groups.filter(group => !group.issues.length && !existingIds?.has(group.mekari_item_id));
+}
+export function buildMatchCsv(items) {
+  const cell = value => {
+    const text = typeof value === 'number' ? String(value) : String(value ?? '').replace(/^[=+\-@\t\r]/, "'$&");
+    return '"' + text.replace(/"/g, '""') + '"';
+  };
+  const head = ['baris_excel', 'nama_excel', 'satuan', 'lv1', 'lv2', 'harga_aktual', 'status', 'mekari_id', 'mekari_nama', 'catatan'];
+  const lines = items.map(item => [
+    item.source_row, item.nama, item.base_uom, item.raw_lv1, item.raw_lv2, item.actual_price,
+    MATCH_LABELS[item.match_status] || '', item.mekari_item_id, item.mekari_nama_produk, item.issues.join('; ')
+  ]);
+  return '\ufeff' + [head, ...lines].map(line => line.map(cell).join(',')).join('\r\n');
+}
 export function parseWorkbookRows(workbook) {
   const sheet = workbook.Sheets.Raw;
   if (!sheet) throw new Error('Sheet "Raw" tidak ditemukan. Pilih workbook database item operasional.');
@@ -79,7 +173,10 @@ export function parseWorkbookRows(workbook) {
       continue;
     }
     const auxUom = String(get(row, 'auxUom') ?? '').trim();
-    const auxQty = parseNumber(get(row, 'auxQty'));
+    const auxQtyRaw = get(row, 'auxQty');
+    // Qty alternatif yang kosong memakai placeholder 1; satuan alternatif tidak ikut diimpor.
+    const auxPlaceholder = Boolean(auxUom) && String(auxQtyRaw ?? '').trim() === '';
+    const auxQty = auxPlaceholder ? 1 : parseNumber(auxQtyRaw);
     const rawNeed = parseNumber(get(row, 'conversion'));
     const conversion = auxUom && auxQty > 0 && rawNeed !== null ? rawNeed / auxQty : null;
     const item = {
@@ -95,20 +192,17 @@ export function parseWorkbookRows(workbook) {
       mekari_lv2: String(get(row, 'mekariLv2') ?? '').trim(),
       mekari_lv3: String(get(row, 'mekariLv3') ?? '').trim(),
       mapping_status: String(get(row, 'mappingStatus') ?? '').trim(),
-      aux_qty: auxQty, aux_uom: auxUom, raw_neededin_aux_qty: rawNeed, qty_per_aux: conversion,
+      aux_placeholder: auxPlaceholder, aux_qty: auxQty, aux_uom: auxUom, raw_neededin_aux_qty: rawNeed, qty_per_aux: conversion,
       base_uom: baseUom, planned_price: parseNumber(get(row, 'planned')),
       input_price: parseNumber(get(row, 'input')), actual_price: parseNumber(get(row, 'actual')), issues: []
     };
     if (!item.raw_lv1 || (!isSingleLevelSource(item) && !item.raw_lv2)) item.issues.push('Kategori sumber kosong');
-    if (auxUom && (!auxQty || auxQty <= 0)) item.issues.push('Qty alternatif kosong/tidak valid');
+    if (auxUom && (auxQty === null || auxQty <= 0)) item.issues.push('Qty alternatif kosong/tidak valid');
     if (auxUom && (rawNeed === null || rawNeed <= 0)) item.issues.push('Jumlah satuan dasar alternatif tidak valid');
     if (auxUom && (!conversion || conversion <= 0)) item.issues.push('Konversi satuan tidak valid');
     if (item.actual_price !== null && item.actual_price < 0) item.issues.push('Harga aktual tidak boleh negatif');
-    if (!item.mekari_item_id) item.issues.push('Mekari ID kosong');
-    if (item.mapping_status && item.mapping_status.toLowerCase() !== 'mapped') item.issues.push('Status mapping bukan Mapped');
-    if (!item.mekari_nama_produk || !item.mekari_lv1) item.issues.push('Metadata Mekari belum lengkap');
-    if (item.mekari_lv1.toUpperCase() === 'SUBKON-PURLOG') item.issues.push('SUBKON-PURLOG ditahan: jenis_item belum ditetapkan');
-    if (item.mekari_lv1.toUpperCase() === 'MATERIAL' && !item.mekari_lv2) item.issues.push('LV2 Mekari kosong');
+    item.source_issues = [...item.issues];
+    item.issues.push(...identityIssues(item));
     items.push(item);
   }
   return { items, skipped };
@@ -125,18 +219,22 @@ function buildGroups(items, taxonomy) {
 }
 
 
+function mekariCategory(row) {
+  const lv1 = canonicalLv1(row.mekari_lv1).toUpperCase();
+  return { lv1, lv2: ['UPAH', 'SUBKON PM'].includes(lv1) ? null : row.mekari_lv2 };
+}
 export function buildImportPayload(sourceItems, confirmedMappings = new Map()) {
   const byId = new Map();
   for (const item of sourceItems) {
     const id = String(item.mekari_item_id || '').trim();
-    if (!id) continue;
+    if (!id || isExcludedLv1(item.raw_lv1)) continue;
     if (!byId.has(id)) byId.set(id, []);
     byId.get(id).push(item);
   }
   return [...byId.entries()].map(([id, rows]) => {
-    const first = rows[0];
+    const first = rows[0], usesHighestPrice = HIGHEST_PRICE_IDS.has(id);
     const issues = [];
-    const mappedTargets = rows.map(row => isSingleLevelSource(row)
+    const mappedTargets = rows.map(row => row.category_source === 'mekari' ? mekariCategory(row) : isSingleLevelSource(row)
       ? { lv1: canonicalLv1(row.raw_lv1).toUpperCase(), lv2: null, automatic: true }
       : confirmedMappings.get(sourceGroupKey(row)) || null);
     const target = mappedTargets.find(Boolean) || null;
@@ -147,10 +245,11 @@ export function buildImportPayload(sourceItems, confirmedMappings = new Map()) {
     const jenisMap = { MATERIAL: 'material', UPAH: 'upah', 'SUBKON PM': 'subkon_pm', 'SUBKON-PM': 'subkon_pm' };
     const lv1 = String(first.mekari_lv1 || '').trim().toUpperCase();
     const jenis = jenisMap[lv1] || '';
-    if (!jenis) issues.push(lv1 === 'SUBKON-PURLOG' ? 'SUBKON-PURLOG belum memiliki klasifikasi jenis_item' : 'LV1 Mekari belum memiliki aturan jenis_item');
-    if (rows.some(row => row.nama !== first.nama || row.base_uom !== first.base_uom || row.mekari_nama_produk !== first.mekari_nama_produk || row.mekari_lv1 !== first.mekari_lv1 || row.mekari_lv2 !== first.mekari_lv2 || row.mekari_lv3 !== first.mekari_lv3 || row.actual_price !== first.actual_price)) {
+    if (!jenis) issues.push('LV1 Mekari belum memiliki aturan jenis_item');
+    if (rows.some(row => row.nama !== first.nama || row.base_uom !== first.base_uom || row.mekari_nama_produk !== first.mekari_nama_produk || row.mekari_lv1 !== first.mekari_lv1 || row.mekari_lv2 !== first.mekari_lv2 || row.mekari_lv3 !== first.mekari_lv3 || (!usesHighestPrice && row.actual_price !== first.actual_price))) {
       issues.push('Data operasional/metadata berbeda antarbaris dengan Mekari ID sama');
     }
+    if (rows.some(row => isExcludedLv1(row.mekari_lv1))) issues.push('Upah/Subkon tidak disimpan sebagai item');
     if (rows.some(row => row.issues.length)) issues.push('Satu atau lebih baris sumber memiliki catatan pemeriksaan');
     if (!first.nama || !first.base_uom || !first.mekari_nama_produk || !first.mekari_lv1) issues.push('Field wajib kosong');
     if (rows.some(row => row.mapping_status.toLowerCase() !== 'mapped')) issues.push('Status mapping harus Mapped pada seluruh baris sumber');
@@ -163,7 +262,7 @@ export function buildImportPayload(sourceItems, confirmedMappings = new Map()) {
       kelompok: target?.lv1 || '',
       subkelompok: target?.lv2 || '',
       jenis_item: jenis,
-      actual_price: first.actual_price,
+      actual_price: usesHighestPrice ? Math.max(...rows.map(row => row.actual_price ?? 0)) : first.actual_price,
       mekari_kode_produk: first.mekari_kode_produk || null,
       mekari_nama_produk: first.mekari_nama_produk,
       mekari_satuan: first.mekari_satuan || null,
@@ -267,9 +366,9 @@ export function renderMasterItem(state) {
       </dialog>
     </section>
     <section class="box master-source-box">
-      <div class="master-step-heading"><span>01</span><div><h2>Ambil database operasional</h2><p>RUMAH menjadi baseline parser; KOST digunakan sebagai file pembanding.</p></div></div>
+      <div class="master-step-heading"><span>01</span><div><h2>Ambil database operasional</h2><p>Unggah Excel tim apa adanya. RBCost mencocokkan setiap item ke daftar Mekari terbaru dari Notion.</p></div></div>
       <div class="master-source-controls">
-        <label class="project-field" for="masterItemSource"><span>Jenis database</span><select id="masterItemSource"><option value="RUMAH">RUMAH · baseline parser</option><option value="KOST">KOST · validation dataset</option></select></label>
+        <label class="project-field" for="masterItemSource"><span>Jenis database</span><select id="masterItemSource"><option value="RUMAH">RUMAH</option><option value="KOST">KOST · hanya item baru</option></select></label>
         <label class="project-field" for="masterItemFile"><span>File Excel (.xlsx)</span><input id="masterItemFile" type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"></label>
       </div>
       <p class="project-form-help">Parser hanya membaca sheet <code>Raw</code>. Sheet RAB, FG, AHS, dan laporan lain tidak diproses.</p>
@@ -279,16 +378,36 @@ export function renderMasterItem(state) {
       <div class="master-step-heading"><span>02</span><div><h2>Hasil pembacaan</h2><p>Data dipisahkan menjadi identitas item, satuan, konversi, dan referensi harga.</p></div></div>
       <div class="master-item-stats" id="masterItemStats"></div>
       <div class="master-item-note"><strong>Struktur satuan terdeteksi</strong><p>Satuan dasar berasal dari <code>Raw-baseQTY-UOM</code>. Satuan alternatif berasal dari <code>Raw-auxQTY-UOM</code>, dengan faktor konversi dari <code>RawNeededinAuxQty</code>. Harga Rencana, Input Harga, dan Aktual tetap terpisah.</p></div>
+      <div id="masterMatchSection" hidden>
+        <div class="master-step-heading master-step-heading-spaced"><span>03</span><div><h2>Cocokkan ke Mekari</h2><p>Nama, satuan, dan LV1 yang sama dicocokkan otomatis. Item lain perlu dipilih oleh peninjau. Upah, Subkon PM, Subkon Purlog, dan Alat Aset tidak diimpor; pekerjaan Upah/Subkon PM ditulis langsung saat Pengajuan. Kategori mengikuti produk Mekari yang dipilih.</p></div></div>
+        <div class="master-preview-tools"><label class="master-filter-field"><span>Tampilkan</span><select id="masterMatchFilter"></select></label><button type="button" class="button secondary" id="masterMatchDownload">Unduh hasil (CSV)</button></div>
+        <div class="project-table-wrap master-mapping-wrap"><table class="project-table master-mapping-table master-match-table"><thead><tr><th>Item Excel</th><th>Harga aktual</th><th>Produk Mekari</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="masterMatchRows"></tbody></table></div>
+        <p class="project-form-help" id="masterMatchFootnote"></p>
+        <datalist id="masterMatchProducts"></datalist>
+      </div>
+      <div id="masterCategorySection">
       <div class="master-step-heading master-step-heading-spaced"><span>03</span><div><h2>Mapping kategori sumber</h2><p>Setiap kombinasi kategori Excel perlu dipasangkan ke LV1/LV2 Mekari. Saran otomatis belum dianggap disetujui.</p></div></div>
       <div class="master-mapping-toolbar"><span id="masterMappingProgress">0 kategori dipetakan</span><button type="button" class="button secondary" id="masterAcceptSuggestions">Konfirmasi semua saran yang cocok</button></div>
       <div class="project-table-wrap master-mapping-wrap"><table class="project-table master-mapping-table"><thead><tr><th>Kategori sumber Excel</th><th>Item</th><th>Tujuan LV1 / LV2 Mekari</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="masterMappingRows"></tbody></table></div>
+      </div>
       <div class="master-step-heading master-step-heading-spaced"><span>04</span><div><h2>Preview item</h2><p>Contoh hasil ekstraksi. Belum ada data yang ditulis ke database.</p></div></div>
       <div class="master-preview-tools"><label class="master-search-field"><span>Cari item</span><input id="masterItemSearch" type="search" placeholder="Cari kode, nama, atau kategori..."></label><label class="master-filter-field"><span>Filter</span><select id="masterItemStatusFilter"><option value="all">Semua item</option><option value="issues">Perlu pemeriksaan</option><option value="missing-code">Kode lama kosong (opsional)</option><option value="unmapped">Kategori belum dipetakan</option><option value="alt-unit">Memiliki satuan alternatif</option><option value="ready">Tidak ada catatan & kategori terpetakan</option></select></label></div>
       <div class="project-table-wrap master-item-preview-wrap"><table class="project-table master-item-preview-table"><thead><tr><th>No. item</th><th>Item & catatan pemeriksaan</th><th>Kategori sumber</th><th>Satuan dasar</th><th>Satuan alternatif / konversi</th><th>Harga rencana</th><th>Harga input</th><th>Harga aktual</th></tr></thead><tbody id="masterItemPreviewRows"></tbody></table></div>
       <p class="project-form-help" id="masterItemPreviewFootnote"></p>
       <div class="master-import-actions"><button type="button" class="button secondary" id="masterItemReset">Hapus hasil pembacaan</button></div>
-      <div class="master-import-actions"><button type="button" class="button primary" id="masterItemImport" disabled>Import item siap</button><span id="masterItemImportStatus" class="project-form-help">Import terkunci sampai seluruh item lolos validasi.</span></div><p class="master-import-status master-import-status-warning">Database aktif sudah memiliki RPC impor Master Item V7.9 dan kolom excel_rows. Item hanya dapat diimpor setelah validasi dan konfirmasi mapping kategori.</p>
+      <div class="master-import-actions"><button type="button" class="button primary" id="masterItemImport" disabled>Import item siap</button><span id="masterItemImportStatus" class="project-form-help">Import terkunci sampai seluruh item lolos validasi.</span></div><p class="master-import-status master-import-status-warning">Database aktif sudah memiliki RPC impor Master Item V7.9 dan kolom excel_rows. Item hanya dapat diimpor setelah memiliki Mekari ID dan lolos validasi. Harga utama berasal dari RUMAH; import KOST hanya menambah item baru dan tidak mengubah item yang sudah ada.</p>
     </section>`;
+}
+
+function loadDecisions() {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(MATCH_STORAGE_KEY) || '[]');
+    return new Map(Array.isArray(saved) ? saved : []);
+  } catch { return new Map(); }
+}
+function saveDecisions(decisions) {
+  try { window.localStorage.setItem(MATCH_STORAGE_KEY, JSON.stringify([...decisions])); return true; }
+  catch { return false; }
 }
 
 export function bindMasterItem(state) {
@@ -301,6 +420,12 @@ export function bindMasterItem(state) {
   const searchInput = document.getElementById('masterItemSearch'), statusFilter = document.getElementById('masterItemStatusFilter');
   let searchTerm = '', selectedStatus = 'all', skippedRows = 0;
   let taxonomy = [], items = [], groups = [];
+  let parsedItems = [], products = [], productsById = new Map(), fileName = '', matchFilter = 'todo', readToken = 0;
+  let existingIds = null, existingError = '';
+  const decisions = loadDecisions();
+  const matchSection = document.getElementById('masterMatchSection'), categorySection = document.getElementById('masterCategorySection');
+  const matchRows = document.getElementById('masterMatchRows'), matchFilterSelect = document.getElementById('masterMatchFilter');
+  const matchFootnote = document.getElementById('masterMatchFootnote'), matchProducts = document.getElementById('masterMatchProducts');
   if (fileInput) fileInput.disabled = true;
   const confirmed = new Map();
 
@@ -544,7 +669,7 @@ export function bindMasterItem(state) {
       })].join('');
       const label=[group.raw_lv1,group.raw_lv2,group.raw_lv3].filter(Boolean).join(' › ');
       if (purLogHold) {
-        return `<tr><td><strong>${esc(label || '(kategori kosong)')}</strong><small>Klasifikasi jenis_item belum diputuskan.</small></td><td>${group.count.toLocaleString('id-ID')}</td><td>—</td><td><span class="tag wait">Ditahan · PURLOG</span></td><td>—</td></tr>`;
+        return `<tr><td><strong>${esc(label || '(kategori kosong)')}</strong><small>Subkon Purlog adalah kategori tanpa item.</small></td><td>${group.count.toLocaleString('id-ID')}</td><td>—</td><td><span class="tag wait">Tidak diimpor</span></td><td>—</td></tr>`;
       }
       if (bypass) {
         const target = canonicalLv1(group.raw_lv1).toUpperCase();
@@ -555,11 +680,84 @@ export function bindMasterItem(state) {
     }).join('');
     mappingProgress.textContent=confirmed.size+' dari '+groups.length+' kombinasi kategori dikonfirmasi';
   }
+  async function fetchMekariProducts() {
+    const { session } = await state.bridge.initialize();
+    const response = await fetch('/api/mekari-products', {
+      cache: 'no-store', headers: { authorization: 'Bearer ' + (session?.access_token || '') }
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !Array.isArray(data?.products)) {
+      throw new Error(data?.error || 'Daftar produk Mekari tidak dapat dimuat.');
+    }
+    return data.products;
+  }
+  async function loadExistingIds() {
+    // Hanya Material yang diimpor, sehingga pencarian ini mencakup semua item yang dapat bentrok.
+    return existingMekariIds(await state.bridge.callRpc(RBC_RPC.DAFTAR_PRODUK_ADMIN, { p_cari: 'material' }));
+  }
+  async function refreshExistingIds() {
+    existingIds = null; existingError = '';
+    if (!isKostSource(sourceSelect.value, fileName)) return;
+    try { existingIds = await loadExistingIds(); }
+    catch (error) { existingError = error?.message || 'Daftar item RBCost tidak dapat dibaca.'; }
+  }
+  function refreshMatches() {
+    items = products.length ? applyMekariMatches(parsedItems, products, decisions) : parsedItems;
+    groups = buildGroups(items, taxonomy);
+    renderPreview();
+  }
+  function matchGroups() {
+    const is = (...names) => item => names.includes(item.match_status);
+    return [
+      ['todo', 'Perlu ditinjau', is('review', 'none', 'invalid')], ['confirmed', 'Dipilih peninjau', is('confirmed')],
+      ['create', 'Buat di Mekari', is('create')], ['skip', 'Dilewati', is('skip')],
+      ['auto', 'Cocok otomatis / ID dari file', is('exact', 'file')],
+      ['excluded', 'Tidak diimpor (Upah, Subkon, Alat Aset)', is('excluded')]
+    ];
+  }
+  function renderMatches() {
+    matchSection.hidden = !products.length;
+    categorySection.hidden = products.length > 0;
+    if (!products.length) return;
+    const options = matchGroups();
+    matchFilterSelect.innerHTML = options.map(([key, label, test]) =>
+      '<option value="'+key+'"'+(key===matchFilter?' selected':'')+'>'+esc(label)+' ('+items.filter(test).length.toLocaleString('id-ID')+')</option>').join('');
+    const shown = items.filter(options.find(([key]) => key === matchFilter)[2]);
+    matchRows.innerHTML = shown.slice(0, MATCH_ROW_LIMIT).map(item => {
+      const reviewable = ['review', 'none', 'confirmed', 'create', 'skip'].includes(item.match_status);
+      const decided = ['confirmed', 'create', 'skip'].includes(item.match_status);
+      const candidates = item.match_candidates || [];
+      const chosen = item.mekari_item_id ? productsById.get(item.mekari_item_id) : null;
+      const picker = decided || !reviewable ? '' :
+        (candidates.length ? '<select class="master-map-select master-match-candidate" aria-label="Saran produk Mekari"><option value="">Pilih saran...</option>'
+          + candidates.map(c => '<option value="'+esc(c.product.id)+'">'+Math.round(c.score*100)+'% · '+esc(c.product.nama)+' ['+esc(c.product.satuan)+']</option>').join('')+'</select>' : '')
+        + '<input class="master-map-select master-match-search" type="search" list="masterMatchProducts" placeholder="Atau cari di daftar Mekari..." aria-label="Cari produk Mekari">'
+        + '<div class="master-match-warning" aria-live="polite"></div>';
+      const productHtml = item.mekari_item_id
+        ? '<strong>'+esc(item.mekari_nama_produk)+'</strong><small>'+esc([item.mekari_item_id, item.mekari_satuan, item.mekari_lv1, item.mekari_lv2].filter(Boolean).join(' · '))+'</small>'
+          + (chosen && item.match_status === 'confirmed' ? '<div class="master-match-warning">'+esc(describeMatchDifferences(item, chosen).join(' · '))+'</div>' : '')
+        : picker || '—';
+      const button = (action, label) => '<button type="button" class="button secondary" data-match-action="'+action+'">'+label+'</button>';
+      const actions = decided ? button('undo', 'Ubah') : reviewable ? button('pick', 'Pakai')+button('create', 'Buat di Mekari')+button('skip', 'Lewati') : '—';
+      const tag = ['exact', 'file', 'confirmed'].includes(item.match_status) ? 'closed' : ['skip', 'excluded'].includes(item.match_status) ? 'cancelled' : 'wait';
+      return '<tr data-source-row="'+item.source_row+'"><td><strong>'+esc(item.nama)+'</strong><small>Baris '+item.source_row+' · '+esc([item.base_uom, item.raw_lv1, item.raw_lv2].filter(Boolean).join(' · '))+'</small></td>'
+        + '<td>'+currency(item.actual_price)+'</td><td>'+productHtml+'</td><td><span class="tag '+tag+'">'+esc(MATCH_LABELS[item.match_status] || '—')+'</span>'
+        + (item.match_status === 'invalid' ? '<small>'+esc(item.issues.join('; '))+'</small>' : '')+'</td><td class="master-match-actions">'+actions+'</td></tr>';
+    }).join('') || '<tr><td colspan="5">Tidak ada item pada kelompok ini.</td></tr>';
+    matchFootnote.textContent = 'Menampilkan '+Math.min(shown.length, MATCH_ROW_LIMIT).toLocaleString('id-ID')+' dari '+shown.length.toLocaleString('id-ID')
+      + ' item. Keputusan tersimpan di browser ini dan dipakai lagi untuk item yang sama.';
+  }
+  function selectedProduct(row) {
+    const typed = row.querySelector('.master-match-search')?.value.trim() || '';
+    if (typed) return productsById.get(typed.split(' · ')[0]) || null;
+    return productsById.get(row.querySelector('.master-match-candidate')?.value || '') || null;
+  }
   function renderPreview() {
     const skippedCount = skippedRows;
     const withAlt=items.filter(i=>i.aux_uom).length, issueCount=items.filter(i=>i.issues.length).length;
     const importGroups = buildImportPayload(items, confirmed);
-    const missingIdRows = items.filter(item => !item.mekari_item_id).length;
+    const missingIdRows = items.filter(item => !item.mekari_item_id && !isExcludedLv1(item.raw_lv1)).length;
+    const kost = isKostSource(sourceSelect.value, fileName);
     const held = importGroups.filter(x => x.issues.length).length;
     const readyCount = importGroups.length - held;
     stats.innerHTML=[['Baris Excel terbaca',items.length],['Mekari ID unik',importGroups.length],['Siap import',readyCount],['ID ditahan',held],['Baris tanpa ID',missingIdRows]]
@@ -567,38 +765,95 @@ export function bindMasterItem(state) {
     const filtered = items.filter(item => {
       const haystack = [item.kode,item.nama,item.raw_lv1,item.raw_lv2,item.raw_lv3,item.base_uom,item.aux_uom].join(' ').toLocaleLowerCase('id-ID');
       const matchesSearch = !searchTerm || haystack.includes(searchTerm);
-      const singleLevel = isSingleLevelSource(item), mapped = singleLevel || confirmed.has(sourceGroupKey(item));
+      const singleLevel = item.category_source === 'mekari' || isSingleLevelSource(item), mapped = singleLevel || confirmed.has(sourceGroupKey(item));
       const matchesStatus = selectedStatus === 'all' || (selectedStatus === 'issues' && item.issues.length > 0) || (selectedStatus === 'missing-code' && !item.kode) || (selectedStatus === 'unmapped' && !singleLevel && !mapped) || (selectedStatus === 'alt-unit' && !!item.aux_uom) || (selectedStatus === 'ready' && item.issues.length === 0 && mapped);
       return matchesSearch && matchesStatus;
     });
     previewRows.innerHTML=filtered.map((item,index)=>{
       const category=[item.raw_lv1,item.raw_lv2,item.raw_lv3].filter(Boolean).join(' › ');
       const unit=item.aux_uom?(item.aux_qty??'—')+' '+esc(item.aux_uom)+' = '+(item.raw_neededin_aux_qty??'—')+' '+esc(item.base_uom)+(item.qty_per_aux?' <small>(1 '+esc(item.aux_uom)+' = '+item.qty_per_aux.toLocaleString('id-ID',{maximumFractionDigits:4})+' '+esc(item.base_uom)+')</small>':''):'—';
-      const issueText=item.issues.length?'<span class="master-item-issue-text">'+esc(item.issues.join('; '))+'</span>':'<span class="master-item-no-issue">Tidak ada catatan</span>';
+      const issueText=item.issues.length?'<span class="master-item-issue-text">'+esc(item.issues.join('; '))+'</span>':'<span class="master-item-no-issue">'+(item.aux_placeholder?'Qty alternatif kosong, memakai 1':'Tidak ada catatan')+'</span>';
       return `<tr class="${item.issues.length?'master-row-invalid':''}"><td><strong>${index+1}</strong><small>Baris Excel: ${item.source_row}</small></td><td><strong>${esc(item.kode||'Tanpa kode lama (opsional)')}</strong><small>${esc(item.nama)}</small><div class="master-item-inline-issue"><span class="master-item-issue-label">Pemeriksaan</span>${issueText}</div></td><td>${esc(category)}</td><td>${esc(item.base_uom)}</td><td>${unit}</td><td>${currency(item.planned_price)}</td><td>${currency(item.input_price)}</td><td>${currency(item.actual_price)}</td></tr>`;
     }).join('');
     footnote.textContent='Menampilkan '+filtered.length.toLocaleString('id-ID')+' dari '+items.length.toLocaleString('id-ID')+' baris Excel. '+skippedCount.toLocaleString('id-ID')+' baris dilewati. Import menggabungkan baris dengan Mekari ID yang sama.';
     status.textContent='Berhasil membaca '+sourceSelect.value+': '+items.length.toLocaleString('id-ID')+' baris dari sheet Raw.';
     const importButton = document.getElementById('masterItemImport');
     const importStatus = document.getElementById('masterItemImportStatus');
-    const ready = importGroups.filter(x => !x.issues.length);
+    const ready = kost && !existingIds ? [] : selectImportable(importGroups, kost ? existingIds : null);
     if (importButton) importButton.disabled = ready.length === 0;
-    if (importStatus) importStatus.textContent = (held || missingIdRows)
+    if (importStatus) importStatus.textContent = kost
+      ? (existingIds
+        ? ready.length.toLocaleString('id-ID')+' item baru siap diimport. '+(readyCount-ready.length).toLocaleString('id-ID')+' item sudah ada di RBCost dan tidak diubah, termasuk harganya.'
+        : 'Import KOST belum tersedia: '+(existingError || 'memeriksa item yang sudah ada...'))
+      : (held || missingIdRows)
       ? ready.length.toLocaleString('id-ID')+' ID siap diimport; '+held.toLocaleString('id-ID')+' ID ditahan dan '+missingIdRows.toLocaleString('id-ID')+' baris tanpa ID tidak ikut dikirim.'
       : ready.length.toLocaleString('id-ID')+' ID unik lolos validasi. Import akan upsert berdasarkan Mekari ID.';
-    analysis.hidden=false; renderMappings();
+    analysis.hidden=false; renderMatches(); renderMappings();
   }
-  function reset() { items=[]; groups=[]; skippedRows=0; confirmed.clear(); searchTerm=''; selectedStatus='all'; if(searchInput)searchInput.value=''; if(statusFilter)statusFilter.value='all'; fileInput.value=''; analysis.hidden=true; status.textContent='Belum ada file dipilih.'; }
+  function reset() { readToken+=1; parsedItems=[]; products=[]; productsById=new Map(); existingIds=null; existingError=''; fileName=''; matchFilter='todo'; items=[]; groups=[]; skippedRows=0; confirmed.clear(); searchTerm=''; selectedStatus='all'; if(searchInput)searchInput.value=''; if(statusFilter)statusFilter.value='all'; fileInput.value=''; analysis.hidden=true; status.textContent='Belum ada file dipilih.'; }
   searchInput?.addEventListener('input', () => { searchTerm = searchInput.value.trim().toLocaleLowerCase('id-ID'); renderPreview(); });
   statusFilter?.addEventListener('change', () => { selectedStatus = statusFilter.value; renderPreview(); });
   fileInput?.addEventListener('change',async()=>{
     const file=fileInput.files?.[0]; if(!file)return;
     if(!window.XLSX){status.textContent='Library pembaca Excel belum termuat. Muat ulang halaman.';return;}
+    const token=(readToken+=1);
     status.textContent='Membaca workbook...';
     try {
       const workbook=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});
-      const parsed=parseWorkbookRows(workbook); items=parsed.items; skippedRows=parsed.skipped.length; groups=buildGroups(items,taxonomy); confirmed.clear(); renderPreview();
-    } catch(error) { reset(); status.textContent=error?.message||'Workbook gagal dibaca.'; showNotice(status.textContent); }
+      if(token!==readToken)return;
+      const parsed=parseWorkbookRows(workbook); parsedItems=parsed.items; skippedRows=parsed.skipped.length; confirmed.clear();
+      fileName=file.name; matchFilter='todo'; products=[]; productsById=new Map();
+      if(/kost/i.test(fileName))sourceSelect.value='KOST';
+      status.textContent='Mengambil daftar produk Mekari dari Notion...';
+      let productError='';
+      try { products=await fetchMekariProducts(); }
+      catch(error) { productError=error?.message||'Daftar produk Mekari tidak dapat dimuat.'; }
+      await refreshExistingIds();
+      if(token!==readToken)return;
+      productsById=new Map(products.map(p=>[String(p.id),p]));
+      matchProducts.innerHTML=products.filter(p=>!isExcludedLv1(p.lv1)&&!isExcludedLv1(p.nama)).map(p=>'<option value="'+esc(p.id+' · '+p.nama+' ['+p.satuan+']')+'"></option>').join('');
+      refreshMatches();
+      if(productError){
+        status.textContent+=' Pencocokan Mekari tidak tersedia: '+productError+' Item tanpa Mekari ID tidak dapat diimpor.';
+        showNotice(productError);
+      } else status.textContent+=' Dicocokkan dengan '+products.length.toLocaleString('id-ID')+' produk Mekari.';
+    } catch(error) { if(token!==readToken)return; reset(); status.textContent=error?.message||'Workbook gagal dibaca.'; showNotice(status.textContent); }
+  });
+  sourceSelect?.addEventListener('change', async () => {
+    if (!parsedItems.length) return;
+    const token = readToken;
+    existingIds = null; existingError = '';
+    renderPreview();
+    await refreshExistingIds();
+    if (token === readToken) renderPreview();
+  });
+  matchFilterSelect?.addEventListener('change', () => { matchFilter = matchFilterSelect.value; renderMatches(); });
+  matchRows?.addEventListener('input', event => {
+    const row = event.target.closest('tr[data-source-row]'); if (!row) return;
+    if (event.target.matches('.master-match-candidate')) { const search = row.querySelector('.master-match-search'); if (search) search.value = ''; }
+    const item = items.find(x => x.source_row === Number(row.dataset.sourceRow)), product = selectedProduct(row);
+    const warning = row.querySelector('.master-match-warning');
+    if (warning) warning.textContent = item && product ? describeMatchDifferences(item, product).join(' · ') : '';
+  });
+  matchRows?.addEventListener('click', event => {
+    const button = event.target.closest('[data-match-action]'); if (!button) return;
+    const row = button.closest('tr'), item = items.find(x => x.source_row === Number(row.dataset.sourceRow)); if (!item) return;
+    const action = button.dataset.matchAction, key = matchItemKey(item);
+    if (action === 'undo') decisions.delete(key);
+    else if (action === 'pick') {
+      const product = selectedProduct(row);
+      if (!product) { showNotice('Pilih saran atau produk dari daftar Mekari terlebih dahulu.'); return; }
+      if (isExcludedLv1(product.lv1) || isExcludedLv1(product.nama)) { showNotice('Upah/Subkon tidak disimpan sebagai item.'); return; }
+      decisions.set(key, { action, id: String(product.id) });
+    } else decisions.set(key, { action });
+    if (!saveDecisions(decisions)) showNotice('Keputusan berlaku sekarang, tetapi tidak dapat disimpan di browser ini. Unduh CSV sebagai cadangan.');
+    refreshMatches();
+  });
+  document.getElementById('masterMatchDownload')?.addEventListener('click', () => {
+    const url = URL.createObjectURL(new Blob([buildMatchCsv(items)], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url; link.download = 'hasil-pencocokan-' + sourceSelect.value + '.csv'; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
   mappingRows?.addEventListener('click',event=>{
     const button=event.target.closest('.master-map-confirm'); if(!button)return;
@@ -614,15 +869,23 @@ export function bindMasterItem(state) {
   document.getElementById('masterItemImport')?.addEventListener('click', async () => {
     const button = document.getElementById('masterItemImport');
     const importStatus = document.getElementById('masterItemImportStatus');
+    const kost = isKostSource(sourceSelect.value, fileName);
+    if (kost) {
+      // Diperiksa ulang tepat sebelum import agar harga RUMAH tidak tertimpa.
+      button.disabled = true;
+      await refreshExistingIds();
+      renderPreview();
+      if (!existingIds) { showNotice(existingError); return; }
+    }
     const allGroups = buildImportPayload(items, confirmed);
     const heldCount = allGroups.filter(item => item.issues.length).length;
-    const missingIdRows = items.filter(item => !item.mekari_item_id).length;
-    const payload = allGroups.filter(item => !item.issues.length).map(({issues, ...item}) => item);
+    const missingIdRows = items.filter(item => !item.mekari_item_id && !isExcludedLv1(item.raw_lv1)).length;
+    const payload = selectImportable(allGroups, kost ? existingIds : null).map(({issues, ...item}) => item);
     if (!payload.length) {
       showNotice('Belum ada Mekari ID yang lolos validasi untuk diimport.');
       return;
     }
-    if (!window.confirm('Import '+payload.length.toLocaleString('id-ID')+' Mekari ID unik ke RBCost? '+heldCount.toLocaleString('id-ID')+' ID bermasalah dan '+missingIdRows.toLocaleString('id-ID')+' baris tanpa ID akan ditahan. Data lama di luar ID ini tidak akan dihapus.')) return;
+    if (!window.confirm(kost ? 'Tambahkan '+payload.length.toLocaleString('id-ID')+' item baru dari KOST? Item yang sudah ada di RBCost tidak diubah, termasuk harganya.' : 'Import '+payload.length.toLocaleString('id-ID')+' Mekari ID unik ke RBCost? '+heldCount.toLocaleString('id-ID')+' ID bermasalah dan '+missingIdRows.toLocaleString('id-ID')+' baris tanpa ID akan ditahan. Data lama di luar ID ini tidak akan dihapus.')) return;
     button.disabled = true;
     importStatus.textContent = 'Mengirim import ke database...';
     try {

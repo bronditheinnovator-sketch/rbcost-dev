@@ -14,6 +14,9 @@ SUPABASE_DATABASE_SCHEMA = "rbcost"
 STORAGE_BUCKET = "rbcost-bukti"
 # Isi dengan Supabase publishable key (sb_publishable_...). Key ini memang bersifat publik.
 SUPABASE_PUBLISHABLE_KEY = "REPLACE_WITH_SUPABASE_PUBLISHABLE_KEY"
+# Database Notion "Produk Mekari Jurnal" (bukan rahasia).
+NOTION_PRODUCTS_DATA_SOURCE_ID = "84a2e391-0467-4269-ad3d-eb96079ce19e"
+# NOTION_TOKEN adalah rahasia. Jangan tulis di file ini; jalankan: npx wrangler secret put NOTION_TOKEN
 
 [assets]
 directory = "../dist"

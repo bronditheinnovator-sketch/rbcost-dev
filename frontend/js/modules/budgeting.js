@@ -242,7 +242,8 @@ export function bindBudgeting(state) {
       const data = await state.bridge.callRpc(RBC_RPC.DETAIL_BUDGET_KATEGORI, { p_kategori_id: categoryId });
       const category = data?.kategori || {};
       const rabItems = data?.rab_items || [];
-      const transactions = data?.transaksi || [];
+      // Komitmen Pemesanan yang dihapus sudah dilepas dari kategori, jadi tidak dihitung lagi.
+      const transactions = (data?.transaksi || []).map(item => item.dihapus_pada ? { ...item, nilai_komitmen: 0 } : item);
       $('budgetDetailTitle').textContent = category.nama || 'Detail kategori';
       $('budgetDetailSubtitle').textContent = [category.kelompok, category.subkelompok, category.kode_akun ? 'Kode: ' + category.kode_akun : ''].filter(Boolean).join(' · ');
       const rabTotal = rabItems.reduce((sum, item) => sum + Number(item.nilai_total || 0), 0);

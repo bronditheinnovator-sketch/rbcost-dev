@@ -4,11 +4,20 @@ import { validateRejectionReason } from '../../../domain/rejection-rules.js';
 
 const ITEM_TYPES = {
   material: 'Material',
-  subkon_qc: 'Subkon (QC)',
+  // Nilai di database tetap subkon_qc; bagi pengguna ini adalah Subkon Purlog dan tidak melalui QC.
+  subkon_qc: 'Subkon Purlog',
   upah: 'Upah',
   subkon_pm: 'Subkon PM'
 };
 
+/** Upah, Subkon PM, dan Subkon Purlog adalah kategori tanpa item katalog; pekerjaannya ditulis di keterangan. */
+export function isServiceType(type) {
+  return type === 'upah' || type === 'subkon_pm' || type === 'subkon_qc';
+}
+/** Pemesanan hanya menyalin nama item, sehingga keterangan ikut dimasukkan ke nama. */
+export function serviceItemName(type, description) {
+  return `${ITEM_TYPES[type]} · ${String(description).trim()}`;
+}
 const moneyPengajuan = (value) => formatRupiah(Number(value) || 0);
 const dateLabelPengajuan = (value) => value ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(value)) : '-';
 
@@ -33,8 +42,8 @@ export function renderPengajuan(state) {
       <div class="pr-section-head"><div><h2>Pengajuan Baru</h2><p class="project-form-help">Tambahkan item satu per satu ke daftar pengajuan.</p></div><button class="button secondary" id="prCloseForm" type="button">Tutup</button></div>
       <form id="prItemForm" novalidate>
         <div class="pr-form-grid">
-          <label class="project-field"><span>Jenis kebutuhan</span><select id="prType" required><option value="material">Material</option><option value="subkon_qc">Subkon (QC)</option><option value="upah">Upah</option><option value="subkon_pm">Subkon PM</option></select></label>
-          <label class="project-field pr-span-2"><span>Produk / kebutuhan</span><select id="prProduct" required><option value="">Memuat katalog...</option></select></label>
+          <label class="project-field"><span>Jenis kebutuhan</span><select id="prType" required><option value="material">Material</option><option value="subkon_qc">Subkon Purlog</option><option value="upah">Upah</option><option value="subkon_pm">Subkon PM</option></select></label>
+          <label class="project-field pr-span-2" id="prProductWrap"><span>Produk / kebutuhan</span><select id="prProduct" required><option value="">Memuat katalog...</option></select></label>
           <label class="project-field"><span>Kategori budget</span><select id="prCategory" required><option value="">Pilih kategori</option></select></label>
           <label class="project-field"><span>Jumlah</span><input id="prQty" type="number" min="0.0001" step="0.0001" value="1" required></label>
           <label class="project-field"><span>Satuan</span><input id="prUnit" maxlength="40" required placeholder="mis. sak, m², OH"></label>
@@ -142,7 +151,9 @@ export function bindPengajuan(state) {
   }
 
   function updateServiceFields() {
-    const service = ['upah', 'subkon_pm'].includes(typeSelect.value);
+    const service = isServiceType(typeSelect.value);
+    $('prProductWrap').hidden = service;
+    productSelect.required = !service;
     $('prDescriptionWrap').hidden = !service;
     $('prDescription').required = service;
   }
@@ -152,7 +163,7 @@ export function bindPengajuan(state) {
       <div class="project-table-wrap"><table class="project-table pr-cart-table">
         <thead><tr><th>Item</th><th>Jumlah</th><th>Harga</th><th>Subtotal</th><th></th></tr></thead>
         <tbody>${cart.map((item, i) => `
-          <tr><td><strong>${esc(item.nama_item)}</strong><span class="pr-muted">${esc(item.kategori_nama)} · ${esc(ITEM_TYPES[item.jenis_item])}</span>${item.keterangan_pekerjaan ? `<span class="pr-muted">${esc(item.keterangan_pekerjaan)}</span>` : ''}</td>
+          <tr><td><strong>${esc(item.nama_item)}</strong><span class="pr-muted">${esc(item.kategori_nama)} · ${esc(ITEM_TYPES[item.jenis_item])}</span>${item.keterangan_pekerjaan && !String(item.nama_item || '').includes(item.keterangan_pekerjaan) ? `<span class="pr-muted">${esc(item.keterangan_pekerjaan)}</span>` : ''}</td>
           <td>${esc(item.qty)} ${esc(item.satuan)}</td><td>${moneyPengajuan(item.harga_satuan)}</td><td>${moneyPengajuan(item.qty * item.harga_satuan)}</td>
           <td><button class="button secondary pr-remove" data-index="${i}" type="button" aria-label="Hapus item">Hapus</button></td></tr>
         `).join('')}</tbody>
@@ -207,11 +218,17 @@ export function bindPengajuan(state) {
   $('prCloseForm')?.addEventListener('click', () => { formPanel.hidden = true; });
   ['prSearch','prStatus','prDateFrom','prDateTo'].forEach((id) => $(id)?.addEventListener('input', renderList));
   $('prStatus')?.addEventListener('change', renderList);
-  typeSelect?.addEventListener('change', () => { renderProducts(); updateServiceFields(); });
+  typeSelect?.addEventListener('change', () => {
+    renderProducts();
+    updateServiceFields();
+    $('prPrice').value = '';
+    $('prUnit').value = isServiceType(typeSelect.value) ? 'ls' : '';
+  });
   productSelect?.addEventListener('change', () => {
     const opt = productSelect.selectedOptions[0];
     if (opt?.dataset.unit) $('prUnit').value = opt.dataset.unit;
-    if (opt?.dataset.price && Number(opt.dataset.price) > 0) $('prPrice').value = opt.dataset.price;
+    // Item tanpa harga acuan tidak boleh mewarisi harga produk sebelumnya.
+    $('prPrice').value = Number(opt?.dataset.price) > 0 ? opt.dataset.price : '';
   });
 
   itemForm?.addEventListener('submit', (event) => {
@@ -222,12 +239,13 @@ export function bindPengajuan(state) {
     const price = Number($('prPrice').value);
     const unit = $('prUnit').value.trim();
     const description = $('prDescription').value.trim();
-    if (!product || !category || !unit || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price) || price <= 0) {
-      showNotice('Lengkapi produk, kategori, jumlah, satuan, dan harga dengan benar.');
+    const service = isServiceType(typeSelect.value);
+    if ((!service && !product) || !category || !unit || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price) || price <= 0) {
+      showNotice(service ? 'Lengkapi kategori, jumlah, satuan, dan harga dengan benar.' : 'Lengkapi produk, kategori, jumlah, satuan, dan harga dengan benar.');
       return;
     }
-    if (['upah','subkon_pm'].includes(typeSelect.value) && (description.length < 3 || description.length > 300)) {
-      showNotice('Keterangan Upah/Subkon PM wajib 3–300 karakter.');
+    if (service && (description.length < 3 || description.length > 300)) {
+      showNotice('Keterangan Upah/Subkon wajib 3–300 karakter.');
       return;
     }
     const current = cart.filter((i) => i.kategori_id === category.id).reduce((sum, i) => sum + i.qty * i.harga_satuan, 0);
@@ -236,7 +254,8 @@ export function bindPengajuan(state) {
       return;
     }
     cart.push({
-      kategori_id: category.id, produk_id: product.id, nama_item: product.nama,
+      kategori_id: category.id, produk_id: service ? null : product.id,
+      nama_item: service ? serviceItemName(typeSelect.value, description) : product.nama,
       jenis_item: typeSelect.value, keterangan_pekerjaan: description,
       qty, satuan: unit, harga_satuan: price, kategori_nama: category.nama
     });
@@ -301,7 +320,7 @@ export function bindPengajuan(state) {
         <tbody>${items.length ? items.map((item) => {
           const qty = Number(item.qty) || 0;
           const price = Number(item.harga_satuan) || 0;
-          return `<tr><td><strong>${esc(item.nama_item || item.nama_produk || '-')}</strong>${item.kategori_nama || item.nama_kategori ? `<span class="pr-muted">${esc(item.kategori_nama || item.nama_kategori)}</span>` : ''}${item.keterangan_pekerjaan ? `<span class="pr-muted">${esc(item.keterangan_pekerjaan)}</span>` : ''}</td><td>${esc(ITEM_TYPES[item.jenis_item] || item.jenis_item || '-')}</td><td>${esc(qty)} ${esc(item.satuan || '')}</td><td>${moneyPengajuan(price)}</td><td><strong>${moneyPengajuan(qty * price)}</strong></td></tr>`;
+          return `<tr><td><strong>${esc(item.nama_item || item.nama_produk || '-')}</strong>${item.kategori_nama || item.nama_kategori ? `<span class="pr-muted">${esc(item.kategori_nama || item.nama_kategori)}</span>` : ''}${item.keterangan_pekerjaan && !String(item.nama_item || '').includes(item.keterangan_pekerjaan) ? `<span class="pr-muted">${esc(item.keterangan_pekerjaan)}</span>` : ''}</td><td>${esc(ITEM_TYPES[item.jenis_item] || item.jenis_item || '-')}</td><td>${esc(qty)} ${esc(item.satuan || '')}</td><td>${moneyPengajuan(price)}</td><td><strong>${moneyPengajuan(qty * price)}</strong></td></tr>`;
         }).join('') : '<tr><td colspan="5">Tidak ada rincian item.</td></tr>'}</tbody>
       </table></div>
       <div class="pr-detail-total"><span>Total pengajuan</span><strong>${moneyPengajuan(request.total)}</strong></div>

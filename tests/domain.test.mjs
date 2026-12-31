@@ -114,3 +114,9 @@ test('Pengajuan: alasan penolakan wajib 3–500 karakter setelah trim', () => {
   assert.equal(validateRejectionReason('Harga tidak sesuai').ok, true);
   assert.equal(validateRejectionReason('x'.repeat(501)).ok, false);
 });
+
+test('QC: Subkon Purlog dikecualikan, subkon lain tetap masuk QC', () => {
+  assert.equal(isExcludedFromQc({ group: 'Subkon Purlog' }), true);
+  assert.equal(isExcludedFromQc({ categoryName: 'SUBKON-PURLOG' }), true);
+  assert.equal(isExcludedFromQc({ group: 'Subkon Atap' }), false);
+});

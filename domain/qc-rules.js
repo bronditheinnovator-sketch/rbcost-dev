@@ -5,8 +5,8 @@
 
 /**
  * [Perbaikan Blocker #1]
- * Hanya Upah dan Subkon PM yang dikecualikan dari QC barang.
- * Subkon pekerjaan lain (selain Subkon PM) TETAP wajib melewati QC.
+ * Upah, Subkon PM, dan Subkon Purlog dikecualikan dari QC barang.
+ * Subkon pekerjaan lain TETAP wajib melewati QC.
  */
 export function isExcludedFromQc({ group = '', categoryName = '', productCode = '' } = {}) {
   const g = String(group).trim().toLowerCase();
@@ -14,6 +14,7 @@ export function isExcludedFromQc({ group = '', categoryName = '', productCode = 
   const code = String(productCode).trim().toUpperCase();
 
   if (code === 'UJI-GROUP-UPAH' || code === 'UJI-GROUP-SUBKON-PM') return true;
+  if (/^subkon[ -]purlog$/.test(g) || /^subkon[ -]purlog$/.test(c)) return true;
   if (g === 'upah' || g === 'subkon pm' || g === 'subkon-pm') return true;
   if (c === 'upah' || c === 'subkon pm' || c === 'subkon-pm') return true;
 

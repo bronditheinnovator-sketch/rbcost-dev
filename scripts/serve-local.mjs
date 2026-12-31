@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { dirname, extname, resolve, normalize, relative, isAbsolute, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { getMekariProducts } from '../worker/src/mekari-products.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const FRONTEND = resolve(ROOT, 'frontend');
@@ -16,6 +17,13 @@ const MIME = {
   '.svg': 'image/svg+xml'
 };
 
+// Muat variabel lokal dari .dev.vars (diabaikan Git). Variabel terminal tetap diutamakan.
+const DEV_VARS = resolve(ROOT, '.dev.vars');
+if (existsSync(DEV_VARS)) process.loadEnvFile(DEV_VARS);
+
+const missingVars = ['SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY']
+  .filter((name) => !String(process.env[name] || '').trim());
+
 const publicConfig = {
   appEnv: 'local',
   supabaseUrl: process.env.SUPABASE_URL || '',
@@ -25,7 +33,7 @@ const publicConfig = {
   storageBucket: process.env.STORAGE_BUCKET || 'rbcost-bukti'
 };
 
-const server = createServer((req, res) => {
+const server = createServer(async (req, res) => {
   const reqPath = (req.url || '/').split('?')[0];
 
   if (reqPath === '/api/config') {
@@ -34,6 +42,20 @@ const server = createServer((req, res) => {
       'cache-control': 'no-store'
     });
     res.end(JSON.stringify(publicConfig));
+    return;
+  }
+
+  if (reqPath === '/api/mekari-products') {
+    const { status, body } = await getMekariProducts({
+      method: req.method,
+      authorization: req.headers.authorization || '',
+      env: process.env
+    });
+    res.writeHead(status, {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store'
+    });
+    res.end(JSON.stringify(body));
     return;
   }
 
@@ -65,6 +87,12 @@ const server = createServer((req, res) => {
   res.end(readFileSync(target));
 });
 
-server.listen(PORT, '127.0.0.1', () => {
+server.listen(PORT, '0.0.0.0', () => {
   console.log(`Server pratinjau lokal aktif di http://127.0.0.1:${PORT}`);
+  if (missingVars.length) {
+    console.warn(`PERINGATAN: ${missingVars.join(' dan ')} kosong. Isi .dev.vars di root repository, lalu jalankan ulang preview.`);
+  }
+  if (!String(process.env.NOTION_TOKEN || '').trim()) {
+    console.warn('CATATAN: NOTION_TOKEN kosong. Pencocokan item ke Mekari belum dapat digunakan.');
+  }
 });

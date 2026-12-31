@@ -2434,3 +2434,13 @@ h1 {
   .master-catalog-detail-body { grid-template-columns:1fr; padding:12px; }
   .master-catalog-detail-head { padding:14px; }
 }
+
+/* Master Item: pencocokan Excel ke Mekari */
+.master-match-table td{vertical-align:top}
+.master-match-table td:nth-child(2){white-space:nowrap}
+.master-match-table td:nth-child(3){min-width:320px}
+.master-match-table td small{display:block;margin-top:3px;color:var(--muted);font-size:10px}
+.master-match-search{margin-top:6px}
+.master-match-warning{margin-top:5px;color:#8a652b;font-size:10px;line-height:1.45}
+.master-match-warning:empty{display:none}
+.master-match-actions .button{margin:0 0 5px 5px}

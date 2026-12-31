@@ -57,6 +57,17 @@ Jalankan dari root repository:
 - `npm run build:bundle` — menghasilkan static asset `dist/index.html` untuk Cloudflare.
 - `npm run preview` — menjalankan server preview lokal di `http://127.0.0.1:4173`.
 
+Preview membutuhkan `SUPABASE_URL` dan `SUPABASE_PUBLISHABLE_KEY`. Simpan di file `.dev.vars` pada root repository (sudah diabaikan Git), lalu jalankan ulang preview setiap kali nilainya berubah:
+
+```
+SUPABASE_URL=https://PROJECT_REF.supabase.co
+SUPABASE_PUBLISHABLE_KEY=GANTI_DENGAN_PUBLISHABLE_KEY
+```
+
+Pencocokan Master Item ke Mekari juga membutuhkan `NOTION_TOKEN` di `.dev.vars`: token koneksi internal Notion dengan izin baca saja, yang sudah ditambahkan ke database **Produk Mekari Jurnal**. Token ini rahasia dan hanya dipakai di server. Untuk Cloudflare, simpan dengan `npx wrangler secret put NOTION_TOKEN`.
+
+Variabel yang sudah diset di terminal lebih diutamakan daripada `.dev.vars`. Jangan gunakan secret key atau `service_role`.
+
 Build lokal belum membuktikan deployment Cloudflare berhasil. Jalankan CI dan verifikasi preview deployment.
 
 ## Aturan perubahan database

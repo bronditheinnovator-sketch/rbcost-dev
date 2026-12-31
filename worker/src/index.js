@@ -2,10 +2,12 @@
  * Cloudflare Worker routes for RBCost.
  *
  * Cloudflare Workers Static Assets serves the compiled frontend.
- * The Worker only handles the public bootstrap config and health endpoint.
+ * The Worker handles the public bootstrap config, the health endpoint, and the
+ * admin-only Mekari product list read from Notion.
  */
 
 import { getPublicConfig } from './config.js';
+import { getMekariProducts } from './mekari-products.js';
 import { jsonResponse, securityHeaders } from './headers.js';
 
 export default {
@@ -25,6 +27,15 @@ export default {
 
     if (url.pathname === '/api/config') {
       return jsonResponse(getPublicConfig(env));
+    }
+
+    if (url.pathname === '/api/mekari-products') {
+      const { status, body } = await getMekariProducts({
+        method: request.method,
+        authorization: request.headers.get('authorization') || '',
+        env
+      });
+      return jsonResponse(body, status);
     }
 
     return new Response('Endpoint tidak ditemukan.', {

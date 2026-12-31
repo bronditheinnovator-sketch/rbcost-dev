@@ -288,7 +288,11 @@ async function initApp() {
     state.bridge = createSupabaseBridge(config);
 
     if (!state.bridge.isConfigured()) {
-      throw new Error('SUPABASE_URL atau SUPABASE_PUBLISHABLE_KEY belum tersedia, atau SDK belum termuat.');
+      const missing = [];
+      if (!String(config.supabaseUrl || '').trim()) missing.push('SUPABASE_URL kosong');
+      if (!String(config.supabasePublishableKey || '').trim()) missing.push('SUPABASE_PUBLISHABLE_KEY kosong');
+      if (!globalThis.supabase?.createClient) missing.push('SDK Supabase belum termuat');
+      throw new Error(`Koneksi Supabase belum siap: ${missing.join('; ')}.`);
     }
 
     const { session } = await state.bridge.initialize();

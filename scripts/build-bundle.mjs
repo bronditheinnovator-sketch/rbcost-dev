@@ -13,6 +13,8 @@ const BUNDLE_ORDER = [
   'domain/order-rules.js',
   'domain/qc-rules.js',
   'domain/budget-rules.js',
+  'domain/rejection-rules.js',
+  'domain/item-matching-rules.js',
   'frontend/js/shared.js',
   'frontend/js/api/rbcost-rpc.js',
   'frontend/js/api/supabase-client.js',
@@ -50,9 +52,10 @@ const bundleScript = `(() => {\n${bundledJs}\n})();`;
 // Validate the concatenated source as JavaScript before embedding it in HTML.
 new Script(bundleScript, { filename: 'rbcost-static-bundle.js' });
 
+// Fungsi pengganti mencegah pola seperti $& di dalam kode ditafsirkan oleh String.replace.
 const finalHtml = htmlTemplate
-  .replace('<link rel="stylesheet" href="./styles/main.css">', `<style>\n${cssContent}\n</style>`)
-  .replace('<script type="module" src="./js/app.js"></script>', `<script>\n${bundleScript}\n</script>`);
+  .replace('<link rel="stylesheet" href="./styles/main.css">', () => `<style>\n${cssContent}\n</style>`)
+  .replace('<script type="module" src="./js/app.js"></script>', () => `<script>\n${bundleScript}\n</script>`);
 
 if (finalHtml.includes('type="module" src="./js/app.js"')) {
   throw new Error('Tag app.js belum berhasil diganti saat proses bundling.');

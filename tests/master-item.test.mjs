@@ -4,7 +4,12 @@ import assert from 'node:assert/strict';
 import {
   parseWorkbookRows,
   buildImportPayload,
-  suggestMapping
+  suggestMapping,
+  applyMekariMatches,
+  isKostSource,
+  existingMekariIds,
+  selectImportable,
+  buildMatchCsv
 } from '../frontend/js/modules/master-item.js';
 
 const headers = [
@@ -165,4 +170,99 @@ test('Master Item: kategori metal legacy memberi saran Besi Hollow tanpa auto-co
     ['MATERIAL¦D. Besi, Metal / Logam Composite¦', suggestion]
   ]));
   assert.deepEqual(confirmedItem.issues, []);
+});
+
+const mekariProducts = [
+  { id: '900', kode: 'M-1', nama: 'Besi Pipa | Pipa Galvanis 3/4"', satuan: 'btg', lv1: 'MATERIAL', lv2: 'Besi Hollow', lv3: 'Besi Pipa' },
+  { id: '901', kode: '', nama: 'PLN | Token Listrik', satuan: 'bulan', lv1: 'SUBKON-PURLOG', lv2: 'PLN', lv3: 'PLN' }
+];
+const rawRow = overrides => row({
+  mekariId: '', mekariCode: '', mekariName: '', mekariUom: '', mekariLv1: '', mekariLv2: '', mekariLv3: '',
+  mappingStatus: '', rawLv2: 'D. Besi, Metal / Logam Composite', nama: 'Pipa Galvanis 3/4"', baseUom: 'btg', ...overrides
+});
+
+test('Master Item: Excel mentah yang cocok persis siap diimpor dengan kategori Mekari', () => {
+  const { items } = parseRows([rawRow()]);
+  assert.equal(buildImportPayload(items, new Map()).length, 0);
+  const [payload] = buildImportPayload(applyMekariMatches(items, mekariProducts), new Map());
+  assert.equal(payload.mekari_item_id, '900');
+  assert.equal(payload.subkelompok, 'Besi Hollow');
+  assert.equal(payload.actual_price, 5300);
+  assert.deepEqual(payload.issues, []);
+});
+
+test('Master Item: item mirip tidak diimpor sebelum dipilih peninjau', async () => {
+  const { matchItemKey } = await import('../domain/item-matching-rules.js');
+  const { items } = parseRows([rawRow({ nama: 'Pipa Galvanis 1/2"' })]);
+  const [pending] = applyMekariMatches(items, mekariProducts);
+  assert.equal(pending.match_status, 'review');
+  assert.equal(pending.mekari_item_id, '');
+  const key = matchItemKey(items[0]);
+  const [picked] = applyMekariMatches(items, mekariProducts, new Map([[key, { action: 'pick', id: '900' }]]));
+  assert.equal(picked.match_status, 'confirmed');
+  assert.deepEqual(picked.issues, []);
+  const [stale] = applyMekariMatches(items, mekariProducts, new Map([[key, { action: 'pick', id: 'hilang' }]]));
+  assert.equal(stale.match_status, 'review');
+  const [create] = applyMekariMatches(items, mekariProducts, new Map([[key, { action: 'create' }]]));
+  assert.equal(create.match_status, 'create');
+  assert.equal(create.mekari_item_id, '');
+});
+
+test('Master Item: Mekari ID dari file ditahan bila tidak sesuai daftar terbaru', () => {
+  const { items } = parseRows([row({ mekariId: 'tidak-ada' }), row({ mekariId: '900' })]);
+  const matched = applyMekariMatches(items, mekariProducts);
+  assert.deepEqual(matched.map(item => item.match_status), ['invalid', 'invalid']);
+  assert.ok(buildImportPayload(matched, confirmed).every(item => item.issues.length > 0));
+});
+
+test('Master Item: dua item berbeda harga tidak boleh berbagi satu Mekari ID', async () => {
+  const { matchItemKey } = await import('../domain/item-matching-rules.js');
+  const { items } = parseRows([rawRow(), rawRow({ nama: 'Pipa Galvanis 1/2"', actualPrice: 9999 })]);
+  const matched = applyMekariMatches(items, mekariProducts, new Map([[matchItemKey(items[1]), { action: 'pick', id: '900' }]]));
+  const [payload] = buildImportPayload(matched, new Map());
+  assert.ok(payload.issues.length > 0);
+});
+
+test('Master Item: KOST hanya menambah item yang belum tersimpan', () => {
+  assert.equal(isKostSource('KOST', 'a.xlsx'), true);
+  assert.equal(isKostSource('RUMAH', 'Item Database - KOST.xlsx'), true);
+  assert.equal(isKostSource('RUMAH', 'Item Database - RUMAH.xlsx'), false);
+  const existing = existingMekariIds([{ mekari_item_id: '1' }, { sumber: 'mekari_v79', sumber_id: '2' }, { kode: 'MKR-3' }, { kode: 'LAMA' }]);
+  assert.deepEqual([...existing], ['1', '2', '3']);
+  const groups = [{ mekari_item_id: '1', issues: [] }, { mekari_item_id: '4', issues: [] }, { mekari_item_id: '5', issues: ['x'] }];
+  assert.deepEqual(selectImportable(groups, existing).map(group => group.mekari_item_id), ['4']);
+  assert.deepEqual(selectImportable(groups).map(group => group.mekari_item_id), ['1', '4']);
+});
+
+test('Master Item: import KOST berhenti bila daftar tersimpan tidak pasti lengkap', () => {
+  assert.throws(() => existingMekariIds(null));
+  assert.throws(() => existingMekariIds([]), /RUMAH/);
+  assert.throws(() => existingMekariIds(Array.from({ length: 1000 }, (_, i) => ({ mekari_item_id: String(i + 1) }))), /terpotong/);
+});
+
+test('Master Item: Gordyn memakai harga tertinggi, ID lain tetap ditahan', () => {
+  const pair = id => parseRows([row({ mekariId: id, actualPrice: 25961.04 }), row({ mekariId: id, actualPrice: 27042.75 })]).items;
+  const [gordyn] = buildImportPayload(pair('104800958'), confirmed);
+  assert.equal(gordyn.actual_price, 27042.75);
+  assert.deepEqual(gordyn.issues, []);
+  assert.ok(buildImportPayload(pair('104800211'), confirmed)[0].issues.length > 0);
+});
+
+test('Master Item: CSV hasil mengamankan kutip dan rumus', () => {
+  const { items } = parseRows([rawRow({ nama: '=SUM(A1) 3/4"' })]);
+  const csv = buildMatchCsv(applyMekariMatches(items, mekariProducts));
+  assert.ok(csv.includes('"\'=SUM(A1) 3/4"""'));
+});
+
+test('Master Item: Upah dan Subkon tidak pernah ikut diimpor', () => {
+  const service = { mekariLv2: '', mekariLv3: '' };
+  const { items } = parseRows([
+    row({ ...service, rawLv1: 'UPAH', mekariId: '701', mekariLv1: 'UPAH' }),
+    row({ ...service, rawLv1: 'Subkon-PM', mekariId: '702', mekariLv1: 'SUBKON PM' }),
+    rawRow(),
+    rawRow({ rawLv1: 'Subkon-Purlog', rawLv2: 'B. PLN', nama: 'Token Listrik', baseUom: 'bulan' })
+  ]);
+  assert.deepEqual(applyMekariMatches(items, mekariProducts).map(item => item.match_status), ['excluded', 'excluded', 'exact', 'excluded']);
+  assert.deepEqual(buildImportPayload(applyMekariMatches(items, mekariProducts), new Map()).map(item => item.mekari_item_id), ['900']);
+  assert.equal(buildImportPayload(items, new Map()).length, 0);
 });
