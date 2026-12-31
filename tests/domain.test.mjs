@@ -135,5 +135,8 @@ test('Upah: kategori otomatis dan satu baris budget bila hanya ada satu kategori
   assert.equal(singleLevelCategory([upah, { ...upah, id: 'u2' }], 'UPAH'), null);
   const purlog = { id: 'p', kelompok: 'SUBKON PURLOG', jenis_item: 'subkon_qc' };
   assert.equal(automaticCategory([purlog], 'subkon_qc'), null);
-  assert.equal(singleLevelCategory([purlog], 'SUBKON PURLOG'), null);
+  assert.equal(singleLevelCategory([purlog], 'Subkon Purlog'), null);
+  const { budgetGroupName } = await import('../frontend/js/modules/budgeting.js');
+  assert.equal(budgetGroupName({ kelompok: 'Pekerjaan', jenis_item: 'subkon_qc' }), 'Subkon Purlog');
+  assert.equal(budgetGroupName(material), 'MATERIAL');
 });

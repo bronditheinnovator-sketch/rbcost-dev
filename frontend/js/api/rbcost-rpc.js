@@ -13,6 +13,7 @@ export const RBC_RPC = Object.freeze({
   DETAIL_BUDGET_KATEGORI: 'rbcost_detail_budget_kategori',
   DAFTAR_PRODUK_ADMIN: 'rbcost_daftar_produk_admin',
   IMPORT_PRODUK: 'rbcost_import_produk',
+  HAPUS_PRODUK: 'rbcost_hapus_produk',
   UBAH_STATUS_PRODUK: 'rbcost_ubah_status_produk',
   IMPORT_MASTER_ITEM_V79: 'rbcost_import_master_item_v79',
   TRANSFER_BUDGET: 'rbcost_transfer_budget',

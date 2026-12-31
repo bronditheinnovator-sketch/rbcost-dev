@@ -10,21 +10,17 @@ const ITEM_TYPES = {
   subkon_pm: 'Subkon PM'
 };
 
-/** Upah, Subkon PM, dan Subkon Purlog adalah kategori tanpa item katalog; pekerjaannya ditulis di keterangan. */
+/** Upah dan Subkon PM adalah kategori satu level tanpa item katalog; pekerjaannya ditulis di keterangan. */
 export function isServiceType(type) {
-  return type === 'upah' || type === 'subkon_pm' || type === 'subkon_qc';
-}
-/** Hanya Upah dan Subkon PM yang satu level. Subkon Purlog tetap memakai level kategori Mekari. */
-export function isSingleLevelType(type) {
   return type === 'upah' || type === 'subkon_pm';
 }
 export function singleLevelLabel(type) {
-  return isSingleLevelType(type) ? ITEM_TYPES[type] : '';
+  return isServiceType(type) ? ITEM_TYPES[type] : '';
 }
 /** Upah dan Subkon PM cukup satu kategori per proyek, sehingga PM tidak perlu memilihnya. */
 export function automaticCategory(categories, type) {
   const matches = categories.filter((k) => k.jenis_item === type);
-  return isSingleLevelType(type) && matches.length === 1 ? matches[0] : null;
+  return isServiceType(type) && matches.length === 1 ? matches[0] : null;
 }
 /** Pemesanan hanya menyalin nama item, sehingga keterangan ikut dimasukkan ke nama. */
 export function serviceItemName(type, description) {

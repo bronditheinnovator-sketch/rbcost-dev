@@ -5,8 +5,8 @@
  * Kemiripan nama hanya menghasilkan saran; keputusan tetap pada manusia.
  */
 
-/** Tidak pernah masuk Master Item. Upah, Subkon PM, dan Subkon Purlog adalah kategori RBCost tanpa item. */
-export const MATCH_EXCLUDED_LV1 = new Set(['UPAH', 'SUBKON PM', 'SUBKON PURLOG', 'ALAT ASET']);
+/** Tidak pernah masuk Master Item. Upah dan Subkon PM adalah kategori RBCost tanpa item. */
+export const MATCH_EXCLUDED_LV1 = new Set(['UPAH', 'SUBKON PM', 'ALAT ASET']);
 export const MATCH_MIN_SCORE = 0.45;
 export const MATCH_MAX_CANDIDATES = 5;
 

@@ -1,6 +1,6 @@
 import { esc, formatRupiah, showNotice } from '../shared.js';
 import { RBC_RPC } from '../api/rbcost-rpc.js';
-import { isSingleLevelType, singleLevelLabel } from './pengajuan.js';
+import { isServiceType, singleLevelLabel } from './pengajuan.js';
 
 const moneyBudgeting = (value) => formatRupiah(Number(value) || 0);
 const amount = (item, key) => Number(item?.[key]) || 0;
@@ -16,10 +16,15 @@ function total(items) {
   }), { budget: 0, aktual: 0, komitmen: 0, sisa: 0 });
 }
 
+/** LV1 Subkon Purlog mengikuti jenisnya, karena nama kelompok di data lama bisa berbeda. */
+export function budgetGroupName(item) {
+  return item.jenis_item === 'subkon_qc' ? 'Subkon Purlog' : item.kelompok || 'Belum dikelompokkan';
+}
+
 /** Kelompok Upah/Subkon PM yang hanya berisi satu kategori ditampilkan sebagai satu baris. */
 export function singleLevelCategory(categories, lv1) {
-  const group = categories.filter((item) => (item.kelompok || 'Belum dikelompokkan') === lv1);
-  return group.length === 1 && isSingleLevelType(group[0].jenis_item) ? group[0] : null;
+  const group = categories.filter((item) => budgetGroupName(item) === lv1);
+  return group.length === 1 && isServiceType(group[0].jenis_item) ? group[0] : null;
 }
 
 function amountCells(values) {
@@ -117,7 +122,7 @@ export function bindBudgeting(state) {
   function render() {
     const query = ($('budgetSearch')?.value || '').trim().toLocaleLowerCase('id');
     const filtered = categories.filter((item) =>
-      [item.kelompok, item.subkelompok, item.nama, item.kode_akun, singleLevelLabel(item.jenis_item)]
+      [budgetGroupName(item), item.kelompok, item.subkelompok, item.nama, item.kode_akun, singleLevelLabel(item.jenis_item)]
         .some((value) => String(value || '').toLocaleLowerCase('id').includes(query))
     );
     const overall = total(categories);
@@ -139,7 +144,7 @@ export function bindBudgeting(state) {
 
     const lv1Map = new Map();
     for (const item of filtered) {
-      const lv1 = item.kelompok || 'Belum dikelompokkan';
+      const lv1 = budgetGroupName(item);
       const lv2 = item.subkelompok || 'Tanpa subkelompok';
       if (!lv1Map.has(lv1)) lv1Map.set(lv1, new Map());
       const lv2Map = lv1Map.get(lv1);
@@ -260,7 +265,7 @@ export function bindBudgeting(state) {
       // Komitmen Pemesanan yang dihapus sudah dilepas dari kategori, jadi tidak dihitung lagi.
       const transactions = (data?.transaksi || []).map(item => item.dihapus_pada ? { ...item, nilai_komitmen: 0 } : item);
       $('budgetDetailTitle').textContent = category.nama || 'Detail kategori';
-      $('budgetDetailSubtitle').textContent = [category.kelompok, category.subkelompok, category.kode_akun ? 'Kode: ' + category.kode_akun : ''].filter(Boolean).join(' · ');
+      $('budgetDetailSubtitle').textContent = [budgetGroupName(category), category.subkelompok, category.kode_akun ? 'Kode: ' + category.kode_akun : ''].filter(Boolean).join(' · ');
       const rabTotal = rabItems.reduce((sum, item) => sum + Number(item.nilai_total || 0), 0);
       const transactionTotal = transactions.reduce((sum, item) => sum + Number(item.nilai_total || 0), 0);
       const transactionActual = transactions.reduce((sum, item) => sum + Number(item.nilai_aktual || 0), 0);

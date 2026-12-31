@@ -41,10 +41,9 @@ test('Pencocokan: hasil ganda ditinjau dan Alat Aset dikecualikan', () => {
   assert.equal(matchExcelItem(item('Zzz qqq'), index).status, 'none');
 });
 
-test('Pencocokan: Upah dan Subkon tidak dicocokkan maupun disarankan', () => {
+test('Pencocokan: Upah dan Subkon PM tidak dicocokkan maupun disarankan', () => {
   const index = createMekariIndex([product('1', 'Upah', 'Unit', ''), product('2', 'Upah Sipil | Pasang bata', 'm2', 'UPAH')]);
   assert.equal(matchExcelItem(item('Pasang bata', 'm2', 'UPAH'), index).status, 'excluded');
   assert.equal(matchExcelItem(item('AC 1 PK', 'unit', 'Subkon-PM'), index).status, 'excluded');
-  assert.equal(matchExcelItem(item('Token Listrik', 'bulan', 'Subkon-Purlog'), index).status, 'excluded');
   assert.equal(matchExcelItem(item('Pasang bata merah'), index).status, 'none');
 });

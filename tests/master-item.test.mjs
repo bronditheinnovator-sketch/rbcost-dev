@@ -10,6 +10,7 @@ import {
   existingMekariIds,
   selectImportable,
   buildMatchCsv,
+  deletableItems,
   matchesItemType,
   statusChangeTargets
 } from '../frontend/js/modules/master-item.js';
@@ -236,7 +237,7 @@ test('Master Item: KOST hanya menambah item yang belum tersimpan', () => {
   assert.equal(isKostSource('KOST', 'a.xlsx'), true);
   assert.equal(isKostSource('RUMAH', 'Item Database - KOST.xlsx'), true);
   assert.equal(isKostSource('RUMAH', 'Item Database - RUMAH.xlsx'), false);
-  const existing = existingMekariIds([{ mekari_item_id: '1' }, { sumber: 'mekari_v79', sumber_id: '2' }, { kode: 'MKR-3' }, { kode: 'LAMA' }]);
+  const existing = existingMekariIds([{ mekari_item_id: '1' }, { sumber: 'mekari_v79', sumber_id: '2' }, { kode: 'MKR-3', jenis_item: 'subkon_qc' }, { kode: 'LAMA' }]);
   assert.deepEqual([...existing], ['1', '2', '3']);
   const groups = [{ mekari_item_id: '1', issues: [] }, { mekari_item_id: '4', issues: [] }, { mekari_item_id: '5', issues: ['x'] }];
   assert.deepEqual(selectImportable(groups, existing).map(group => group.mekari_item_id), ['4']);
@@ -246,6 +247,7 @@ test('Master Item: KOST hanya menambah item yang belum tersimpan', () => {
 test('Master Item: import KOST berhenti bila daftar tersimpan tidak pasti lengkap', () => {
   assert.throws(() => existingMekariIds(null));
   assert.throws(() => existingMekariIds([]), /RUMAH/);
+  assert.throws(() => existingMekariIds([{ mekari_item_id: '1', jenis_item: 'material' }]), /Purlog/);
   assert.throws(() => existingMekariIds(Array.from({ length: 1000 }, (_, i) => ({ mekari_item_id: String(i + 1) }))), /terpotong/);
 });
 
@@ -263,7 +265,7 @@ test('Master Item: CSV hasil mengamankan kutip dan rumus', () => {
   assert.ok(csv.includes('"\'=SUM(A1) 3/4"""'));
 });
 
-test('Master Item: Upah dan Subkon tidak pernah ikut diimpor', () => {
+test('Master Item: Purlog diimpor sebagai item, Upah dan Subkon PM tidak', () => {
   const service = { mekariLv2: '', mekariLv3: '' };
   const { items } = parseRows([
     row({ ...service, rawLv1: 'UPAH', mekariId: '701', mekariLv1: 'UPAH' }),
@@ -271,8 +273,11 @@ test('Master Item: Upah dan Subkon tidak pernah ikut diimpor', () => {
     rawRow(),
     rawRow({ rawLv1: 'Subkon-Purlog', rawLv2: 'B. PLN', nama: 'Token Listrik', baseUom: 'bulan' })
   ]);
-  assert.deepEqual(applyMekariMatches(items, mekariProducts).map(item => item.match_status), ['excluded', 'excluded', 'exact', 'excluded']);
-  assert.deepEqual(buildImportPayload(applyMekariMatches(items, mekariProducts), new Map()).map(item => item.mekari_item_id), ['900']);
+  assert.deepEqual(applyMekariMatches(items, mekariProducts).map(item => item.match_status), ['excluded', 'excluded', 'exact', 'exact']);
+  const payload = buildImportPayload(applyMekariMatches(items, mekariProducts), new Map());
+  assert.deepEqual(payload.map(item => item.mekari_item_id), ['900', '901']);
+  const { jenis_item, kelompok, subkelompok, issues } = payload[1];
+  assert.deepEqual({ jenis_item, kelompok, subkelompok, issues }, { jenis_item: 'subkon_qc', kelompok: 'SUBKON-PURLOG', subkelompok: 'PLN', issues: [] });
   assert.equal(buildImportPayload(items, new Map()).length, 0);
 });
 
@@ -282,6 +287,14 @@ test('Master Item: ubah status hanya mengenai item terpilih yang statusnya berbe
   ];
   assert.deepEqual(statusChangeTargets(items, new Set(['a', 'b']), false).map(item => item.id), ['a']);
   assert.deepEqual(statusChangeTargets(items, new Set(['a', 'b']), true).map(item => item.id), ['b']);
-  assert.deepEqual(items.filter(item => matchesItemType(item, 'jasa')).map(item => item.id), ['a', 'b']);
+  assert.deepEqual(items.filter(item => matchesItemType(item, 'jasa')).map(item => item.id), ['a']);
   assert.equal(items.filter(item => matchesItemType(item, 'all')).length, 3);
+});
+
+test('Master Item: yang dapat dihapus hanya Upah, Subkon PM, dan item tanpa Mekari ID', () => {
+  const items = [{ id: 'a', mekari_item_id: null }, { id: 'b', mekari_item_id: '104800958' }, { id: 'c', mekari_item_id: ' ' }];
+  assert.deepEqual(deletableItems(items, new Set(['a', 'b', 'c'])).map(item => item.id), ['a', 'c']);
+  assert.deepEqual(deletableItems(items, new Set(['b'])), []);
+  const typed = ['upah', 'subkon_pm', 'subkon_qc', 'material'].map(jenis_item => ({ id: jenis_item, jenis_item, mekari_item_id: '1' }));
+  assert.deepEqual(deletableItems(typed, new Set(typed.map(item => item.id))).map(item => item.id), ['upah', 'subkon_pm']);
 });
