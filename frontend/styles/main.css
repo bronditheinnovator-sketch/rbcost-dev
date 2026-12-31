@@ -2404,6 +2404,13 @@ h1 {
 }
 .master-catalog-table .master-catalog-price { white-space:nowrap; text-align:right; }
 .master-detail-button { padding:6px 11px; font-size:11px; }
+.master-catalog-name { display:flex; align-items:flex-start; gap:10px; }
+.master-catalog-name input,.master-catalog-bulk input { flex:0 0 auto; width:16px; height:16px; min-height:0; margin:1px 0 0; }
+.master-catalog-table td:last-child { white-space:nowrap; }
+.master-catalog-bulk { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:12px 0; }
+.master-catalog-bulk label { display:flex; align-items:center; gap:7px; font-size:12px; }
+.master-catalog-bulk .button { padding:6px 11px; font-size:11px; }
+.master-catalog-bulk .project-form-help { margin:0 auto 0 0; }
 .master-catalog-pagination { display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap; margin-top:12px; }
 .master-catalog-page-controls { display:flex; align-items:center; justify-content:flex-end; gap:5px; flex-wrap:wrap; }
 .master-catalog-page-controls label { display:flex; align-items:center; gap:5px; color:var(--muted); font-size:11px; }

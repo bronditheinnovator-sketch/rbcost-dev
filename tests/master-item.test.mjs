@@ -9,7 +9,9 @@ import {
   isKostSource,
   existingMekariIds,
   selectImportable,
-  buildMatchCsv
+  buildMatchCsv,
+  matchesItemType,
+  statusChangeTargets
 } from '../frontend/js/modules/master-item.js';
 
 const headers = [
@@ -140,6 +142,13 @@ test('Master Item: Harga Aktual diteruskan sebagai sumber harga referensi', () =
   assert.deepEqual(payload.issues, []);
 });
 
+test('Master Item: harga 0 dikirim sebagai kosong agar harga lama tidak tertimpa', () => {
+  const parsed = parseRows([row({ actualPrice: 0 })]);
+  const [payload] = buildImportPayload(parsed.items, confirmed);
+  assert.equal(payload.actual_price, null);
+  assert.deepEqual(payload.issues, []);
+});
+
 test('Master Item: harga Aktual yang berbeda pada Mekari ID sama ditahan', () => {
   const parsed = parseRows([
     row({ actualPrice: 3300 }),
@@ -265,4 +274,14 @@ test('Master Item: Upah dan Subkon tidak pernah ikut diimpor', () => {
   assert.deepEqual(applyMekariMatches(items, mekariProducts).map(item => item.match_status), ['excluded', 'excluded', 'exact', 'excluded']);
   assert.deepEqual(buildImportPayload(applyMekariMatches(items, mekariProducts), new Map()).map(item => item.mekari_item_id), ['900']);
   assert.equal(buildImportPayload(items, new Map()).length, 0);
+});
+
+test('Master Item: ubah status hanya mengenai item terpilih yang statusnya berbeda', () => {
+  const items = [
+    { id: 'a', aktif: true, jenis_item: 'upah' }, { id: 'b', aktif: false, jenis_item: 'subkon_qc' }, { id: 'c', aktif: true, jenis_item: 'material' }
+  ];
+  assert.deepEqual(statusChangeTargets(items, new Set(['a', 'b']), false).map(item => item.id), ['a']);
+  assert.deepEqual(statusChangeTargets(items, new Set(['a', 'b']), true).map(item => item.id), ['b']);
+  assert.deepEqual(items.filter(item => matchesItemType(item, 'jasa')).map(item => item.id), ['a', 'b']);
+  assert.equal(items.filter(item => matchesItemType(item, 'all')).length, 3);
 });

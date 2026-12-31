@@ -262,7 +262,8 @@ export function buildImportPayload(sourceItems, confirmedMappings = new Map()) {
       kelompok: target?.lv1 || '',
       subkelompok: target?.lv2 || '',
       jenis_item: jenis,
-      actual_price: usesHighestPrice ? Math.max(...rows.map(row => row.actual_price ?? 0)) : first.actual_price,
+      // Harga 0 berarti belum diisi: null membuat database mempertahankan harga yang sudah ada.
+      actual_price: (usesHighestPrice ? Math.max(...rows.map(row => row.actual_price ?? 0)) : first.actual_price) || null,
       mekari_kode_produk: first.mekari_kode_produk || null,
       mekari_nama_produk: first.mekari_nama_produk,
       mekari_satuan: first.mekari_satuan || null,
@@ -274,19 +275,31 @@ export function buildImportPayload(sourceItems, confirmedMappings = new Map()) {
   });
 }
 
-function renderCatalogRows(items, allItems) {
+const SERVICE_ITEM_TYPES = new Set(['upah', 'subkon_pm', 'subkon_qc']);
+
+export function matchesItemType(item, type) {
+  if (!type || type === 'all') return true;
+  return type === 'jasa' ? SERVICE_ITEM_TYPES.has(item.jenis_item) : item.jenis_item === type;
+}
+
+/** ID terpilih yang statusnya memang akan berubah. */
+export function statusChangeTargets(items, selectedIds, active) {
+  return items.filter(item => selectedIds.has(item.id) && (item.aktif === true) !== active);
+}
+
+function renderCatalogRows(items, allItems, selectedIds) {
   if (!items.length) return '<tr><td colspan="6">Tidak ada item yang cocok.</td></tr>';
 
   return items.map(item => {
     const index = allItems.indexOf(item);
     return `
       <tr>
-        <td><strong>${esc(item.nama || 'Tanpa nama')}</strong><small>${esc(item.kode || 'Tanpa kode')}</small></td>
+        <td><div class="master-catalog-name"><input type="checkbox" data-catalog-select="${esc(item.id)}" aria-label="Pilih ${esc(item.nama || 'item')}" ${selectedIds.has(item.id) ? 'checked' : ''}><div><strong>${esc(item.nama || 'Tanpa nama')}</strong><small>${esc(item.kode || 'Tanpa kode')}</small></div></div></td>
         <td>${esc(item.kelompok || '—')}<small>${esc(item.subkelompok || '')}</small></td>
         <td>${esc(item.satuan || '—')}<small>${esc(item.jenis_item || '—')}</small></td>
         <td><span class="tag ${item.aktif === true ? 'closed' : 'wait'}">${item.aktif === true ? 'Aktif' : 'Nonaktif'}</span></td>
         <td class="master-catalog-price">${currency(item.harga_referensi)}</td>
-        <td><button type="button" class="button secondary master-detail-button" data-catalog-index="${index}">Detail</button></td>
+        <td><button type="button" class="button secondary master-detail-button" data-catalog-index="${index}">Detail</button> <button type="button" class="button secondary master-detail-button" data-catalog-toggle="${esc(item.id)}">${item.aktif === true ? 'Nonaktifkan' : 'Aktifkan'}</button></td>
       </tr>`;
   }).join('');
 }
@@ -330,6 +343,24 @@ export function renderMasterItem(state) {
             <option value="no-mekari">Belum memiliki Mekari ID</option>
           </select>
         </label>
+        <label class="master-filter-field">
+          <span>Jenis</span>
+          <select id="masterCatalogType">
+            <option value="all">Semua jenis</option>
+            <option value="material">Material</option>
+            <option value="jasa">Semua Upah dan Subkon</option>
+            <option value="upah">Upah</option>
+            <option value="subkon_pm">Subkon PM</option>
+            <option value="subkon_qc">Subkon Purlog</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="master-catalog-bulk">
+        <label><input type="checkbox" id="masterCatalogSelectAll"> <span id="masterCatalogSelectAllLabel">Pilih semua hasil</span></label>
+        <span id="masterCatalogSelected" class="project-form-help" aria-live="polite">Belum ada item dipilih.</span>
+        <button type="button" class="button secondary" id="masterCatalogDeactivate" disabled>Nonaktifkan</button>
+        <button type="button" class="button secondary" id="masterCatalogActivate" disabled>Aktifkan</button>
       </div>
 
       <div id="masterCatalogStatus" class="master-import-status" aria-live="polite">Memuat katalog item...</div>
@@ -450,12 +481,20 @@ export function bindMasterItem(state) {
   const catalogDetailCode = document.getElementById('masterCatalogDetailCode');
   const catalogDetailClose = document.getElementById('masterCatalogDetailClose');
   const catalogReload = document.getElementById('masterCatalogReload');
+  const catalogType = document.getElementById('masterCatalogType');
+  const catalogSelectAll = document.getElementById('masterCatalogSelectAll');
+  const catalogSelectAllLabel = document.getElementById('masterCatalogSelectAllLabel');
+  const catalogSelected = document.getElementById('masterCatalogSelected');
+  const catalogDeactivate = document.getElementById('masterCatalogDeactivate');
+  const catalogActivate = document.getElementById('masterCatalogActivate');
 
   let catalogItems = [];
   let catalogPage = 1;
   let catalogLoaded = false;
   let catalogLoading = false;
   let catalogPageSize = 20;
+  let catalogSaving = false;
+  const selectedIds = new Set();
 
   function getFilteredCatalog() {
     const query = (catalogSearch?.value || '').trim().toLocaleLowerCase('id-ID');
@@ -479,8 +518,56 @@ export function bindMasterItem(state) {
         (filter === 'has-mekari' && hasMekari) ||
         (filter === 'no-mekari' && !hasMekari);
 
-      return matchesSearch && matchesFilter;
+      return matchesSearch && matchesFilter && matchesItemType(item, catalogType?.value);
     });
+  }
+
+  function renderSelection(filtered = getFilteredCatalog()) {
+    const count = value => value.toLocaleString('id-ID');
+    const chosen = filtered.filter(item => selectedIds.has(item.id)).length;
+    const toDeactivate = statusChangeTargets(catalogItems, selectedIds, false).length;
+    const toActivate = statusChangeTargets(catalogItems, selectedIds, true).length;
+    catalogSelectAll.checked = filtered.length > 0 && chosen === filtered.length;
+    catalogSelectAll.indeterminate = chosen > 0 && chosen < filtered.length;
+    catalogSelectAll.disabled = catalogSaving || !filtered.length;
+    catalogSelectAllLabel.textContent = 'Pilih semua ' + count(filtered.length) + ' hasil';
+    catalogSelected.textContent = selectedIds.size ? count(selectedIds.size) + ' item dipilih.' : 'Belum ada item dipilih.';
+    catalogDeactivate.textContent = 'Nonaktifkan' + (toDeactivate ? ' (' + count(toDeactivate) + ')' : '');
+    catalogActivate.textContent = 'Aktifkan' + (toActivate ? ' (' + count(toActivate) + ')' : '');
+    catalogDeactivate.disabled = catalogSaving || !toDeactivate;
+    catalogActivate.disabled = catalogSaving || !toActivate;
+  }
+
+  async function changeItemStatus(ids, active) {
+    if (catalogSaving) return;
+    const targets = statusChangeTargets(catalogItems, ids, active);
+    if (!targets.length) return;
+    const names = targets.slice(0, 5).map(item => '• ' + (item.nama || 'Tanpa nama')).join('\n');
+    const more = targets.length > 5 ? '\n• dan ' + (targets.length - 5).toLocaleString('id-ID') + ' item lainnya' : '';
+    const effect = active
+      ? 'Item akan bisa dipilih lagi di Pengajuan.'
+      : 'Item tidak bisa dipilih lagi di Pengajuan. Riwayat lama tetap ada, dan item bisa diaktifkan lagi.';
+    if (!window.confirm((active ? 'Aktifkan ' : 'Nonaktifkan ') + targets.length.toLocaleString('id-ID') + ' item?\n\n' + names + more + '\n\n' + effect)) return;
+
+    catalogSaving = true;
+    renderCatalog();
+    catalogStatus.textContent = 'Menyimpan status item...';
+    try {
+      const result = await state.bridge.callRpc(RBC_RPC.UBAH_STATUS_PRODUK, { p_ids: targets.map(item => item.id), p_aktif: active });
+      if (result?.ok !== true) throw new Error('Status item belum dapat dipastikan. Klik Muat Ulang untuk memeriksanya.');
+      const changed = new Set(targets.map(item => item.id));
+      catalogItems = catalogItems.map(item => changed.has(item.id) ? { ...item, aktif: active } : item);
+      selectedIds.clear();
+      catalogStatus.textContent = targets.length.toLocaleString('id-ID') + ' item ' + (active ? 'diaktifkan.' : 'dinonaktifkan.');
+    } catch (error) {
+      const message = error?.message || 'Status item gagal disimpan.';
+      catalogStatus.textContent = /could not find the function|PGRST202/i.test(message)
+        ? 'Fungsi ubah status belum terpasang di database. Jalankan migration 20261231110000_toggle_master_item_status.sql.' : message;
+    } finally {
+      catalogSaving = false;
+      renderCatalog();
+      showNotice(catalogStatus.textContent);
+    }
   }
 
   function renderCatalog() {
@@ -505,7 +592,9 @@ export function bindMasterItem(state) {
       Number(value).toLocaleString('id-ID') + '</strong></div>'
     ).join('');
 
-    catalogRows.innerHTML = renderCatalogRows(pageItems, catalogItems);
+    catalogRows.innerHTML = renderCatalogRows(pageItems, catalogItems, selectedIds);
+    if (catalogSaving) catalogRows.querySelectorAll('input,button').forEach(control => { control.disabled = true; });
+    renderSelection(filtered);
     const shownFrom = filtered.length ? start + 1 : 0;
     const shownTo = Math.min(start + catalogPageSize, filtered.length);
 
@@ -551,11 +640,14 @@ export function bindMasterItem(state) {
       }
 
       catalogItems = result;
+      selectedIds.clear();
       catalogLoaded = true;
       catalogPage = 1;
       renderCatalog();
       catalogStatus.textContent =
-        'Katalog berhasil dimuat dari database RBCost.';
+        result.length === CATALOG_ROW_LIMIT
+          ? 'Hanya 1.000 item pertama yang tampil. Jalankan migration 20261231110000_toggle_master_item_status.sql untuk melihat semuanya.'
+          : 'Katalog berhasil dimuat dari database RBCost.';
     } catch (error) {
       catalogStatus.textContent = error?.message || 'Gagal mengambil data katalog.';
       if (!catalogLoaded) {
@@ -569,15 +661,36 @@ export function bindMasterItem(state) {
     }
   }
 
+  // Pilihan dikosongkan saat hasil berubah, supaya item yang tidak terlihat tidak ikut diubah.
   catalogSearch?.addEventListener('input', () => {
+    selectedIds.clear();
     catalogPage = 1;
     renderCatalog();
   });
 
-  catalogFilter?.addEventListener('change', () => {
+  [catalogFilter, catalogType].forEach(select => select?.addEventListener('change', () => {
+    selectedIds.clear();
     catalogPage = 1;
     renderCatalog();
+  }));
+
+  catalogSelectAll?.addEventListener('change', () => {
+    getFilteredCatalog().forEach(item => catalogSelectAll.checked ? selectedIds.add(item.id) : selectedIds.delete(item.id));
+    renderCatalog();
   });
+  catalogRows?.addEventListener('change', event => {
+    const id = event.target.dataset?.catalogSelect;
+    if (!id) return;
+    if (event.target.checked) selectedIds.add(id); else selectedIds.delete(id);
+    renderSelection();
+  });
+  catalogRows?.addEventListener('click', event => {
+    const id = event.target.closest('button[data-catalog-toggle]')?.dataset.catalogToggle;
+    const item = id && catalogItems.find(entry => entry.id === id);
+    if (item) changeItemStatus(new Set([id]), item.aktif !== true);
+  });
+  catalogDeactivate?.addEventListener('click', () => changeItemStatus(selectedIds, false));
+  catalogActivate?.addEventListener('click', () => changeItemStatus(selectedIds, true));
 
   catalogPrev?.addEventListener('click', () => {
     if (catalogPage > 1) {
