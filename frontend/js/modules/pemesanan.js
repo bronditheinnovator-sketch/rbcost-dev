@@ -1,5 +1,6 @@
 import { esc, formatRupiah, showNotice } from '../shared.js';
 import { RBC_RPC } from '../api/rbcost-rpc.js';
+import { openDeleteTransaction } from './hapus-transaksi.js';
 
 const moneyPemesanan = (value) => formatRupiah(Number(value) || 0);
 const dateLabelPemesanan = (value) => value
@@ -195,7 +196,8 @@ export function bindPemesanan(state) {
     const proofs = data.bukti || [];
     const total = Number(data.total || 0);
     const paid = Number(data.total_dibayar || 0);
-    const remaining = Math.max(0, total - paid);
+    // Dibulatkan ke sen supaya sisa tagihan tidak berupa pecahan yang tidak bisa dibayar.
+    const remaining = Math.max(0, Math.round((total - paid) * 100) / 100);
     const statusInfo = ORDER_STATUS[data.status] || { label: data.status, className: '' };
     const changes = items.flatMap(item => (item.perubahan_harga || []).map(change => ({ ...change, nama_item: item.nama_item })));
     const pendingChanges = changes.filter(change => change.status === 'menunggu');
@@ -212,8 +214,10 @@ export function bindPemesanan(state) {
     const deleteOrderButton = $('orderDeleteButton');
     const mayDeleteThisOrder = canDeleteOrder && (activeRole !== 'pemohon' || isOrderOwner);
     deleteOrderButton.hidden = !mayDeleteThisOrder;
-    deleteOrderButton.disabled = activePayments.length > 0;
-    deleteOrderButton.title = activePayments.length > 0 ? 'Batalkan atau hapus seluruh pembayaran aktif terlebih dahulu.' : 'Hapus Pemesanan ini';
+    deleteOrderButton.textContent = activeRole === 'admin' ? 'Hapus transaksi' : 'Hapus Pemesanan';
+    const paymentBlocksDelete = activeRole !== 'admin' && activePayments.length > 0;
+    deleteOrderButton.disabled = paymentBlocksDelete;
+    deleteOrderButton.title = paymentBlocksDelete ? 'Batalkan seluruh pembayaran aktif terlebih dahulu.' : activeRole === 'admin' ? 'Lihat dampaknya sebelum menghapus seluruh transaksi' : 'Hapus Pemesanan ini';
     detailContent.innerHTML = `
       <div class="order-detail-meta">
         <span class="tag ${esc(statusInfo.className)}">${esc(statusInfo.label)}</span>
@@ -247,7 +251,7 @@ export function bindPemesanan(state) {
         <section class="order-action-section">
           <h3>Tambah transaksi pembayaran</h3>
           <form id="orderPaymentForm" class="order-payment-form">
-            <label class="project-field"><span>Nominal pembayaran (Rp)</span><input name="jumlah" type="number" min="1" max="${remaining}" step="0.01" required placeholder="Contoh: 500000"></label>
+            <label class="project-field"><span>Nominal pembayaran (Rp)</span><input name="jumlah" type="number" min="0.01" max="${remaining}" step="0.01" required placeholder="Contoh: 500000"></label>
             <label class="project-field"><span>Catatan (opsional)</span><input name="catatan" maxlength="500" placeholder="Keterangan pembayaran"></label>
             <button class="button" type="submit" ${remaining <= 0 ? 'disabled' : ''}>Simpan Pembayaran</button>
           </form>
@@ -255,6 +259,7 @@ export function bindPemesanan(state) {
         </section>
       ` : '<p class="pr-muted">Mode lihat saja. Hanya Pemohon atau Admin dapat mencatat pembayaran dan mengunggah bukti saat status Open.</p>'}
       <h3>Riwayat pembayaran</h3>
+      ${canDeletePayment && activePayments.length && data.status !== 'open' ? `<p class="pr-muted">${data.status === 'need_review' ? 'Untuk membatalkan pembayaran, kembalikan Pemesanan ke Open dulu.' : 'Pembayaran tidak dapat dibatalkan karena Pemesanan sudah Closed.'}</p>` : ''}
       ${payments.length ? `<div class="order-payment-history-wrap"><table class="order-payment-history"><thead><tr><th>Waktu</th><th>Keterangan</th><th>Nominal</th><th>Status</th></tr></thead><tbody>${payments.map(p => `<tr data-payment-id="${esc(p.id)}"><td class="order-payment-time">${esc(dateLabelPemesanan(p.dibuat_pada))}</td><td><strong>${esc(p.catatan || 'Tanpa catatan')}</strong><small>${esc(p.dibuat_oleh || '')}</small>${p.dibatalkan && p.alasan_batal ? `<small class="order-payment-cancel-reason">${esc(p.alasan_batal)}</small>` : ''}</td><td class="order-payment-amount">${moneyPemesanan(p.jumlah)}</td><td>${p.dibatalkan ? '<span class="tag rejected">Dibatalkan</span>' : '<span class="tag closed">Tercatat</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="pr-muted">Belum ada transaksi pembayaran.</p>'}
       <h3>Bukti pembayaran <span class="pr-muted">(${new Set(proofs.map(p => p.jenis_bukti)).size}/3 kategori · ${proofs.length} file)</span></h3>
       <div class="order-proof-list">
@@ -274,7 +279,7 @@ export function bindPemesanan(state) {
       </div>
     `;
     if (!dialog.open) dialog.showModal();
-    if (canDeletePayment) {
+    if (canDeletePayment && data.status === 'open') {
       detailContent.querySelectorAll('[data-payment-id]').forEach(row => {
         const statusCell = row.lastElementChild;
         if (statusCell && !statusCell.textContent.includes('Dibatalkan')) {
@@ -351,7 +356,9 @@ export function bindPemesanan(state) {
   }
   state.refreshActiveModule = () => refresh(true);
 
-  $('orderDeleteButton')?.addEventListener('click', () => openActionDeleteDialog('order', activeOrderId, 'Hapus Pemesanan?', 'Pemesanan hanya bisa dihapus jika belum memiliki riwayat pembayaran.'));
+  $('orderDeleteButton')?.addEventListener('click', () => activeRole === 'admin'
+    ? openDeleteTransaction(state, activeOrderId, async () => { dialog.close(); await refresh(); })
+    : openActionDeleteDialog('order', activeOrderId, 'Hapus Pemesanan?', 'Pemesanan hanya bisa dihapus jika belum memiliki riwayat pembayaran.'));
   list.addEventListener('click', (event) => {
     const button = event.target.closest('.order-detail-open');
     if (button) openDetail(button.dataset.orderId);

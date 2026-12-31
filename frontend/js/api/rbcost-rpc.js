@@ -36,6 +36,10 @@ export const RBC_RPC = Object.freeze({
   PUTUSKAN_PERUBAHAN_HARGA: 'rbcost_putuskan_perubahan_harga',
   DAFTAR_PERUBAHAN_HARGA: 'rbcost_daftar_perubahan_harga',
   RINGKASAN_PERUBAHAN_HARGA: 'rbcost_ringkasan_perubahan_harga',
+  // Admin: batalkan QC, pembayaran, Pemesanan, dan Pengajuan sekaligus.
+  DAMPAK_HAPUS_TRANSAKSI: 'rbcost_dampak_hapus_transaksi',
+  HAPUS_TRANSAKSI: 'rbcost_hapus_transaksi',
+
   // Tahap 3: QC / penerimaan bertahap.
   DAFTAR_QC: 'rbcost_daftar_qc',
   CATAT_PENERIMAAN_QC: 'rbcost_catat_penerimaan_qc',

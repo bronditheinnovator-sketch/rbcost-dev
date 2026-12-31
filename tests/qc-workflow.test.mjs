@@ -24,3 +24,8 @@ test('QC: persetujuan tidak boleh melebihi jumlah pesanan', () => {
   assert.equal(canApproveQcRecord({ orderedQty: 100, approvedSoFar: 80, recordQty: 20.0001 }), false);
   assert.equal(canApproveQcRecord({ orderedQty: 100, approvedSoFar: 0, recordQty: 0 }), false);
 });
+
+test('QC: hanya retur dan potong tagihan yang mengembalikan nilai ke budget', async () => {
+  const { releasesBudget } = await import('../frontend/js/modules/qc.js');
+  assert.deepEqual(['kirim_susulan', 'penggantian', 'retur', 'potong_tagihan', 'lainnya'].filter(releasesBudget), ['retur', 'potong_tagihan']);
+});

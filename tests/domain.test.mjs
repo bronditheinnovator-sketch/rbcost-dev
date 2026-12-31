@@ -140,3 +140,13 @@ test('Upah: kategori otomatis dan satu baris budget bila hanya ada satu kategori
   assert.equal(budgetGroupName({ kelompok: 'Pekerjaan', jenis_item: 'subkon_qc' }), 'Subkon Purlog');
   assert.equal(budgetGroupName(material), 'MATERIAL');
 });
+
+test('Hapus transaksi: konfirmasi menampilkan dampak dan mengamankan teks', async () => {
+  const { deleteImpactHtml } = await import('../frontend/js/modules/hapus-transaksi.js');
+  const html = deleteImpactHtml({
+    nomor: 'PR-1', jumlah_qc: 2, jumlah_pembayaran: 1, total_pembayaran: 8000000, dari_aktual: 6000000, dari_komitmen: 2000000, total_kembali: 8000000,
+    items: [{ nama_item: '<b>Semen</b>', qty: 10, satuan: 'sak', kategori: 'Semen', nilai: 5000000 }]
+  });
+  assert.ok(html.includes('&lt;b&gt;Semen&lt;/b&gt;') && !html.includes('<b>Semen'));
+  assert.match(html, /Kembali ke sisa budget<\/dt><dd>Rp\s?8\.000\.000/);
+});

@@ -1133,6 +1133,14 @@ h1 {
 }
 .order-proof-delete-dialog::backdrop { background: rgba(15,23,42,.58); backdrop-filter: blur(2px); }
 .order-proof-delete-content { padding: 22px; }
+.delete-impact { margin:14px 0; font-size:13px; }
+.delete-impact-items { max-height:160px; margin:8px 0; padding-left:18px; overflow:auto; }
+.delete-impact-items small { color:var(--muted); }
+.delete-impact-totals { display:grid; gap:6px; margin:12px 0; }
+.delete-impact-totals div { display:flex; justify-content:space-between; gap:12px; }
+.delete-impact-totals dt,.delete-impact-totals dd { margin:0; }
+.delete-impact-total { padding-top:7px; border-top:1px solid var(--line); font-weight:600; }
+.qc-delete { color:#8b3932; border-color:#f0d0cb; }
 .order-proof-delete-heading { display: flex; align-items: flex-start; gap: 12px; }
 .order-proof-delete-heading h2 { margin: 0; font-size: 17px; }
 .order-proof-delete-heading p { margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }

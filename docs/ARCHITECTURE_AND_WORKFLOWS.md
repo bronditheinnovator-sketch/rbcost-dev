@@ -59,12 +59,14 @@ Cloudflare bukan API proxy pada arsitektur ini. Jangan menaruh service-role key 
 
 ## 3. Perbandingan arsitektur (detail alur)
 
+CRUD per tab dan pengaruhnya ke budget: [CRUD_DAN_ALUR_TRANSAKSI.md](CRUD_DAN_ALUR_TRANSAKSI.md).
+
 ### Tahap 1 — Pengajuan (`pengajuan`)
 - Daftar penuh untuk semua status: **Menunggu**, **Disetujui**, **Dibatalkan**.
 - Filter berdasarkan pencarian teks (produk, pemohon, proyek), status, proyek, dan tanggal.
 - Dua jenis kebutuhan dalam keranjang pengajuan:
   1. **Barang / Material:** pilih produk, jumlah (`> 0`), satuan, harga satuan penawaran (`> 0`).
-  2. **Jasa Khusus (`Upah` / `Subkon PM`):** gunakan produk grup, wajib isi keterangan pekerjaan (3–300 karakter) dengan nilai paket total.
+  2. **Jasa Khusus (`Upah` / `Subkon PM`):** tanpa produk; kategori budget terhubung otomatis, wajib isi keterangan pekerjaan (3–300 karakter) dengan nilai paket total.
 - Pemohon dan Approver dapat membuat pengajuan; perubahan/pembatalan tunduk pada status dan aturan role.
 - Approver memeriksa kondisi budget terbaru sebelum menyetujui.
 - Setiap aksi dicatat ke audit log.
@@ -76,11 +78,11 @@ Cloudflare bukan API proxy pada arsitektur ini. Jangan menaruh service-role key 
 - Tiga jenis bukti: dana masuk, transfer vendor, dan kuitansi.
 - Transisi Need Review memerlukan pembayaran sesuai total aktual, seluruh bukti wajib, dan tidak ada usulan harga yang menggantung.
 - Approver dapat menutup pemesanan atau mengembalikannya untuk koreksi dengan alasan.
-- Upah/Subkon PM tidak masuk QC; barang dan subkon selain Subkon PM tetap mengikuti proses QC.
+- Upah, Subkon PM, dan Subkon Purlog tidak masuk QC; hanya Material yang mengikuti proses QC.
 
 ### Tahap 3 — QC / Penerimaan Barang (`qc`)
 - Hanya memproses item yang wajib QC dari pemesanan yang sudah Closed.
-- Upah dan Subkon PM dikecualikan; subkon lain tetap harus melewati QC.
+- Upah, Subkon PM, dan Subkon Purlog dikecualikan.
 - QC mencatat penerimaan bertahap; Approver meninjau dan menyetujui atau mengembalikan catatan.
 - Jumlah penerimaan yang disetujui tidak boleh melampaui jumlah pesanan.
 

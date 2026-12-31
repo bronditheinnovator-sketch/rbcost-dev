@@ -295,12 +295,12 @@ export function bindBudgeting(state) {
               </div>
               ${item.dihapus_pada ? `<p class="budget-detail-deleted-warning">Pemesanan dihapus pada ${date(item.dihapus_pada)}. Alasan: ${esc(item.alasan_hapus || '-')}.</p>` : ''}
               <div class="budget-detail-transaction-meta"><span>Qty: ${Number(item.qty || 0).toLocaleString('id-ID')} ${esc(item.satuan || '')}</span><span>Harga aktual: ${moneyBudgeting(item.harga_aktual)}</span><span>Total item: <strong>${moneyBudgeting(item.nilai_total)}</strong></span></div>
-              <div class="budget-detail-transaction-values"><span>Aktual <strong>${moneyBudgeting(item.nilai_aktual)}</strong></span><span>Komitmen <strong>${moneyBudgeting(item.nilai_komitmen)}</strong></span></div>
+              <div class="budget-detail-transaction-values"><span>Aktual <strong>${moneyBudgeting(item.nilai_aktual)}</strong></span><span>Komitmen <strong>${moneyBudgeting(item.nilai_komitmen)}</strong></span>${Number(item.nilai_dilepas) > 0 ? `<span>Kembali ke sisa budget <strong>${moneyBudgeting(item.nilai_dilepas)}</strong></span>` : ''}</div>
               ${Number(item.perubahan_harga_menunggu || 0) ? `<p class="budget-detail-note">${item.perubahan_harga_menunggu} perubahan harga menunggu persetujuan.</p>` : ''}
               ${(item.penerimaan || []).length ? `<details class="budget-detail-receipts"><summary>Riwayat QC / penerimaan (${item.penerimaan.length})</summary><div>${item.penerimaan.map(receipt => `<p><span class="tag ${receipt.status === 'disetujui' ? 'closed' : receipt.status === 'menunggu_review' ? 'wait' : 'rejected'}">${esc(receipt.status)}</span> ${Number(receipt.qty_diterima || 0).toLocaleString('id-ID')} ${esc(item.satuan || '')} · ${moneyBudgeting(receipt.nilai)} · ${date(receipt.dibuat_pada)}${receipt.catatan ? ' · ' + esc(receipt.catatan) : ''}${receipt.alasan_kembali ? ' · Alasan: ' + esc(receipt.alasan_kembali) : ''}</p>`).join('')}</div></details>` : ''}
             </article>`).join('')}</div>` : '<p class="budget-detail-empty">Belum ada transaksi Pemesanan yang terhubung ke kategori ini.</p>'}
         </section>
-        <p class="budget-detail-footnote">Catatan: Aktual adalah nilai yang sudah diterapkan ke anggaran melalui persetujuan penerimaan QC. Komitmen adalah sisa nilai item Pemesanan yang belum dipindahkan ke Aktual. Pembayaran vendor tidak disamakan dengan realisasi biaya.</p>
+        <p class="budget-detail-footnote">Catatan: Material menjadi Aktual setelah penerimaan QC disetujui; Upah, Subkon PM, dan Subkon Purlog menjadi Aktual saat Pemesanan Closed. Komitmen adalah nilai Pemesanan yang belum menjadi Aktual. Pembayaran vendor tidak disamakan dengan realisasi biaya.</p>
       `;
 
 

@@ -30,6 +30,7 @@ Repository pengembangan RBCost untuk memigrasikan aplikasi dari Google Apps Scri
 ├── README.md
 ├── docs/
 │   ├── ARCHITECTURE_AND_WORKFLOWS.md
+│   ├── CRUD_DAN_ALUR_TRANSAKSI.md
 │   ├── MODULE_OWNERSHIP.md
 │   └── MILESTONE_1_IMPLEMENTATION.md
 ├── domain/                 # Aturan bisnis murni, tanpa DOM/database

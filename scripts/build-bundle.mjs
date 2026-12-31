@@ -20,6 +20,7 @@ const BUNDLE_ORDER = [
   'frontend/js/api/supabase-client.js',
   'frontend/js/services/rap-parser.js',
   'frontend/js/modules/pengajuan.js',
+  'frontend/js/modules/hapus-transaksi.js',
   'frontend/js/modules/pemesanan.js',
   'frontend/js/modules/qc.js',
   'frontend/js/modules/budgeting.js',
