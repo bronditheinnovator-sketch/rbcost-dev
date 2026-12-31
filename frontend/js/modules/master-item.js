@@ -440,15 +440,28 @@ export function renderMasterItem(state) {
     </section>`;
 }
 
-function loadDecisions() {
+export function loadDecisions() {
   try {
     const saved = JSON.parse(window.localStorage.getItem(MATCH_STORAGE_KEY) || '[]');
     return new Map(Array.isArray(saved) ? saved : []);
   } catch { return new Map(); }
 }
-function saveDecisions(decisions) {
+export function saveDecisions(decisions) {
   try { window.localStorage.setItem(MATCH_STORAGE_KEY, JSON.stringify([...decisions])); return true; }
   catch { return false; }
+}
+
+/** Daftar produk Mekari terbaru dari Notion. Hanya untuk Admin. */
+export async function fetchMekariProducts(state) {
+  const { session } = await state.bridge.initialize();
+  const response = await fetch('/api/mekari-products', {
+    cache: 'no-store', headers: { authorization: 'Bearer ' + (session?.access_token || '') }
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !Array.isArray(data?.products)) {
+    throw new Error(data?.error || 'Daftar produk Mekari tidak dapat dimuat.');
+  }
+  return data.products;
 }
 
 export function bindMasterItem(state) {
@@ -837,17 +850,6 @@ export function bindMasterItem(state) {
     }).join('');
     mappingProgress.textContent=confirmed.size+' dari '+groups.length+' kombinasi kategori dikonfirmasi';
   }
-  async function fetchMekariProducts() {
-    const { session } = await state.bridge.initialize();
-    const response = await fetch('/api/mekari-products', {
-      cache: 'no-store', headers: { authorization: 'Bearer ' + (session?.access_token || '') }
-    });
-    const data = await response.json().catch(() => null);
-    if (!response.ok || !Array.isArray(data?.products)) {
-      throw new Error(data?.error || 'Daftar produk Mekari tidak dapat dimuat.');
-    }
-    return data.products;
-  }
   async function loadExistingIds() {
     return existingMekariIds(await state.bridge.callRpc(RBC_RPC.DAFTAR_PRODUK_ADMIN, { p_cari: '' }));
   }
@@ -962,7 +964,7 @@ export function bindMasterItem(state) {
       if(/kost/i.test(fileName))sourceSelect.value='KOST';
       status.textContent='Mengambil daftar produk Mekari dari Notion...';
       let productError='';
-      try { products=await fetchMekariProducts(); }
+      try { products=await fetchMekariProducts(state); }
       catch(error) { productError=error?.message||'Daftar produk Mekari tidak dapat dimuat.'; }
       await refreshExistingIds();
       if(token!==readToken)return;

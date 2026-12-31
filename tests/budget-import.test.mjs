@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { budgetPayload, matchBudgetItems, readBudgetRows, summarizeBudget, tileCodeKey } from '../domain/budget-import-rules.js';
+import { revisionActions, revisionText } from '../frontend/js/modules/budget-revisi.js';
+
+const columns = { nama: 0, qty: 1, satuan: 2, harsat: 3, subtotal: 4 };
+const header = ['Bahan Baku', 'Qty', 'Satuan Base', 'Harsat', 'Subtotal'];
+const read = (total, ...rows) => readBudgetRows([['RAP', total], header, ...rows], 1, columns, 'Sheet');
+const products = [
+  { id: 1, nama: 'Pasir | Pasir beton', satuan: 'm3', lv1: 'MATERIAL', lv2: 'Pasir Batu', lv3: 'Pasir' },
+  { id: 2, nama: 'Keramik | Keramik/HT utk lantai. Kode:L1Keramik/HT uk. __x__', satuan: 'm2', lv1: 'MATERIAL', lv2: 'Keramik', lv3: 'Lantai' },
+  { id: 3, nama: 'Keramik | Keramik/HT utk lantai. Kode:L11 (Tangga)Keramik/HT uk. __x__', satuan: 'm2', lv1: 'MATERIAL', lv2: 'Keramik', lv3: 'Tangga' }
+];
+const material = [['MATERIAL'], ['A. Pasir Batu'], ['Pasir beton', 2, 'm3', 100, 200], ['Tidak dipakai', 0, 'm3', 5, 0]];
+const preview = (sheet, decisions) => { const items = matchBudgetItems(sheet.items, products, decisions); return { items, summary: summarizeBudget([sheet], items) }; };
+
+test('Budget: qty 0 dilewati, total cocok, dan siap disimpan', () => {
+  const { items, summary } = preview(read(200, ...material));
+  assert.equal(items.length, 1);
+  assert.equal(summary.ready, true);
+  assert.deepEqual(budgetPayload(items)[0], { jenis_item: 'material', lv2: 'Pasir Batu', lv3: 'Pasir', nama_item: 'Pasir beton', kelompok: '', qty: 2, satuan: 'm3', nilai_total: 200, mekari_item_id: '1' });
+});
+
+test('Budget: total berbeda, nilai rusak, qty negatif, dan kelompok asing menahan import', () => {
+  for (const sheet of [
+    read(205, ...material), read(200, ...material, ['Rusak', 1, 'm', 5, '#REF!']), read(200, ...material, ['Minus', -1, 'm', 5, -5]),
+    read(200, ...material, ['Tanpa qty', null, 'm', 5, 50]), read(210, ...material, ['ALAT LAIN'], ['Bor', 1, 'bh', 10, 10]), read(null, ...material)
+  ]) assert.equal(preview(sheet).summary.ready, false, JSON.stringify(sheet.issues));
+  assert.match(preview(read(0, ['MATERIAL'], ['Pasir beton', 0, 'm3', 100, 0])).summary.issues[0], /Semua qty masih 0/);
+});
+
+test('Budget: keramik dicocokkan lewat lantai/dinding dan kodenya', () => {
+  assert.equal(tileCodeKey('Material Keramik/HT dinding. Kode: D5 - NonAksen KM'), 'DINDING D5');
+  assert.equal(tileCodeKey('Semen Kode: D5'), '');
+  const sheet = read(30, ['MATERIAL'], ['Material Keramik/HT utk lantai. Kode:L1 - Kamar HT 60x60', 1, 'm2', 10, 10], ['Material Keramik/HT utk lantai. Kode:L11 (Tangga Lt.2)', 1, 'm2', 20, 20]);
+  assert.deepEqual(preview(sheet).items.map(item => [item.status, item.lv3]), [['tile', 'Lantai'], ['tile', 'Tangga']]);
+});
+
+test('Budget: Upah satu kategori, dan item tanpa pasangan menunggu pilihan Admin', () => {
+  const upah = preview(read(30, ['UPAH'], ['A. Persiapan'], ['Bersih lahan', 1, 'ls', 10, 10], ['B. Bongkaran'], ['Bongkar', 1, 'ls', 20, 20]));
+  assert.equal(upah.summary.groups[0].categories.length, 1);
+  assert.deepEqual(budgetPayload(upah.items).map(item => item.kelompok), ['Persiapan', 'Bongkaran']);
+
+  const sheet = read(50, ['MATERIAL'], ['Barang asing', 1, 'bh', 50, 50]), first = preview(sheet);
+  assert.equal(first.summary.unmatched.length, 1);
+  const picked = preview(sheet, new Map([['barang asing¦bh¦MATERIAL', { action: 'category', lv2: 'Lain', lv3: 'Umum' }]]));
+  assert.equal(picked.summary.ready, true);
+});
+
+test('Revisi budget: pengusul tidak dapat memutuskan usulannya sendiri kecuali Admin', () => {
+  const revision = { status: 'menunggu', diajukan_oleh: 'a', jenis: 'ubah', nilai_lama: 100, nilai_baru: 150, kategori: 'Pasir' };
+  assert.deepEqual(revisionActions(revision, 'approver', 'a'), ['batalkan']);
+  assert.deepEqual(revisionActions(revision, 'approver', 'b'), ['setujui', 'tolak']);
+  assert.deepEqual(revisionActions(revision, 'admin', 'a'), ['setujui', 'tolak', 'batalkan']);
+  assert.deepEqual(revisionActions(revision, 'qc', 'b'), []);
+  assert.deepEqual(revisionActions({ ...revision, status: 'disetujui' }, 'admin', 'a'), []);
+  assert.match(revisionText(revision).title, /\+Rp 50/);
+});

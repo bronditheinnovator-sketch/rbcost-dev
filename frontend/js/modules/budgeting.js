@@ -1,6 +1,8 @@
 import { esc, formatRupiah, showNotice } from '../shared.js';
 import { RBC_RPC } from '../api/rbcost-rpc.js';
 import { isServiceType, singleLevelLabel } from './pengajuan.js';
+import { openBudgetImport } from './budget-import.js';
+import { bindBudgetRevisions } from './budget-revisi.js';
 
 const moneyBudgeting = (value) => formatRupiah(Number(value) || 0);
 const amount = (item, key) => Number(item?.[key]) || 0;
@@ -45,8 +47,13 @@ export function renderBudgeting(state) {
     <p class="sub">Seluruh kategori ditampilkan dalam satu tabel. Baris LV1 dan LV2 menunjukkan total anggaran dari kategori di bawahnya.</p>
     <div class="budget-toolbar">
       <div><strong>${esc(project?.kode || '')} — ${esc(project?.nama || '')}</strong><span class="pr-muted">Peran aktif: ${esc(role || '-')}</span></div>
-      <button class="button secondary" id="budgetRefresh" type="button">Muat ulang</button>
+      <div class="budget-panel-actions">
+        ${role === 'admin' ? '<button class="button" id="budgetImportOpen" type="button">Import budget dari Excel</button>' : ''}
+        ${role === 'admin' || role === 'pemohon' ? '<button class="button secondary" id="budgetReviseOpen" type="button">Ajukan revisi</button>' : ''}
+        <button class="button secondary" id="budgetRefresh" type="button">Muat ulang</button>
+      </div>
     </div>
+    <p class="budget-import-locked" id="budgetImportLocked" hidden>Import dikunci karena proyek ini sudah punya Pengajuan. Ubah budgetnya lewat <strong>Ajukan revisi</strong>, atau pilih proyek lain untuk mengimpor.</p>
     <section id="budgetSummary" class="budget-summary">
       <div class="budget-stat"><span>Total Budget</span><strong>Memuat...</strong></div>
       <div class="budget-stat"><span>Aktual</span><strong>—</strong></div>
@@ -85,6 +92,7 @@ export function renderBudgeting(state) {
         </div>
       </div>
     </dialog>
+    <section class="box budget-revisions" id="budgetRevisions" hidden></section>
     <section class="box budget-panel">
       <div class="budget-panel-head">
         <div><h2>Rincian Anggaran</h2><p class="project-form-help">Indentasi dan tanda panah menunjukkan hubungan parent–subkategori.</p></div>
@@ -104,6 +112,8 @@ export function bindBudgeting(state) {
   const root = document.getElementById('moduleRoot');
   if (!root || !state.activeProjectId) return;
   const projectId = state.activeProjectId;
+  const role = state.profile?.is_admin ? 'admin' : state.activeRole;
+  const project = (state.profile?.proyek || []).find((p) => p.id === projectId);
   const pendingCategoryId = state.pendingBudgetCategoryId || null;
   state.pendingBudgetCategoryId = null;
   const $ = (id) => document.getElementById(id);
@@ -138,7 +148,7 @@ export function bindBudgeting(state) {
       stateEl.hidden = false;
       stateEl.textContent = categories.length
         ? 'Tidak ada kategori yang cocok dengan pencarian.'
-        : 'Belum ada kategori anggaran untuk proyek ini.';
+        : 'Proyek ini belum punya budget.' + (role === 'admin' ? ' Klik Import budget dari Excel untuk mengisinya.' : ' Minta Admin mengisinya.');
       return;
     }
 
@@ -234,8 +244,23 @@ export function bindBudgeting(state) {
       }
     }
   };
-  state.refreshActiveModule = () => refresh(true);
-  $('budgetRefresh')?.addEventListener('click', () => refresh());
+  const revisions = bindBudgetRevisions(state, {
+    projectId, role, getCategories: () => categories, onChanged: () => refreshAll(true)
+  });
+  const showImportLock = () => {
+    const button = $('budgetImportOpen');
+    if (!button) return;
+    button.disabled = revisions.hasRequests() === true;
+    $('budgetImportLocked').hidden = !button.disabled;
+  };
+  const refreshAll = (silent = false) => Promise.all([refresh(silent), revisions.refresh().then(showImportLock)]);
+  state.refreshActiveModule = () => refreshAll(true);
+  $('budgetRefresh')?.addEventListener('click', () => refreshAll());
+  $('budgetImportOpen')?.addEventListener('click', () => {
+    openBudgetImport(state, {
+      projectId, projectLabel: [project?.kode, project?.nama].filter(Boolean).join(' — '), categories, onDone: () => refreshAll(true)
+    });
+  });
   $('budgetSearch')?.addEventListener('input', render);
   $('budgetExpandAll')?.addEventListener('click', () => {
     render.collapsedLv1.clear();
@@ -282,7 +307,7 @@ export function bindBudgeting(state) {
         </section>
         <section class="budget-detail-section">
           <div class="budget-detail-section-head"><div><h3>Item RAB</h3><p>Rincian penyusun budget awal kategori ini.</p></div><strong>${moneyBudgeting(rabTotal)}</strong></div>
-          ${rabItems.length ? `<div class="budget-detail-table-wrap"><table class="budget-detail-table"><thead><tr><th>Nama item</th><th>Volume</th><th>Satuan</th><th>Nilai RAB</th></tr></thead><tbody>${rabItems.map(item => `<tr><td>${esc(item.nama_item)}</td><td>${Number(item.qty || 0).toLocaleString('id-ID')}</td><td>${esc(item.satuan || '-')}</td><td>${moneyBudgeting(item.nilai_total)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="budget-detail-empty">Belum ada rincian item RAB yang tercatat untuk kategori ini.</p>'}
+          ${rabItems.length ? `<div class="budget-detail-table-wrap"><table class="budget-detail-table"><thead><tr><th>Nama item</th><th>Volume</th><th>Satuan</th><th>Nilai RAB</th></tr></thead><tbody>${rabItems.map(item => `<tr><td>${esc(item.nama_item)}${item.kelompok ? `<small>${esc(item.kelompok)}</small>` : ''}</td><td>${Number(item.qty || 0).toLocaleString('id-ID')}</td><td>${esc(item.satuan || '-')}</td><td>${moneyBudgeting(item.nilai_total)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="budget-detail-empty">Belum ada rincian item RAB yang tercatat untuk kategori ini.</p>'}
         </section>
         <section class="budget-detail-section">
           <div class="budget-detail-section-head"><div><h3>Asal transaksi & pengeluaran</h3><p>Setiap baris berasal dari item Pemesanan yang terhubung ke LV3 ini.</p></div><strong>${moneyBudgeting(transactionTotal)}</strong></div>
@@ -512,7 +537,7 @@ export function bindBudgeting(state) {
     else set.add(key);
     render();
   });
-  refresh().then(() => {
+  refreshAll().then(() => {
     if (pendingCategoryId) openCategoryDetail(pendingCategoryId);
   });
 }

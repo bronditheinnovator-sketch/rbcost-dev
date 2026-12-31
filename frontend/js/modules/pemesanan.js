@@ -272,7 +272,7 @@ export function bindPemesanan(state) {
                 ${categoryProofs.length ? '<span class="tag">Tersedia</span>' : '<span class="tag wait">Belum ada</span>'}
               </div>
               <div class="order-proof-gallery">${categoryProofs.map(proof => `<div class="order-proof-file"><span>${esc(proof.nama_file)}</span><div class="order-proof-file-actions"><button type="button" class="order-proof-view" data-path="${esc(proof.storage_path)}" data-mime="${esc(proof.mime_type || '')}" aria-label="Lihat ${esc(proof.nama_file)}">${String(proof.mime_type || '').startsWith('image/') ? '<span class="order-proof-thumb-placeholder">Memuat preview...</span>' : '<span class="order-proof-pdf-thumb"><strong>PDF</strong><small>Klik untuk buka</small></span>'}</button>${canDeleteProof && data.status === 'open' ? `<button type="button" class="order-proof-delete-icon" data-proof-id="${esc(proof.id)}" data-proof-name="${esc(proof.nama_file)}" aria-label="Hapus ${esc(proof.nama_file)}" title="Hapus bukti">−</button>` : ''}</div></div>`).join('')}${canPay && data.status === 'open' ? `<button type="button" class="order-proof-add" data-proof-type="${type}" aria-label="Tambah ${esc(label)}"><strong>+</strong><span>Tambah</span></button>` : ''}</div>
-              ${canPay && data.status === 'open' ? `<input class="order-proof-input" data-proof-type="${type}" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" hidden><span class="order-proof-upload-status" data-upload-status="${type}" aria-live="polite"></span>` : ''}
+              ${canPay && data.status === 'open' ? `<span class="order-proof-upload-status" data-upload-status="${type}" aria-live="polite"></span>` : ''}
             </div>
           </div>`;
         }).join('')}
@@ -313,6 +313,7 @@ export function bindPemesanan(state) {
     }));
   }
 
+  let uploadingProof = false;
   async function openDetail(orderId, silent = false) {
     if (!silent) {
       detailContent.textContent = 'Memuat detail Pemesanan...';
@@ -346,7 +347,7 @@ export function bindPemesanan(state) {
       orders = orders.map(order => ({ ...order, perubahan_harga_menunggu: pendingByOrder.get(order.id) || 0 }));
       renderList();
       // Refresh the open detail popup without showing a loading state.
-      if (dialog.open && activeOrderId) await openDetail(activeOrderId, true);
+      if (dialog.open && activeOrderId && !uploadingProof) await openDetail(activeOrderId, true);
     } catch (error) {
       listState.hidden = false;
       listState.textContent = error?.message || 'Data Pemesanan gagal dimuat.';
@@ -436,7 +437,20 @@ export function bindPemesanan(state) {
   });
 
 
-  async function uploadProofFiles(type, files, input, addButton) {
+  // Input file dibuat di luar detail, karena detail digambar ulang berkala dan pilihan file bisa hilang.
+  let proofPicker = null;
+  function pickProofFiles(type) {
+    const orderId = activeOrderId;
+    proofPicker = document.createElement('input');
+    proofPicker.type = 'file';
+    proofPicker.multiple = true;
+    proofPicker.accept = 'image/jpeg,image/png,image/webp,application/pdf';
+    proofPicker.addEventListener('change', (event) => uploadProofFiles(orderId, type, Array.from(event.target.files || [])));
+    proofPicker.click();
+  }
+
+  async function uploadProofFiles(orderId, type, files) {
+    if (uploadingProof) { showNotice('Tunggu sampai unggahan sebelumnya selesai.'); return; }
     const allowed = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
     const valid = [];
     const invalidNames = [];
@@ -448,11 +462,14 @@ export function bindPemesanan(state) {
       }
     });
     if (invalidNames.length) showNotice('File dilewati: ' + invalidNames.slice(0, 3).join(', '));
-    if (!valid.length) { if (input) input.value = ''; return; }
+    if (!valid.length) return;
 
+    uploadingProof = true;
     const status = detailContent.querySelector('[data-upload-status="' + type + '"]');
-    if (addButton) { addButton.disabled = true; addButton.classList.add('is-uploading'); }
-    if (input) input.disabled = true;
+    detailContent.querySelectorAll('.order-proof-add').forEach((button) => {
+      button.disabled = true;
+      button.classList.toggle('is-uploading', button.dataset.proofType === type);
+    });
     let succeeded = 0;
     const failures = [];
     for (let index = 0; index < valid.length; index++) {
@@ -461,10 +478,10 @@ export function bindPemesanan(state) {
       let uploadedPath = '';
       try {
         const safeName = file.name.replace(/[^A-Za-z0-9._-]/g, '_').slice(-100) || 'bukti';
-        uploadedPath = state.activeProjectId + '/pemesanan/' + activeOrderId + '/' + crypto.randomUUID() + '-' + safeName;
+        uploadedPath = state.activeProjectId + '/pemesanan/' + orderId + '/' + crypto.randomUUID() + '-' + safeName;
         await state.bridge.uploadStorage(uploadedPath, file);
         await state.bridge.callRpc(RBC_RPC.CATAT_BUKTI_PEMESANAN, {
-          p_pemesanan_id: activeOrderId,
+          p_pemesanan_id: orderId,
           p_jenis_bukti: type,
           p_nama_file: file.name.slice(0, 255),
           p_mime_type: file.type,
@@ -479,29 +496,19 @@ export function bindPemesanan(state) {
         failures.push(file.name + ': ' + (error?.message || 'gagal'));
       }
     }
-    if (input) input.value = '';
+    uploadingProof = false;
     if (status) status.textContent = failures.length ? succeeded + ' berhasil, ' + failures.length + ' gagal.' : succeeded + ' file berhasil diunggah.';
     showNotice(failures.length
       ? succeeded + ' file berhasil; ' + failures.length + ' gagal. ' + failures.slice(0, 2).join(' | ')
       : succeeded + ' file berhasil diunggah.');
-    await openDetail(activeOrderId);
+    if (dialog.open && activeOrderId === orderId) await openDetail(orderId);
     await refresh();
   }
-
-  detailContent.addEventListener('change', (event) => {
-    const input = event.target.closest('.order-proof-input');
-    if (!input) return;
-    const type = input.dataset.proofType;
-    const files = Array.from(input.files || []);
-    const addButton = detailContent.querySelector('.order-proof-add[data-proof-type="' + type + '"]');
-    uploadProofFiles(type, files, input, addButton);
-  });
 
   detailContent.addEventListener('click', async (event) => {
     const addButton = event.target.closest('.order-proof-add');
     if (addButton) {
-      const input = detailContent.querySelector('.order-proof-input[data-proof-type="' + addButton.dataset.proofType + '"]');
-      input?.click();
+      pickProofFiles(addButton.dataset.proofType);
       return;
     }
     const deleteButton = event.target.closest('.order-proof-delete-icon');

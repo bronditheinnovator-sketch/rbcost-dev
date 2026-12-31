@@ -1,4 +1,4 @@
-import { esc, showNotice } from './shared.js';
+import { esc, showNotice, hasUnsavedDialogInput } from './shared.js';
 import { createSupabaseBridge } from './api/supabase-client.js';
 import { RBC_RPC } from './api/rbcost-rpc.js';
 import { renderPengajuan, bindPengajuan } from './modules/pengajuan.js';
@@ -338,7 +338,7 @@ window.setInterval(async () => {
   const active = document.activeElement;
   const editingField = active && active.matches('input,textarea,select')
     && Boolean(active.closest('form,dialog'));
-  if (editingField || (active && active.isContentEditable)) return;
+  if (editingField || (active && active.isContentEditable) || hasUnsavedDialogInput()) return;
   moduleSyncInProgress = true;
   try { await state.refreshActiveModule(); }
   finally { moduleSyncInProgress = false; }

@@ -26,6 +26,12 @@ export function automaticCategory(categories, type) {
 export function serviceItemName(type, description) {
   return `${ITEM_TYPES[type]} · ${String(description).trim()}`;
 }
+/** Bandingkan item yang sedang diisi dengan sisa kategori setelah dikurangi isi daftar. */
+export function checkItemBudget(category, cart, qty, price) {
+  const inCart = cart.filter((item) => item.kategori_id === category.id).reduce((sum, item) => sum + item.qty * item.harga_satuan, 0);
+  const subtotal = Math.round(qty * price * 100) / 100, left = Math.max(0, Math.round((Number(category.sisa) - inCart) * 100) / 100);
+  return { subtotal, left, inCart, over: Math.max(0, Math.round((subtotal - left) * 100) / 100) };
+}
 const moneyPengajuan = (value) => formatRupiah(Number(value) || 0);
 const dateLabelPengajuan = (value) => value ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(value)) : '-';
 
@@ -59,6 +65,7 @@ export function renderPengajuan(state) {
           <label class="project-field pr-span-2" id="prDescriptionWrap" hidden><span>Keterangan pekerjaan (wajib 3–300 karakter)</span><textarea id="prDescription" rows="2" maxlength="300" placeholder="Jelaskan lingkup pekerjaan secara spesifik"></textarea></label>
         </div>
         <p id="prCategoryInfo" class="project-form-help" aria-live="polite" hidden></p>
+        <p id="prItemCheck" class="pr-item-check" role="status" aria-live="polite" hidden></p>
         <div class="project-form-actions"><button class="button secondary" type="submit">+ Tambahkan ke daftar</button></div>
       </form>
       <div id="prCartArea"></div>
@@ -168,6 +175,26 @@ export function bindPengajuan(state) {
       : missing ? `Proyek ini belum memiliki kategori ${ITEM_TYPES[type]}. Hubungi Admin.` : '';
   }
 
+  function showItemError(message) {
+    const el = $('prItemCheck');
+    el.textContent = message;
+    el.classList.add('is-over');
+    el.hidden = false;
+  }
+  /** Memberi tahu sebelum tombol ditekan apakah item masih muat di budget. */
+  function updateItemCheck() {
+    const el = $('prItemCheck');
+    const category = master.kategori.find((k) => k.id === categorySelect.value);
+    const qty = Number($('prQty').value), price = Number($('prPrice').value);
+    el.classList.remove('is-over');
+    el.hidden = !category || !(qty > 0) || !(price > 0);
+    if (el.hidden) return;
+    const check = checkItemBudget(category, cart, qty, price);
+    const left = `sisa budget ${category.nama} ${moneyPengajuan(check.left)}${check.inCart ? ' setelah item di daftar' : ''}`;
+    if (check.over > 0) showItemError(`Tidak bisa ditambahkan: subtotal ${moneyPengajuan(check.subtotal)}, sedangkan ${left}. Lebih ${moneyPengajuan(check.over)}. Kurangi jumlah atau harganya, atau ajukan revisi budget dulu.`);
+    else el.textContent = `Subtotal ${moneyPengajuan(check.subtotal)} · ${left}.`;
+  }
+
   function updateServiceFields() {
     const service = isServiceType(typeSelect.value);
     $('prProductWrap').hidden = service;
@@ -249,6 +276,10 @@ export function bindPengajuan(state) {
     $('prPrice').value = Number(opt?.dataset.price) > 0 ? opt.dataset.price : '';
   });
 
+  // Didaftarkan setelah pengisi satuan dan harga otomatis, supaya memakai nilai terbarunya.
+  itemForm?.addEventListener('input', updateItemCheck);
+  itemForm?.addEventListener('change', updateItemCheck);
+
   itemForm?.addEventListener('submit', (event) => {
     event.preventDefault();
     const product = master.produk.find((p) => p.id === productSelect.value);
@@ -259,16 +290,16 @@ export function bindPengajuan(state) {
     const description = $('prDescription').value.trim();
     const service = isServiceType(typeSelect.value);
     if ((!service && !product) || !category || !unit || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price) || price <= 0) {
-      showNotice(service ? 'Lengkapi kategori, jumlah, satuan, dan harga dengan benar.' : 'Lengkapi produk, kategori, jumlah, satuan, dan harga dengan benar.');
+      showItemError(service ? 'Lengkapi kategori, jumlah, satuan, dan harga dengan benar.' : 'Lengkapi produk, kategori, jumlah, satuan, dan harga dengan benar.');
       return;
     }
     if (service && (description.length < 3 || description.length > 300)) {
-      showNotice('Keterangan Upah/Subkon wajib 3–300 karakter.');
+      showItemError('Keterangan pekerjaan wajib 3–300 karakter.');
       return;
     }
-    const current = cart.filter((i) => i.kategori_id === category.id).reduce((sum, i) => sum + i.qty * i.harga_satuan, 0);
-    if (current + qty * price > Number(category.sisa)) {
-      showNotice(`Total item melebihi sisa budget kategori (${moneyPengajuan(category.sisa)}).`);
+    if (checkItemBudget(category, cart, qty, price).over > 0) {
+      updateItemCheck();
+      $('prItemCheck').scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
       return;
     }
     cart.push({
@@ -282,6 +313,7 @@ export function bindPengajuan(state) {
     $('prQty').value = '1';
     renderProducts();
     updateServiceFields();
+    updateItemCheck();
   });
 
   cartArea?.addEventListener('click', (event) => {
@@ -289,6 +321,7 @@ export function bindPengajuan(state) {
     if (!button) return;
     cart.splice(Number(button.dataset.index), 1);
     renderCart();
+    updateItemCheck();
   });
 
   submitButton?.addEventListener('click', async () => {

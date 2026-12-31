@@ -160,6 +160,19 @@ h1 {
 }
 
 .notice.show { display: block; }
+.notice:popover-open {
+  position: fixed;
+  inset: 16px auto auto 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(560px, calc(100vw - 32px));
+  margin: 0;
+  border: 1px solid #b9d9bf;
+  box-shadow: 0 12px 34px rgba(0,0,0,.2);
+}
+.pr-item-check { margin: 10px 0 0; padding: 10px 14px; border-radius: 8px; background: #e6f4e8; color: #215c38; font-size: 13px; }
+.pr-item-check.is-over { background: #fae9e7; color: #9f342f; }
+.pr-item-check[hidden] { display: none; }
 
 .list {
   margin: 12px 0 0;
@@ -2461,3 +2474,26 @@ h1 {
 .master-match-warning{margin-top:5px;color:#8a652b;font-size:10px;line-height:1.45}
 .master-match-warning:empty{display:none}
 .master-match-actions .button{margin:0 0 5px 5px}
+
+/* Budgeting: import Excel dan revisi */
+.budget-import-actions { display:flex; justify-content:flex-end; padding:12px 22px; border-top:1px solid var(--line); }
+.budget-import-locked { margin:0 0 14px; padding:10px 14px; border-radius:8px; background:#fff2d5; color:#8c5b0d; font-size:12px; }
+.budget-import-total td { font-weight:600; }
+.budget-import-issues { margin:12px 0; padding:10px 14px; border-radius:8px; background:#fae9e7; color:#9f342f; font-size:12px; }
+.budget-import-issues ul { margin:6px 0 0; padding-left:18px; }
+.budget-import-unmatched { max-height:320px; overflow:auto; }
+.budget-import-unmatched select { max-width:340px; }
+.budget-import-categories { margin:14px 0; font-size:12px; }
+.budget-import-categories small,.budget-detail-table td small { color:var(--muted); }
+.budget-detail-table td small { display:block; }
+.budget-import-replace { display:flex; align-items:center; gap:8px; margin:14px 0; font-size:13px; font-weight:600; }
+.budget-revisions { margin-bottom:14px; }
+.budget-revisions h2 { margin:0 0 8px; font-size:17px; }
+.budget-revision { display:flex; justify-content:space-between; gap:14px; padding:10px 0; border-top:1px solid var(--line); font-size:13px; }
+.budget-revision p { margin:4px 0; }
+.budget-revision small { display:block; color:var(--muted); }
+.budget-revision-actions { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:flex-end; gap:6px; }
+.budget-revision-form { display:grid; gap:10px; }
+.budget-revision-form [hidden] { display:none; }
+.budget-revision-form select,.budget-revision-form input,.budget-revision-form textarea { width:100%; }
+@media (max-width:640px) { .budget-revision { flex-direction:column; } .budget-revision-actions { justify-content:flex-start; } }

@@ -16,7 +16,11 @@ export const RBC_RPC = Object.freeze({
   HAPUS_PRODUK: 'rbcost_hapus_produk',
   UBAH_STATUS_PRODUK: 'rbcost_ubah_status_produk',
   IMPORT_MASTER_ITEM_V79: 'rbcost_import_master_item_v79',
-  TRANSFER_BUDGET: 'rbcost_transfer_budget',
+  // Budget: import awal oleh Admin, lalu revisi dengan persetujuan.
+  IMPORT_BUDGET: 'rbcost_import_budget',
+  DAFTAR_REVISI_BUDGET: 'rbcost_daftar_revisi_budget',
+  AJUKAN_REVISI_BUDGET: 'rbcost_ajukan_revisi_budget',
+  PUTUSKAN_REVISI_BUDGET: 'rbcost_putuskan_revisi_budget',
   // Tahap 1: Pengajuan.
   PENGAJUAN_DATA: 'rbcost_pengajuan_data',
   DAFTAR_PENGAJUAN: 'rbcost_daftar_pengajuan',

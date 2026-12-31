@@ -16,7 +16,7 @@ Panduan ini menjelaskan apa yang bisa dibuat, dilihat, diubah, dan dihapus di se
 
 Pemesanan hanya dapat ditutup jika lunas, ketiga bukti lengkap, dan tidak ada perubahan harga yang menunggu.
 
-Sisa budget hanya berubah pada tahap 2 dan 5, saat harga pesanan diubah, dan saat pesanan atau transaksi dihapus. Tahap 3 dan 4 hanya memindahkan nilai.
+Sisa budget hanya berubah pada tahap 2 dan 5, saat harga pesanan diubah, saat pesanan atau transaksi dihapus, dan saat revisi budget disetujui. Tahap 3 dan 4 hanya memindahkan nilai.
 
 ## 2. Jenis kebutuhan
 
@@ -39,7 +39,7 @@ Upah dan Subkon PM otomatis dan tampil satu baris hanya jika proyek punya tepat 
 | Bukti | Pemohon, Admin, saat Open | Ya | Tidak bisa | Hanya saat Open |
 | **QC** | Pemohon, QC, Admin | Ya | Approver atau Admin menyetujui, mengembalikan, atau membatalkan persetujuan | Admin, sebagai satu transaksi (bagian 4) |
 | Ketidaksesuaian barang | Pemohon, QC, Admin | Ya | Semua peran menandai prosesnya. Retur dan potong tagihan hanya diselesaikan Approver atau Admin | Tidak bisa |
-| **Budgeting** | Belum ada | Ya | Belum ada | Belum ada |
+| **Budgeting** | Admin, import dari Excel | Ya | Pemohon atau Admin mengusulkan revisi, Approver atau Admin memutuskan | Diganti lewat import ulang, selama proyek belum punya Pengajuan |
 | **Master Item** | Admin, lewat import Excel | Admin | Lewat import, atau ubah status aktif | Upah, Subkon PM, dan item tanpa Mekari ID. Item lain cukup dinonaktifkan |
 | **Admin: Proyek** | Admin | Admin | Kode dan nama | Belum ada |
 | **Admin: Akses** | Admin | Admin | Aktif atau nonaktif | Belum ada; gunakan nonaktif |
@@ -66,14 +66,28 @@ Tombol ini menghapus **satu pesanan penuh**, termasuk item lain di pesanan yang 
 
 Pembatalan pembayaran di sini hanya mengubah catatan RBCost. Uang yang sudah ditransfer ke vendor harus diurus di luar RBCost.
 
-## 5. Yang belum tersedia
+## 5. Import dan revisi budget
 
-1. **Mengisi budget dari aplikasi.** Rencana: import dari Excel. Tanpa budget, proyek baru tidak bisa memakai Pengajuan.
-2. **Menonaktifkan proyek**, termasuk proyek uji.
-3. **Revisi dan transfer budget dari layar.** Fungsi transfer sudah ada di database, tetapi belum dipakai.
-4. **Kalkulator.** Halamannya masih kosong.
+**Import** (Admin, di tab Budgeting) membaca sheet `Material (Rencana)` dan `Upah+SubkonPM (Rencana)`.
 
-## 6. Migration yang terkait
+- Material dan Subkon Purlog masuk ke 3 level kategori Mekari. Keramik dicocokkan lewat lantai atau dinding dan kodenya, misalnya "lantai L9".
+- Upah dan Subkon PM masing-masing satu kategori. Rincian pekerjaannya tampil di detail kategori.
+- Item dengan qty 0 dilewati.
+- Budget hanya bisa disimpan jika jumlahnya sama dengan total di Excel dan semua item bernilai sudah punya kategori.
+- Import ulang mengganti seluruh budget proyek, dan hanya bisa selama proyek belum punya Pengajuan.
+
+**Revisi** ada tiga jenis: ubah nilai, pindahkan ke kategori lain, dan tambah kategori baru. Semuanya wajib beralasan dan baru berlaku setelah disetujui.
+
+- Nilai baru tidak boleh di bawah Aktual + Komitmen. Ini diperiksa lagi saat disetujui.
+- Pengusul tidak dapat menyetujui usulannya sendiri, kecuali Admin.
+- Jika budget kategori sudah berubah sejak diusulkan, usulan ubah nilai harus ditolak dan dibuat ulang.
+
+## 6. Yang belum tersedia
+
+1. **Menonaktifkan proyek**, termasuk proyek uji.
+2. **Kalkulator.** Halamannya masih kosong.
+
+## 7. Migration yang terkait
 
 | File | Fungsi |
 |---|---|
@@ -83,5 +97,6 @@ Pembatalan pembayaran di sini hanya mengubah catatan RBCost. Uang yang sudah dit
 | `20261231120000_delete_non_mekari_items.sql` | Hapus item tanpa Mekari ID |
 | `20261231130000_allow_delete_service_items.sql` | Hapus item Upah dan Subkon PM |
 | `20261231150000_fix_order_money_rules.sql` | Pembulatan harga, syarat tutup, kunci pembayaran, retur dan potong tagihan, peran QC, dan Hapus transaksi |
+| `20261231160000_budget_import_and_revision.sql` | Import dan revisi budget. Transfer tanpa persetujuan ditutup |
 
 File di repo tidak membuktikan bahwa migration sudah dijalankan di database live.
