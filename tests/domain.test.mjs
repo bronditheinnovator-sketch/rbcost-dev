@@ -150,3 +150,61 @@ test('Hapus transaksi: konfirmasi menampilkan dampak dan mengamankan teks', asyn
   assert.ok(html.includes('&lt;b&gt;Semen&lt;/b&gt;') && !html.includes('<b>Semen'));
   assert.match(html, /Kembali ke sisa budget<\/dt><dd>Rp\s?8\.000\.000/);
 });
+
+test('pencarian produk Pengajuan mencocokkan semua kata dan hanya jenis yang dipilih', async () => {
+  const { searchProducts } = await import('../frontend/js/modules/pengajuan.js');
+  const products = [
+    { id: 1, nama: 'Paku Semen', kode: 'A1', jenis_item: 'material' },
+    { id: 2, nama: 'Semen SNI sak50kg', kode: 'A2', jenis_item: 'material' },
+    { id: 3, nama: 'Semen jasa', kode: 'A3', jenis_item: 'subkon_qc' }
+  ];
+  assert.deepEqual(searchProducts(products, 'material', 'semen').map((p) => p.id), [2, 1]);
+  assert.deepEqual(searchProducts(products, 'material', ' sni SEMEN ').map((p) => p.id), [2]);
+  assert.deepEqual(searchProducts(products, 'material', 'a1').map((p) => p.id), [1]);
+  assert.equal(searchProducts(products, 'material', '').length, 2);
+});
+
+test('Ajukan ulang melewati produk nonaktif dan menandai kategori yang melebihi budget', async () => {
+  const { reuseItems, overBudgetCategories } = await import('../frontend/js/modules/pengajuan.js');
+  const master = {
+    produk: [{ id: 'p1', nama: 'Semen baru', jenis_item: 'material' }],
+    kategori: [{ id: 'k1', nama: 'Semen', jenis_item: 'material', sisa: 100 }, { id: 'k2', nama: 'Upah', jenis_item: 'upah', sisa: 1000 }]
+  };
+  const { items, skipped } = reuseItems([
+    { produk_id: 'p1', kategori_id: 'k1', jenis_item: 'material', nama_item: 'Semen lama', qty: '3', harga_satuan: '50', satuan: 'sak' },
+    { produk_id: 'p9', kategori_id: 'k1', jenis_item: 'material', nama_item: 'Pasir', qty: 1, harga_satuan: 1, satuan: 'm3' },
+    { produk_id: null, kategori_id: 'hilang', jenis_item: 'upah', nama_item: 'Upah · Cat', qty: 1, harga_satuan: 200, satuan: 'ls', keterangan_pekerjaan: 'Cat' }
+  ], master);
+  assert.deepEqual(items.map((i) => [i.nama_item, i.kategori_id, i.qty]), [['Semen baru', 'k1', 3], ['Upah · Cat', 'k2', 1]]);
+  assert.deepEqual(skipped, [{ nama: 'Pasir', alasan: 'sudah tidak ada di Master Item' }]);
+  assert.deepEqual(overBudgetCategories(master.kategori, items), [{ nama: 'Semen', over: 50 }]);
+});
+
+test('proyek dengan pekerjaan yang belum selesai tidak bisa dinonaktifkan', async () => {
+  const { projectBlockers } = await import('../frontend/js/modules/admin-master.js');
+  assert.equal(projectBlockers({ pengajuan_menunggu: 0, pemesanan_belum_closed: 0, revisi_menunggu: 0 }), '');
+  assert.equal(projectBlockers({ pengajuan_menunggu: 2, pemesanan_belum_closed: 1 }), '2 Pengajuan menunggu, 1 Pemesanan belum Closed');
+});
+
+test('kategori budget urut nama level 3 dan bisa dicari lewat semua level', async () => {
+  const { searchCategories } = await import('../frontend/js/modules/pengajuan.js');
+  const row = (nama, subkelompok, jenis_item = 'material') => ({ nama, subkelompok, kelompok: 'Material', jenis_item });
+  const categories = [row('Pipa 10', 'Plumbing'), row('Semen', 'Semen dan Mortar'), row('Aditif', 'Semen dan Mortar'), row('Pipa 2', 'Plumbing'), row('Token Listrik', 'PLN', 'subkon_qc')];
+  const names = (query) => searchCategories(categories, 'material', query).map((k) => k.nama);
+  assert.deepEqual(names(''), ['Aditif', 'Pipa 2', 'Pipa 10', 'Semen']);
+  assert.deepEqual(names('semen'), ['Semen', 'Aditif']);
+  assert.deepEqual(names('plumb 10'), ['Pipa 10']);
+});
+
+test('aksi pilihan Pengajuan hanya muncul jika berlaku untuk semua yang dicentang', async () => {
+  const { selectionSummary } = await import('../frontend/js/modules/pengajuan.js');
+  const pick = (...statuses) => selectionSummary(statuses.map((status) => ({ status })));
+  assert.deepEqual(pick('ditolak', 'dibatalkan').actions, ['ajukan_ulang', 'hapus']);
+  assert.deepEqual(pick('menunggu', 'menunggu').actions, ['batalkan']);
+  assert.deepEqual(pick('disetujui').actions, []);
+  assert.match(pick('disetujui').message, /Pemesanan/);
+  const mixed = pick('menunggu', 'ditolak', 'disetujui');
+  assert.deepEqual(mixed.actions, []);
+  assert.equal(mixed.deletable, 1);
+  assert.equal(mixed.message, 'Statusnya berbeda: 1 Menunggu, 1 Disetujui, 1 Ditolak.');
+});

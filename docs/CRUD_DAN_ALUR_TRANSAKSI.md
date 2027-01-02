@@ -1,6 +1,6 @@
 # CRUD per tab dan alur transaksi RBCost
 
-Panduan ini menjelaskan apa yang bisa dibuat, dilihat, diubah, dan dihapus di setiap tab, serta pengaruhnya ke budget. Disusun dari kode di repo per 31 Desember 2026. Beberapa fungsi di database live tidak tersimpan di repo dan bisa sedikit berbeda.
+Panduan ini menjelaskan apa yang bisa dibuat, dilihat, diubah, dan dihapus di setiap tab, serta pengaruhnya ke budget. Disusun dari kode di repo per 2 Januari 2027. Status pemasangan di database ada di bagian 8.
 
 ## 1. Alur transaksi dan budget
 
@@ -33,19 +33,32 @@ Upah dan Subkon PM otomatis dan tampil satu baris hanya jika proyek punya tepat 
 
 | Tab | Buat | Lihat | Ubah | Hapus |
 |---|---|---|---|---|
-| **Pengajuan** | Pemohon, Admin | Ya | Isinya tidak bisa. Approver atau Admin menyetujui atau menolak | Dibatalkan, hanya saat masih Menunggu |
-| **Pemesanan** | Otomatis dari Pengajuan | Ya | Harga item, lewat persetujuan, saat Open | Lihat bagian 4 |
+| **Pengajuan** | Pemohon, Admin | Pemohon melihat miliknya sendiri. Approver dan Admin melihat semua | Isinya tidak bisa diubah setelah dikirim. Approver atau Admin menyetujui atau menolak | Lihat bagian 4 |
+| **Pemesanan** | Otomatis dari Pengajuan | Ya | Harga item, lewat persetujuan, saat Open | Lihat bagian 5 |
 | Pembayaran | Pemohon, Admin, saat Open | Ya | Tidak bisa | Dibatalkan oleh Approver atau Admin, hanya saat Open |
 | Bukti | Pemohon, Admin, saat Open | Ya | Tidak bisa | Hanya saat Open |
-| **QC** | Pemohon, QC, Admin | Ya | Approver atau Admin menyetujui, mengembalikan, atau membatalkan persetujuan | Admin, sebagai satu transaksi (bagian 4) |
+| **QC** | Pemohon, QC, Admin | Ya | Approver atau Admin menyetujui, mengembalikan, atau membatalkan persetujuan | Admin, sebagai satu transaksi (bagian 5) |
 | Ketidaksesuaian barang | Pemohon, QC, Admin | Ya | Semua peran menandai prosesnya. Retur dan potong tagihan hanya diselesaikan Approver atau Admin | Tidak bisa |
 | **Budgeting** | Admin, import dari Excel | Ya | Pemohon atau Admin mengusulkan revisi, Approver atau Admin memutuskan | Diganti lewat import ulang, selama proyek belum punya Pengajuan |
 | **Master Item** | Admin, lewat import Excel | Admin | Lewat import, atau ubah status aktif | Upah, Subkon PM, dan item tanpa Mekari ID. Item lain cukup dinonaktifkan |
-| **Admin: Proyek** | Admin | Admin | Kode dan nama | Belum ada |
+| **Admin: Proyek** | Admin | Admin, termasuk yang nonaktif | Kode, nama, dan status aktif | Tidak bisa; gunakan nonaktif |
 | **Admin: Akses** | Admin | Admin | Aktif atau nonaktif | Belum ada; gunakan nonaktif |
-| **Kalkulator** | Belum ada | Belum ada | Belum ada | Belum ada |
 
-## 4. Menghapus atau mengoreksi transaksi
+## 4. Aksi untuk Pengajuan yang dicentang
+
+Kotak centang muncul untuk Pemohon di pengajuannya sendiri, dan untuk Admin di semua pengajuan. Aksi hanya muncul jika berlaku untuk semua yang dicentang.
+
+| Yang dicentang | Aksi |
+|---|---|
+| Semua Ditolak atau Dibatalkan | **Ajukan ulang** (satu per satu) dan **Hapus** |
+| Semua Menunggu | **Batalkan** |
+| Semua Disetujui | Tidak ada. Pesanannya dikelola di tab Pemesanan |
+| Campuran | Tidak ada, kecuali tombol untuk menyisakan yang bisa dihapus saja |
+
+- **Ajukan ulang** menyalin itemnya ke form sebagai pengajuan baru. Item yang sudah tidak ada di Master Item dilewati. Harga memakai harga pengajuan lama, jadi perlu diperiksa.
+- **Setujui** dan **Tolak** hanya lewat Detail, karena persetujuan langsung memakai budget.
+
+## 5. Menghapus atau mengoreksi transaksi
 
 | Kebutuhan | Yang dipakai | Hasil |
 |---|---|---|
@@ -55,6 +68,7 @@ Upah dan Subkon PM otomatis dan tampil satu baris hanya jika proyek punya tepat 
 | Pembayaran salah catat saat Need Review | Approver **mengembalikan** ke Open, lalu membatalkan pembayarannya | Pembayaran bisa dicatat ulang |
 | Pesanan batal, tanpa pembayaran aktif, riwayat QC, atau nilai Aktual | **Hapus Pemesanan** (Pemohon pemilik atau Approver) | Komitmen dilepas dan Pengajuan dibatalkan |
 | Transaksi dummy atau salah total, di status apa pun | **Hapus transaksi** di QC atau Pemesanan (Admin) | Seluruh rantai dibatalkan sekaligus |
+| Pengajuan ditolak atau dibatalkan masih memenuhi daftar | Centang di Pengajuan, lalu **Hapus** (Pemohon pembuatnya atau Admin) | Hilang dari daftar. Budget tidak berubah. Datanya tetap ada di database, jadi import ulang budget tetap terkunci |
 
 **Hapus transaksi** bekerja sebagai berikut:
 
@@ -66,7 +80,7 @@ Tombol ini menghapus **satu pesanan penuh**, termasuk item lain di pesanan yang 
 
 Pembatalan pembayaran di sini hanya mengubah catatan RBCost. Uang yang sudah ditransfer ke vendor harus diurus di luar RBCost.
 
-## 5. Import dan revisi budget
+## 6. Import dan revisi budget
 
 **Import** (Admin, di tab Budgeting) membaca sheet `Material (Rencana)` dan `Upah+SubkonPM (Rencana)`.
 
@@ -82,21 +96,30 @@ Pembatalan pembayaran di sini hanya mengubah catatan RBCost. Uang yang sudah dit
 - Pengusul tidak dapat menyetujui usulannya sendiri, kecuali Admin.
 - Jika budget kategori sudah berubah sejak diusulkan, usulan ubah nilai harus ditolak dan dibuat ulang.
 
-## 6. Yang belum tersedia
+## 7. Status proyek
 
-1. **Menonaktifkan proyek**, termasuk proyek uji.
-2. **Kalkulator.** Halamannya masih kosong.
+Admin menonaktifkan atau mengaktifkan proyek di tab Admin.
 
-## 7. Migration yang terkait
+- Proyek hanya bisa dinonaktifkan jika tidak ada Pengajuan atau revisi budget yang menunggu, dan semua Pemesanannya sudah Closed.
+- Barang yang belum selesai di QC tidak menghalangi, tetapi nilai Komitmennya ditampilkan dulu sebagai peringatan.
+- Proyek nonaktif tidak tampil di pilihan proyek dan tidak menerima Pengajuan baru. Datanya tetap ada dan proyeknya bisa diaktifkan lagi.
 
-| File | Fungsi |
-|---|---|
-| `20261231090000_nonqc_actual_on_close.sql` | Biaya tanpa QC menjadi Aktual saat Closed |
-| `20261231100000_release_commitment_on_order_delete.sql` | Komitmen dilepas saat Pemesanan dihapus |
-| `20261231110000_toggle_master_item_status.sql` | Aktifkan atau nonaktifkan Master Item |
-| `20261231120000_delete_non_mekari_items.sql` | Hapus item tanpa Mekari ID |
-| `20261231130000_allow_delete_service_items.sql` | Hapus item Upah dan Subkon PM |
-| `20261231150000_fix_order_money_rules.sql` | Pembulatan harga, syarat tutup, kunci pembayaran, retur dan potong tagihan, peran QC, dan Hapus transaksi |
-| `20261231160000_budget_import_and_revision.sql` | Import dan revisi budget. Transfer tanpa persetujuan ditutup |
+**Belum tersedia:** Kalkulator. Menunya disembunyikan sampai fiturnya dibuat.
 
-File di repo tidak membuktikan bahwa migration sudah dijalankan di database live.
+## 8. Migration yang terkait
+
+Status diperiksa di database live pada 2 Januari 2027.
+
+| File | Fungsi | Status |
+|---|---|---|
+| `20261231090000_nonqc_actual_on_close.sql` | Biaya tanpa QC menjadi Aktual saat Closed | Sudah berjalan |
+| `20261231100000_release_commitment_on_order_delete.sql` | Komitmen dilepas saat Pemesanan dihapus | Sudah berjalan |
+| `20261231110000_toggle_master_item_status.sql` | Aktifkan atau nonaktifkan Master Item | Sudah berjalan |
+| `20261231120000_delete_non_mekari_items.sql` | Hapus item tanpa Mekari ID | Sudah berjalan |
+| `20261231130000_allow_delete_service_items.sql` | Hapus item Upah dan Subkon PM | Sudah berjalan |
+| `20261231150000_fix_order_money_rules.sql` | Pembulatan harga, syarat tutup, kunci pembayaran, retur dan potong tagihan, peran QC, dan Hapus transaksi | Sudah berjalan |
+| `20261231160000_budget_import_and_revision.sql` | Import dan revisi budget. Transfer tanpa persetujuan ditutup | Sudah berjalan |
+| `20261231170000_project_status.sql` | Aktifkan atau nonaktifkan proyek | **Belum dijalankan** |
+| `20261231180000_delete_closed_requests.sql` | Hapus Pengajuan ditolak atau dibatalkan dari daftar | **Belum dijalankan** |
+
+Sebelum dua file terakhir dijalankan, tombol **Hapus** di Pengajuan dan tombol status proyek belum berfungsi. Perbarui kolom Status setiap kali ada file yang dijalankan.

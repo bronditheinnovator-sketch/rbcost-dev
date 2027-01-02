@@ -32,6 +32,68 @@ export function checkItemBudget(category, cart, qty, price) {
   const subtotal = Math.round(qty * price * 100) / 100, left = Math.max(0, Math.round((Number(category.sisa) - inCart) * 100) / 100);
   return { subtotal, left, inCart, over: Math.max(0, Math.round((subtotal - left) * 100) / 100) };
 }
+const PRODUCT_RESULT_LIMIT = 30;
+/** Cari produk per jenis. Semua kata harus cocok; nama yang diawali kata kunci tampil lebih dulu. */
+export function searchProducts(products, type, query) {
+  const text = String(query || '').trim().toLowerCase();
+  const words = text.split(/\s+/).filter(Boolean);
+  const found = products.filter((product) => {
+    if (product.jenis_item !== type) return false;
+    const haystack = [product.nama, product.kode, product.kelompok, product.subkelompok].join(' ').toLowerCase();
+    return words.every((word) => haystack.includes(word));
+  });
+  if (!text) return found;
+  const first = (product) => (String(product.nama).toLowerCase().startsWith(text) ? 0 : 1);
+  return found.sort((a, b) => first(a) - first(b));
+}
+/** Cari kategori budget per jenis, urut nama level 3. Level 1 dan 2 juga ikut dicari. */
+export function searchCategories(categories, type, query) {
+  const words = String(query || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const has = (text) => words.every((word) => String(text || '').toLowerCase().includes(word));
+  return categories
+    .filter((k) => k.jenis_item === type && has([k.nama, k.subkelompok, k.kelompok].join(' ')))
+    .sort((a, b) => Number(has(b.nama)) - Number(has(a.nama)) || String(a.nama).localeCompare(String(b.nama), 'id', { numeric: true, sensitivity: 'base' }));
+}
+/** Salin item pengajuan lama. Item yang produk atau kategorinya sudah tidak tersedia dilewati. */
+export function reuseItems(oldItems, master) {
+  const items = [], skipped = [];
+  for (const old of oldItems || []) {
+    const service = isServiceType(old.jenis_item);
+    const product = service ? null : master.produk.find((p) => p.id === old.produk_id && p.jenis_item === old.jenis_item);
+    const category = master.kategori.find((k) => k.id === old.kategori_id && k.jenis_item === old.jenis_item)
+      || automaticCategory(master.kategori, old.jenis_item);
+    if (!service && !product) { skipped.push({ nama: old.nama_item, alasan: 'sudah tidak ada di Master Item' }); continue; }
+    if (!category) { skipped.push({ nama: old.nama_item, alasan: 'kategori budget sudah tidak ada' }); continue; }
+    items.push({
+      kategori_id: category.id, produk_id: product?.id || null, nama_item: product?.nama || old.nama_item,
+      jenis_item: old.jenis_item, keterangan_pekerjaan: old.keterangan_pekerjaan || '',
+      qty: Number(old.qty), satuan: old.satuan, harga_satuan: Number(old.harga_satuan), kategori_nama: category.nama
+    });
+  }
+  return { items, skipped };
+}
+const REQUEST_STATUS = { menunggu: 'Menunggu', disetujui: 'Disetujui', ditolak: 'Ditolak', dibatalkan: 'Dibatalkan' };
+/** Aksi yang masuk akal untuk pengajuan yang dicentang. Aksi hanya muncul jika berlaku untuk semuanya. */
+export function selectionSummary(rows) {
+  const closed = rows.filter((r) => ['ditolak', 'dibatalkan'].includes(r.status));
+  const counts = Object.keys(REQUEST_STATUS)
+    .map((status) => [status, rows.filter((r) => r.status === status).length]).filter(([, count]) => count);
+  if (!rows.length) return { actions: [], message: '', deletable: 0 };
+  if (closed.length === rows.length) {
+    return { actions: ['ajukan_ulang', 'hapus'], message: rows.length > 1 ? 'Ajukan ulang hanya bisa satu per satu.' : '', deletable: closed.length };
+  }
+  if (counts.length > 1) {
+    return { actions: [], message: `Statusnya berbeda: ${counts.map(([status, count]) => `${count} ${REQUEST_STATUS[status]}`).join(', ')}.`, deletable: closed.length };
+  }
+  return rows[0].status === 'menunggu'
+    ? { actions: ['batalkan'], message: 'Batalkan dulu kalau ingin menghapusnya.', deletable: 0 }
+    : { actions: [], message: 'Sudah disetujui, jadi tidak bisa dihapus di sini. Kelola pesanannya di tab Pemesanan.', deletable: 0 };
+}
+/** Kategori yang total item di daftarnya melebihi sisa budget. */
+export function overBudgetCategories(categories, cart) {
+  return categories.map((category) => ({ nama: category.nama, over: checkItemBudget(category, cart, 0, 0).inCart - Number(category.sisa) }))
+    .filter((row) => row.over > 0.005);
+}
 const moneyPengajuan = (value) => formatRupiah(Number(value) || 0);
 const dateLabelPengajuan = (value) => value ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(value)) : '-';
 
@@ -54,11 +116,12 @@ export function renderPengajuan(state) {
     </section>
     <section id="prFormPanel" class="box pr-form-panel" hidden>
       <div class="pr-section-head"><div><h2>Pengajuan Baru</h2><p class="project-form-help">Tambahkan item satu per satu ke daftar pengajuan.</p></div><button class="button secondary" id="prCloseForm" type="button">Tutup</button></div>
+      <p id="prReuseInfo" class="pr-reuse-info" role="status" hidden></p>
       <form id="prItemForm" novalidate>
         <div class="pr-form-grid">
           <label class="project-field"><span>Jenis kebutuhan</span><select id="prType" required><option value="material">Material</option><option value="subkon_qc">Subkon Purlog</option><option value="upah">Upah</option><option value="subkon_pm">Subkon PM</option></select></label>
-          <label class="project-field pr-span-2" id="prProductWrap"><span>Produk / kebutuhan</span><select id="prProduct" required><option value="">Memuat katalog...</option></select></label>
-          <label class="project-field" id="prCategoryWrap"><span>Kategori budget</span><select id="prCategory" required><option value="">Pilih kategori</option></select></label>
+          <div class="project-field pr-span-2 pr-picker" id="prProductWrap"><label for="prProductSearch">Produk / kebutuhan</label><input id="prProductSearch" type="search" autocomplete="off" placeholder="Ketik nama atau kode item..." aria-controls="prProductResults"><select id="prProduct" hidden><option value=""></option></select><div id="prProductResults" class="pr-picker-results" hidden></div></div>
+          <div class="project-field pr-span-2 pr-picker" id="prCategoryWrap"><label for="prCategorySearch">Kategori budget</label><input id="prCategorySearch" type="search" autocomplete="off" placeholder="Ketik nama kategori..." aria-controls="prCategoryResults"><select id="prCategory" hidden><option value=""></option></select><div id="prCategoryResults" class="pr-picker-results" hidden></div></div>
           <label class="project-field"><span>Jumlah</span><input id="prQty" type="number" min="0.0001" step="0.0001" value="1" required></label>
           <label class="project-field"><span>Satuan</span><input id="prUnit" maxlength="40" required placeholder="mis. sak, m², OH"></label>
           <label class="project-field"><span>Harga satuan (Rp)</span><input id="prPrice" type="number" min="1" step="1" required></label>
@@ -73,6 +136,7 @@ export function renderPengajuan(state) {
       <div class="pr-submit-row"><strong id="prCartTotal">Total: Rp 0</strong><button class="button primary" id="prSubmit" type="button" disabled>Kirim Pengajuan</button></div>
     </section>
     <div id="prListState" class="box pr-list-state" aria-live="polite">Memuat pengajuan...</div>
+    <div id="prSelection" class="pr-selection" role="status" hidden></div>
     <div id="prList" class="pr-list"></div>
     <dialog id="prDetailDialog" class="pr-detail-dialog" aria-labelledby="prDetailTitle">
       <div class="pr-detail-shell">
@@ -136,6 +200,8 @@ export function bindPengajuan(state) {
   let master = { kategori: [], produk: [] };
   let requests = [];
   let cart = [];
+  // Pengajuan yang dicentang di daftar.
+  const selected = new Set();
 
   const refresh = async (silent = false) => {
     if (!silent) { listState.hidden = false; listState.textContent = 'Memuat daftar pengajuan...'; }
@@ -148,9 +214,130 @@ export function bindPengajuan(state) {
   };
   state.refreshActiveModule = () => refresh(true);
 
+  /** Ambil sisa budget dan katalog terbaru tanpa menghapus isian yang sedang dikerjakan. */
+  async function loadMaster() {
+    const latest = await state.bridge.callRpc(RBC_RPC.PENGAJUAN_DATA, { p_proyek_id: projectId });
+    const product = productSelect.value, category = categorySelect.value, search = $('prProductSearch').value;
+    master = latest;
+    renderProducts();
+    if (product) productSelect.value = product;
+    if (category) setCategory(category);
+    $('prProductSearch').value = search;
+    updateItemCheck();
+  }
+
+  function renderProductResults() {
+    const results = $('prProductResults');
+    const found = searchProducts(master.produk, typeSelect.value, $('prProductSearch').value);
+    results.innerHTML = found.slice(0, PRODUCT_RESULT_LIMIT).map((p) =>
+      `<button type="button" data-pick-id="${esc(p.id)}"><strong>${esc(p.nama)}</strong><span>${esc(p.satuan)} · ${Number(p.harga_referensi) > 0 ? moneyPengajuan(p.harga_referensi) : 'belum ada harga'} · ${esc(p.kode)}</span></button>`
+    ).join('') + (found.length > PRODUCT_RESULT_LIMIT
+      ? `<p>${found.length - PRODUCT_RESULT_LIMIT} item lain cocok. Ketik lebih lengkap untuk mempersempit.</p>`
+      : found.length ? '' : '<p>Tidak ada item yang cocok.</p>');
+    results.hidden = false;
+  }
+
+  function setCategory(id) {
+    const category = master.kategori.find((k) => k.id === id);
+    categorySelect.value = category?.id || '';
+    $('prCategorySearch').value = category?.nama || '';
+    $('prCategoryResults').hidden = true;
+  }
+
+  function renderCategoryResults() {
+    const found = searchCategories(master.kategori, typeSelect.value, $('prCategorySearch').value);
+    $('prCategoryResults').innerHTML = found.map((k) =>
+      `<button type="button" data-pick-id="${esc(k.id)}"><strong>${esc(k.nama)}</strong><span>${esc([k.kelompok, k.subkelompok].filter(Boolean).join(' › '))} · Sisa ${moneyPengajuan(k.sisa)}</span></button>`
+    ).join('') || '<p>Tidak ada kategori yang cocok.</p>';
+    $('prCategoryResults').hidden = false;
+  }
+
+  /** Kotak cari dengan daftar hasil. Nilai terpilih tetap disimpan di select tersembunyi. */
+  function bindPicker(prefix, select, renderResults, pick) {
+    const wrap = $(`${prefix}Wrap`), input = $(`${prefix}Search`), results = $(`${prefix}Results`);
+    if (!wrap) return;
+    // Kalau sudah ada pilihan, teksnya diblok supaya bisa langsung diganti.
+    input.addEventListener('focus', () => { input.select(); if (!select.value) renderResults(); });
+    input.addEventListener('input', () => { select.value = ''; renderResults(); });
+    wrap.addEventListener('keydown', (event) => {
+      const buttons = [...results.querySelectorAll('button')];
+      if (event.key === 'Escape') { results.hidden = true; return; }
+      if (event.key === 'Enter' && event.target === input) {
+        event.preventDefault();
+        if (!results.hidden && buttons.length) pick(buttons[0].dataset.pickId);
+        return;
+      }
+      if (results.hidden || !['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+      event.preventDefault();
+      const next = buttons.indexOf(event.target) + (event.key === 'ArrowDown' ? 1 : -1);
+      if (next < 0) input.focus();
+      else buttons[Math.min(next, buttons.length - 1)]?.focus();
+    });
+    // Fokus tetap di kotak cari saat hasilnya diklik, supaya daftar tidak tertutup sebelum terpilih.
+    results.addEventListener('mousedown', (event) => event.preventDefault());
+    results.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-pick-id]');
+      if (button) pick(button.dataset.pickId);
+    });
+    wrap.addEventListener('focusout', (event) => {
+      if (!wrap.contains(event.relatedTarget)) results.hidden = true;
+    });
+  }
+
+  function pickProduct(id) {
+    const product = master.produk.find((p) => p.id === id);
+    if (!product) return;
+    productSelect.value = id;
+    $('prProductSearch').value = product.nama;
+    $('prProductResults').hidden = true;
+    productSelect.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  /** Kembalikan satu item dari daftar ke form supaya bisa diubah. */
+  function editCartItem(index) {
+    const [item] = cart.splice(index, 1);
+    if (!item) return;
+    typeSelect.value = item.jenis_item;
+    renderProducts();
+    updateServiceFields();
+    if (item.produk_id) { productSelect.value = item.produk_id; $('prProductSearch').value = item.nama_item; }
+    setCategory(item.kategori_id);
+    $('prQty').value = String(item.qty);
+    $('prUnit').value = item.satuan;
+    $('prPrice').value = String(item.harga_satuan);
+    $('prDescription').value = item.keterangan_pekerjaan || '';
+    renderCart();
+    updateItemCheck();
+    itemForm.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+    showNotice('Item dipindahkan ke form. Ubah, lalu klik Tambahkan ke daftar lagi.');
+  }
+
+  async function reuseRequest(request) {
+    if (cart.length && !window.confirm('Daftar item yang sedang diisi akan diganti. Lanjutkan?')) return;
+    await loadMaster();
+    const copy = reuseItems(request.items, master);
+    cart = copy.items;
+    renderCart();
+    updateItemCheck();
+    $('prNote').value = request.catatan || '';
+    const over = overBudgetCategories(master.kategori, cart);
+    $('prReuseInfo').textContent = [
+      `${cart.length ? 'Disalin dari' : 'Tidak ada item yang bisa disalin dari'} ${request.nomor}${request.alasan_penolakan ? ` (ditolak: ${request.alasan_penolakan})` : ''}. ${cart.length ? 'Periksa isinya, lalu klik Kirim Pengajuan.' : 'Isi itemnya dari form di bawah.'}`,
+      copy.skipped.length ? `Tidak ikut disalin: ${copy.skipped.map((s) => `${s.nama} (${s.alasan})`).join(', ')}.` : '',
+      over.length ? `Melebihi sisa budget: ${over.map((o) => `${o.nama} lebih ${moneyPengajuan(o.over)}`).join(', ')}. Ubah atau hapus itemnya dulu.` : ''
+    ].filter(Boolean).join(' ');
+    $('prReuseInfo').classList.toggle('is-over', over.length > 0 || copy.skipped.length > 0);
+    $('prReuseInfo').hidden = false;
+    if ($('prDetailDialog').open) $('prDetailDialog').close();
+    formPanel.hidden = false;
+    formPanel.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  }
+
   function renderProducts() {
     const type = typeSelect.value;
     const products = master.produk.filter((p) => p.jenis_item === type);
+    $('prProductSearch').value = '';
+    $('prProductResults').hidden = true;
     productSelect.innerHTML = '<option value="">Pilih produk / kebutuhan</option>' + products.map((p) =>
       `<option value="${esc(p.id)}" data-unit="${esc(p.satuan)}" data-price="${esc(p.harga_referensi)}">${esc(p.nama)} · ${esc(p.kode)}</option>`
     ).join('');
@@ -167,7 +354,9 @@ export function bindPengajuan(state) {
 
     const automatic = automaticCategory(master.kategori, type);
     const missing = isServiceType(type) && !categories.length;
-    if (automatic) categorySelect.value = automatic.id;
+    setCategory(automatic?.id || '');
+    $('prCategoryResults').hidden = true;
+    $('prCategorySearch').disabled = categories.length === 0;
     $('prCategoryWrap').hidden = Boolean(automatic) || missing;
     $('prCategoryInfo').hidden = !automatic && !missing;
     $('prCategoryInfo').textContent = automatic
@@ -210,13 +399,64 @@ export function bindPengajuan(state) {
         <tbody>${cart.map((item, i) => `
           <tr><td><strong>${esc(item.nama_item)}</strong><span class="pr-muted">${esc(item.kategori_nama)} · ${esc(ITEM_TYPES[item.jenis_item])}</span>${item.keterangan_pekerjaan && !String(item.nama_item || '').includes(item.keterangan_pekerjaan) ? `<span class="pr-muted">${esc(item.keterangan_pekerjaan)}</span>` : ''}</td>
           <td>${esc(item.qty)} ${esc(item.satuan)}</td><td>${moneyPengajuan(item.harga_satuan)}</td><td>${moneyPengajuan(item.qty * item.harga_satuan)}</td>
-          <td><button class="button secondary pr-remove" data-index="${i}" type="button" aria-label="Hapus item">Hapus</button></td></tr>
+          <td><button class="button secondary pr-edit" data-index="${i}" type="button">Ubah</button> <button class="button secondary pr-remove" data-index="${i}" type="button" aria-label="Hapus item">Hapus</button></td></tr>
         `).join('')}</tbody>
       </table></div>` : '<p class="project-empty">Belum ada item. Pilih kebutuhan lalu klik Tambahkan ke daftar.</p>';
     const total = cart.reduce((sum, item) => sum + item.qty * item.harga_satuan, 0);
     $('prCartTotal').textContent = `Total: ${moneyPengajuan(total)}`;
     submitButton.disabled = cart.length === 0;
     submitButton.textContent = 'Kirim Pengajuan';
+  }
+
+  function canReuseRequest(request) {
+    return canSubmit && ['ditolak', 'dibatalkan'].includes(request.status)
+      && (role === 'admin' || request.pemohon_id === state.profile?.user_id);
+  }
+
+  const canSelect = (request) => canSubmit && (role === 'admin' || request.pemohon_id === state.profile?.user_id);
+  const selectedRequests = () => requests.filter((r) => selected.has(r.id));
+
+  function renderSelection() {
+    const bar = $('prSelection'), rows = selectedRequests();
+    bar.hidden = !rows.length;
+    if (!rows.length) { bar.innerHTML = ''; return; }
+    const { actions, message, deletable } = selectionSummary(rows);
+    const button = (action, label, extra = '') => `<button class="button secondary ${extra.includes('delete') ? 'pr-action-delete' : ''}" data-bulk="${action}" type="button" ${extra.includes('off') ? 'disabled' : ''}>${label}</button>`;
+    bar.innerHTML = `<div><strong>${rows.length} dipilih</strong>${message ? `<span class="pr-muted">${esc(message)}</span>` : ''}</div><div class="pr-actions">${[
+      actions.includes('ajukan_ulang') ? button('ajukan_ulang', 'Ajukan ulang', rows.length > 1 ? 'off' : '') : '',
+      actions.includes('hapus') ? button('hapus', `Hapus${rows.length > 1 ? ` (${rows.length})` : ''}`, 'delete') : '',
+      actions.includes('batalkan') ? button('batalkan', `Batalkan${rows.length > 1 ? ` (${rows.length})` : ''}`, 'delete') : '',
+      !actions.includes('hapus') && deletable ? button('pilih_hapus', `Pilih yang bisa dihapus saja (${deletable})`) : '',
+      button('kosongkan', 'Batal pilih')
+    ].join('')}</div>`;
+  }
+
+  /** Jalankan satu aksi untuk semua yang dicentang. Yang gagal tetap tercentang dan disebutkan. */
+  async function runSelection(action, rows) {
+    const verb = action === 'hapus' ? 'dihapus dari daftar' : 'dibatalkan';
+    const names = rows.slice(0, 5).map((r) => r.nomor).join(', ') + (rows.length > 5 ? `, dan ${rows.length - 5} lainnya` : '');
+    if (!window.confirm(action === 'hapus'
+      ? `Hapus ${rows.length} pengajuan dari daftar? ${names}. Budget tidak berubah, tetapi tidak bisa dimunculkan lagi dari RBCost.`
+      : `Batalkan ${rows.length} pengajuan? ${names}.`)) return;
+    $('prSelection').querySelectorAll('button').forEach((b) => { b.disabled = true; });
+    const failed = [];
+    for (const row of rows) {
+      try {
+        if (action === 'hapus') await state.bridge.callRpc(RBC_RPC.HAPUS_PENGAJUAN, { p_pengajuan_id: row.id });
+        else await state.bridge.callRpc(RBC_RPC.AKSI_PENGAJUAN, { p_pengajuan_id: row.id, p_aksi: 'batalkan', p_catatan: '' });
+        selected.delete(row.id);
+      } catch (error) { failed.push(`${row.nomor}: ${requestErrorMessage(error)}`); }
+    }
+    const done = rows.length - failed.length;
+    showNotice([done ? `${done} pengajuan ${verb}.` : '', failed.length ? `${failed.length} gagal. ${failed.slice(0, 2).join(' | ')}` : ''].filter(Boolean).join(' '));
+    await refresh();
+    renderSelection();
+  }
+
+  function requestErrorMessage(error) {
+    const message = error?.message || 'Aksi pengajuan gagal.';
+    return /could not find the function|PGRST202/i.test(message)
+      ? 'Fitur hapus belum terpasang di database. Jalankan migration 20261231180000_delete_closed_requests.sql.' : message;
   }
 
   function renderList() {
@@ -230,6 +470,10 @@ export function bindPengajuan(state) {
       return (!search || haystack.includes(search)) && (!status || r.status === status) && (!from || date >= from) && (!to || date <= to);
     });
     listState.hidden = true;
+    // Yang tersembunyi oleh filter tidak ikut terpilih, supaya tidak terhapus tanpa terlihat.
+    const selectable = filtered.filter(canSelect);
+    [...selected].forEach((id) => { if (!selectable.some((r) => r.id === id)) selected.delete(id); });
+    renderSelection();
     if (!filtered.length) {
       list.innerHTML = '<div class="box pr-list-state">Belum ada pengajuan yang cocok dengan filter.</div>';
       return;
@@ -237,14 +481,14 @@ export function bindPengajuan(state) {
     list.innerHTML = `
       <div class="pr-board-table-wrap">
         <table class="pr-board-table">
-          <thead><tr><th>Tanggal</th><th>No. Pengajuan</th><th>Pemohon</th><th>Item</th><th>Total Pengajuan</th><th>Status</th><th>Aksi</th></tr></thead>
+          <thead><tr>${canSubmit ? `<th class="pr-board-check"><input type="checkbox" id="prSelectAll" aria-label="Pilih semua pengajuan yang tampil" ${selectable.length && selectable.every((r) => selected.has(r.id)) ? 'checked' : ''} ${selectable.length ? '' : 'disabled'}></th>` : ''}<th>Tanggal</th><th>No. Pengajuan</th><th>Pemohon</th><th>Item</th><th>Total Pengajuan</th><th>Status</th><th>Aksi</th></tr></thead>
           <tbody>${filtered.map((r) => {
-            const own = r.pemohon_id === state.profile?.user_id;
             const items = r.items || [];
             const statusLabel = { menunggu: 'Menunggu', disetujui: 'Disetujui', ditolak: 'Ditolak', dibatalkan: 'Dibatalkan' }[r.status] || r.status;
             const itemPreview = items.length ? `${items[0].nama_item || 'Item'}${items.length > 1 ? ` + ${items.length - 1} item lainnya` : ''}` : 'Belum ada item';
             const actions = `<button class="button secondary pr-action" data-id="${esc(r.id)}" data-action="detail" type="button">Detail</button>`;
             return `<tr>
+              ${canSubmit ? `<td class="pr-board-check">${canSelect(r) ? `<input type="checkbox" class="pr-select" data-id="${esc(r.id)}" aria-label="Pilih ${esc(r.nomor)}" ${selected.has(r.id) ? 'checked' : ''}>` : ''}</td>` : ''}
               <td class="pr-board-date">${esc(dateLabelPengajuan(r.dibuat_pada))}</td>
               <td><strong>${esc(r.nomor || 'Pengajuan')}</strong></td>
               <td>${esc(r.nama_pemohon || r.email_pemohon || '-')}</td>
@@ -259,7 +503,7 @@ export function bindPengajuan(state) {
 
   }
 
-  $('prNewButton')?.addEventListener('click', () => { formPanel.hidden = false; formPanel.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  $('prNewButton')?.addEventListener('click', () => { loadMaster().catch(() => { /* Data awal tetap dipakai; server memeriksa ulang saat dikirim. */ }); formPanel.hidden = false; formPanel.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   $('prCloseForm')?.addEventListener('click', () => { formPanel.hidden = true; });
   ['prSearch','prStatus','prDateFrom','prDateTo'].forEach((id) => $(id)?.addEventListener('input', renderList));
   $('prStatus')?.addEventListener('change', renderList);
@@ -268,6 +512,11 @@ export function bindPengajuan(state) {
     updateServiceFields();
     $('prPrice').value = '';
     $('prUnit').value = isServiceType(typeSelect.value) ? 'ls' : '';
+  });
+  bindPicker('prProduct', productSelect, renderProductResults, pickProduct);
+  bindPicker('prCategory', categorySelect, renderCategoryResults, (id) => {
+    setCategory(id);
+    categorySelect.dispatchEvent(new Event('change', { bubbles: true }));
   });
   productSelect?.addEventListener('change', () => {
     const opt = productSelect.selectedOptions[0];
@@ -317,6 +566,8 @@ export function bindPengajuan(state) {
   });
 
   cartArea?.addEventListener('click', (event) => {
+    const edit = event.target.closest('.pr-edit');
+    if (edit) { editCartItem(Number(edit.dataset.index)); return; }
     const button = event.target.closest('.pr-remove');
     if (!button) return;
     cart.splice(Number(button.dataset.index), 1);
@@ -342,9 +593,9 @@ export function bindPengajuan(state) {
       cart = [];
       renderCart();
       $('prNote').value = '';
+      $('prReuseInfo').hidden = true;
       formPanel.hidden = true;
       await refresh();
-      // Refresh master data because the category balance may have changed after approval only.
     } catch (error) {
       showNotice(error?.message || 'Pengajuan gagal dikirim.');
       submitButton.disabled = false;
@@ -379,12 +630,17 @@ export function bindPengajuan(state) {
       ${request.alasan_pembatalan ? `<section class="pr-detail-note"><h3>Catatan pembatalan</h3><p>${esc(request.alasan_pembatalan)}</p></section>` : request.catatan_keputusan || request.alasan_penolakan ? `<section class="pr-detail-note"><h3>Catatan keputusan</h3><p>${esc(request.catatan_keputusan || request.alasan_penolakan)}</p></section>` : ''}
     `;
     const own = request.pemohon_id === state.profile?.user_id;
-    const canDecide = request.status === 'menunggu' && canApprove && !own;
-    const canCancel = request.status === 'menunggu' && own;
-    $('prDetailActions').innerHTML = canDecide
-      ? `<button class="button pr-button-danger pr-action" data-id="${esc(request.id)}" data-action="tolak" type="button">Tolak</button><button class="button primary pr-action" data-id="${esc(request.id)}" data-action="setujui" type="button">Setujui</button>`
-      : canCancel ? `<button class="button secondary pr-action" data-id="${esc(request.id)}" data-action="batalkan" type="button">Batalkan Pengajuan</button>`
-      : '<span class="pr-muted">Tidak ada tindakan yang tersedia untuk status ini.</span>';
+    const canDecide = request.status === 'menunggu' && canApprove && (!own || role === 'admin');
+    const canCancel = request.status === 'menunggu' && (own || role === 'admin');
+    const canReuse = canReuseRequest(request);
+    const actions = [
+      canCancel ? `<button class="button secondary pr-action" data-id="${esc(request.id)}" data-action="batalkan" type="button">Batalkan Pengajuan</button>` : '',
+      canDecide ? `<button class="button pr-button-danger pr-action" data-id="${esc(request.id)}" data-action="tolak" type="button">Tolak</button><button class="button primary pr-action" data-id="${esc(request.id)}" data-action="setujui" type="button">Setujui</button>` : '',
+      canReuse ? `<button class="button secondary pr-action pr-action-delete" data-id="${esc(request.id)}" data-action="hapus" type="button">Hapus</button><button class="button primary pr-action" data-id="${esc(request.id)}" data-action="ajukan_ulang" type="button">Ajukan ulang</button>` : ''
+    ].join('');
+    $('prDetailActions').innerHTML = actions || `<span class="pr-muted">${['ditolak', 'dibatalkan'].includes(request.status)
+      ? 'Hanya Pemohon yang membuatnya atau Admin yang bisa mengajukan ulang atau menghapusnya.'
+      : 'Tidak ada tindakan yang tersedia untuk status ini.'}</span>`;
   }
 
   $('prDetailClose')?.addEventListener('click', () => $('prDetailDialog').close());
@@ -401,6 +657,30 @@ export function bindPengajuan(state) {
       if (!request) return;
       renderRequestDetail(request);
       $('prDetailDialog').showModal();
+      return;
+    }
+    if (action === 'ajukan_ulang') {
+      const request = requests.find((item) => item.id === id);
+      if (!request) return;
+      button.disabled = true;
+      try { await reuseRequest(request); }
+      catch (error) { showNotice(error?.message || 'Pengajuan gagal disalin.'); }
+      finally { button.disabled = false; }
+      return;
+    }
+    if (action === 'hapus') {
+      const request = requests.find((item) => item.id === id);
+      if (!request || !window.confirm(`Hapus ${request.nomor} dari daftar pengajuan? Budget tidak berubah, tetapi pengajuan ini tidak bisa dimunculkan lagi dari RBCost.`)) return;
+      button.disabled = true;
+      try {
+        await state.bridge.callRpc(RBC_RPC.HAPUS_PENGAJUAN, { p_pengajuan_id: id });
+        if ($('prDetailDialog').open) $('prDetailDialog').close();
+        showNotice(`Pengajuan ${request.nomor} dihapus dari daftar.`);
+        await refresh();
+      } catch (error) {
+        showNotice(requestErrorMessage(error));
+        button.disabled = false;
+      }
       return;
     }
     if (action === 'tolak') {
@@ -439,8 +719,30 @@ export function bindPengajuan(state) {
     } catch (error) {
       showNotice(error?.message || 'Aksi pengajuan gagal.');
       button.disabled = false;
-      button.textContent = 'Batalkan';
+      button.textContent = 'Batalkan Pengajuan';
     }
+  });
+
+  list?.addEventListener('change', (event) => {
+    const boxes = [...list.querySelectorAll('.pr-select')];
+    if (event.target.id === 'prSelectAll') boxes.forEach((box) => { box.checked = event.target.checked; });
+    else if (!event.target.classList.contains('pr-select')) return;
+    boxes.forEach((box) => { if (box.checked) selected.add(box.dataset.id); else selected.delete(box.dataset.id); });
+    $('prSelectAll').checked = boxes.length > 0 && boxes.every((box) => box.checked);
+    renderSelection();
+  });
+  $('prSelection')?.addEventListener('click', async (event) => {
+    const action = event.target.closest('[data-bulk]')?.dataset.bulk;
+    if (!action) return;
+    const rows = selectedRequests();
+    if (action === 'hapus' || action === 'batalkan') { await runSelection(action, rows); return; }
+    if (action === 'ajukan_ulang') {
+      try { await reuseRequest(rows[0]); }
+      catch (error) { showNotice(error?.message || 'Pengajuan gagal disalin.'); }
+      return;
+    }
+    rows.forEach((r) => { if (action === 'kosongkan' || !canReuseRequest(r)) selected.delete(r.id); });
+    renderList();
   });
 
   const approveDialog = $('prApproveDialog');
@@ -467,6 +769,8 @@ export function bindPengajuan(state) {
         ? 'Pengajuan disetujui. Pemesanan baru berstatus Open berhasil dibuat.'
         : 'Pengajuan disetujui.');
       await refresh();
+      // Persetujuan menambah Komitmen, jadi sisa budget di form ikut diperbarui.
+      await loadMaster().catch(() => {});
     } catch (error) {
       errorBox.textContent = error?.message || 'Persetujuan pengajuan gagal.';
       errorBox.hidden = false;

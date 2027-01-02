@@ -1,5 +1,28 @@
-import { esc, showNotice } from '../shared.js';
+import { esc, formatRupiah, showNotice } from '../shared.js';
 import { RBC_RPC } from '../api/rbcost-rpc.js';
+
+/** Alasan proyek belum bisa dinonaktifkan. Kosong jika sudah bisa. */
+export function projectBlockers(project) {
+  return [
+    [project.pengajuan_menunggu, 'Pengajuan menunggu'],
+    [project.pemesanan_belum_closed, 'Pemesanan belum Closed'],
+    [project.revisi_menunggu, 'revisi budget menunggu']
+  ].filter(([count]) => Number(count) > 0).map(([count, label]) => `${count} ${label}`).join(', ');
+}
+
+function projectRows(projects) {
+  return projects.map((project) => {
+    const known = typeof project.aktif === 'boolean';
+    const active = project.aktif !== false;
+    const blockers = active ? projectBlockers(project) : '';
+    return `<tr>
+      <td><strong>${esc(project.kode)}</strong></td>
+      <td>${esc(project.nama)}${blockers ? `<span class="pr-muted">${esc(blockers)}</span>` : ''}</td>
+      <td><span class="tag ${active ? '' : 'wait'}">${active ? 'Aktif' : 'Nonaktif'}</span></td>
+      <td><button type="button" class="button secondary project-edit-button" data-project-id="${esc(project.id)}">Edit</button>${known ? ` <button type="button" class="button secondary project-status-button" data-project-id="${esc(project.id)}" ${blockers ? `disabled title="Selesaikan dulu: ${esc(blockers)}"` : ''}>${active ? 'Nonaktifkan' : 'Aktifkan'}</button>` : ''}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="4" class="project-empty">Belum ada proyek. Gunakan formulir di atas untuk membuat proyek pertama.</td></tr>';
+}
 
 /**
  * Modul Admin:
@@ -51,26 +74,17 @@ export function renderAdminMaster(state) {
       <div class="project-list-heading">
         <div>
           <h2>Daftar Proyek</h2>
-          <p class="project-form-help">Menampilkan proyek aktif yang dikembalikan oleh RPC sesi Admin.</p>
+          <p class="project-form-help">Proyek nonaktif tidak tampil di pilihan proyek dan tidak menerima Pengajuan baru. Datanya tetap tersimpan.</p>
         </div>
-        <span class="tag">${projects.length} proyek</span>
+        <span class="tag" id="projectCount">${projects.length} proyek</span>
       </div>
-      ${projects.length ? `
-        <div class="project-table-wrap">
-          <table class="project-table">
-            <thead><tr><th>Kode</th><th>Nama Proyek</th><th>Aksi</th></tr></thead>
-            <tbody>
-              ${projects.map((project) => `
-                <tr>
-                  <td><strong>${esc(project.kode)}</strong></td>
-                  <td>${esc(project.nama)}</td>
-                  <td><button type="button" class="button secondary project-edit-button" data-project-id="${esc(project.id)}">Edit</button></td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
-      ` : '<p class="project-empty">Belum ada proyek. Gunakan formulir di atas untuk membuat proyek pertama.</p>'}
+      <div class="project-table-wrap">
+        <table class="project-table">
+          <thead><tr><th>Kode</th><th>Nama Proyek</th><th>Status</th><th>Aksi</th></tr></thead>
+          <tbody id="projectTableBody">${projectRows(projects)}</tbody>
+        </table>
+      </div>
+      <p id="projectListState" class="project-form-help" role="status" hidden></p>
     </section>
 
 
@@ -136,6 +150,44 @@ export function bindAdminMaster(state) {
   const cancelButton = document.getElementById('cancelProjectEdit');
   const title = document.getElementById('projectFormTitle');
   const projects = Array.isArray(state.profile.proyek) ? state.profile.proyek : [];
+  const projectTableBody = document.getElementById('projectTableBody');
+  let allProjects = projects;
+
+  // Sesi hanya berisi proyek aktif, jadi daftar lengkapnya diambil terpisah.
+  async function loadProjects() {
+    const listState = document.getElementById('projectListState');
+    try {
+      const rows = await state.bridge.callRpc(RBC_RPC.DAFTAR_PROYEK_ADMIN);
+      if (!Array.isArray(rows)) return;
+      allProjects = rows;
+      projectTableBody.innerHTML = projectRows(rows);
+      const inactive = rows.filter((row) => !row.aktif).length;
+      document.getElementById('projectCount').textContent = `${rows.length} proyek${inactive ? ` · ${inactive} nonaktif` : ''}`;
+      listState.hidden = true;
+    } catch (error) {
+      listState.textContent = `Status proyek belum bisa dimuat: ${error?.message || 'coba lagi nanti.'}`;
+      listState.hidden = false;
+    }
+  }
+
+  async function toggleProject(button) {
+    const project = allProjects.find((item) => item.id === button.dataset.projectId);
+    if (!project) return;
+    const activate = !project.aktif;
+    const held = Number(project.komitmen) > 0 ? ` Masih ada Komitmen ${formatRupiah(Number(project.komitmen))}, misalnya barang yang belum selesai di QC.` : '';
+    if (!activate && !window.confirm(`Nonaktifkan proyek ${project.kode}?${held} Proyek ini tidak tampil lagi untuk semua pengguna. Datanya tetap ada dan bisa diaktifkan lagi.`)) return;
+    button.disabled = true;
+    try {
+      await state.bridge.callRpc(RBC_RPC.UBAH_STATUS_PROYEK, { p_proyek_id: project.id, p_aktif: activate });
+      showNotice(`Proyek ${project.kode} ${activate ? 'diaktifkan' : 'dinonaktifkan'}.`);
+      if (typeof state.refreshProfile === 'function') await state.refreshProfile();
+      else await loadProjects();
+    } catch (error) {
+      showNotice(error?.message || 'Status proyek gagal diubah.');
+      button.disabled = false;
+      await loadProjects();
+    }
+  }
 
   function resetProjectForm() {
     form.reset();
@@ -145,19 +197,21 @@ export function bindAdminMaster(state) {
     cancelButton.hidden = true;
   }
 
-  document.querySelectorAll('.project-edit-button').forEach((button) => {
-    button.addEventListener('click', () => {
-      const project = projects.find((item) => item.id === button.dataset.projectId);
-      if (!project) return;
-      idInput.value = project.id;
-      codeInput.value = project.kode || '';
-      nameInput.value = project.nama || '';
-      title.textContent = 'Edit Proyek';
-      saveButton.textContent = 'Simpan Perubahan';
-      cancelButton.hidden = false;
-      codeInput.focus();
-      form.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    });
+  projectTableBody.addEventListener('click', (event) => {
+    const status = event.target.closest('.project-status-button');
+    if (status) { toggleProject(status); return; }
+    const button = event.target.closest('.project-edit-button');
+    if (!button) return;
+    const project = allProjects.find((item) => item.id === button.dataset.projectId);
+    if (!project) return;
+    idInput.value = project.id;
+    codeInput.value = project.kode || '';
+    nameInput.value = project.nama || '';
+    title.textContent = 'Edit Proyek';
+    saveButton.textContent = 'Simpan Perubahan';
+    cancelButton.hidden = false;
+    codeInput.focus();
+    form.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
   });
 
   cancelButton.addEventListener('click', resetProjectForm);
@@ -284,7 +338,6 @@ export function bindAdminMaster(state) {
     }
   });
 
+  loadProjects();
   if (projects.length) loadAccessRows();
-
-
 }

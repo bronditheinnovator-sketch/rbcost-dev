@@ -173,6 +173,22 @@ h1 {
 .pr-item-check { margin: 10px 0 0; padding: 10px 14px; border-radius: 8px; background: #e6f4e8; color: #215c38; font-size: 13px; }
 .pr-item-check.is-over { background: #fae9e7; color: #9f342f; }
 .pr-item-check[hidden] { display: none; }
+.pr-action-delete { color: #9f342f; }
+.pr-selection { position: sticky; top: 8px; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; padding: 10px 14px; border: 1px solid #b9d9bf; border-radius: 8px; background: #eef7f0; }
+.pr-selection[hidden] { display: none; }
+.pr-board-table .pr-board-check { width: 36px; text-align: center; }
+.pr-board-check input { width: 16px; height: 16px; cursor: pointer; }
+.pr-reuse-info { margin: 0 0 14px; padding: 10px 14px; border-radius: 8px; background: #e6f4e8; color: #215c38; font-size: 13px; }
+.pr-reuse-info.is-over { background: #fdf3dc; color: #7a5410; }
+.pr-picker { position: relative; }
+.pr-picker-results {
+  position: absolute; top: 100%; left: 0; right: 0; z-index: 20; margin-top: 4px; max-height: 320px; overflow: auto;
+  border: 1px solid var(--line); border-radius: 8px; background: #fff; box-shadow: 0 12px 28px rgba(0,0,0,.16);
+}
+.pr-picker-results button { display: grid; gap: 2px; width: 100%; padding: 9px 12px; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pr-picker-results button:hover, .pr-picker-results button:focus { background: #eef5ef; outline: none; }
+.pr-picker-results span, .pr-picker-results p { margin: 0; color: var(--muted); font-size: 12px; font-weight: 400; }
+.pr-picker-results p { padding: 10px 12px; }
 
 .list {
   margin: 12px 0 0;

@@ -7,6 +7,8 @@ export const RBC_RPC = Object.freeze({
   // Tahap A2: Sesi, Proyek, Akses, & Budget Awal.
   SESI: 'rbcost_sesi',
   SIMPAN_PROYEK: 'rbcost_simpan_proyek',
+  DAFTAR_PROYEK_ADMIN: 'rbcost_daftar_proyek_admin',
+  UBAH_STATUS_PROYEK: 'rbcost_ubah_status_proyek',
   SIMPAN_AKSES_PROYEK: 'rbcost_simpan_akses_proyek',
   DAFTAR_AKSES_PROYEK: 'rbcost_daftar_akses_proyek',
   DAFTAR_BUDGET: 'rbcost_daftar_budget',
@@ -26,6 +28,7 @@ export const RBC_RPC = Object.freeze({
   DAFTAR_PENGAJUAN: 'rbcost_daftar_pengajuan',
   SIMPAN_PENGAJUAN: 'rbcost_simpan_pengajuan',
   AKSI_PENGAJUAN: 'rbcost_aksi_pengajuan',
+  HAPUS_PENGAJUAN: 'rbcost_hapus_pengajuan',
   // Tahap 2: Pemesanan.
   DAFTAR_PEMESANAN: 'rbcost_daftar_pemesanan',
   DETAIL_PEMESANAN: 'rbcost_detail_pemesanan',
