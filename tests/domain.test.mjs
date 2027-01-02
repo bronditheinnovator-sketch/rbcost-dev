@@ -256,15 +256,17 @@ test('kategori budget item mengikuti LV2 dan LV3 Mekari', async () => {
 test('detail budget memasangkan transaksi ke item RAB lewat produk dan tidak menghitung yang dihapus', async () => {
   const { budgetDetailHtml, groupBudgetItems } = await import('../frontend/js/modules/budget-detail.js');
   const rab = [{ produk_id: 'a', nama_item: 'Semen', qty: 1, satuan: 'sak', nilai_total: 100 }, { produk_id: 'a', nama_item: 'Semen', qty: 2, satuan: 'sak', nilai_total: 20 }, { produk_id: 'b', nama_item: 'Pasir', qty: 1, satuan: 'm3', nilai_total: 50 }];
-  const order = (produk_id, nomor, extra = {}) => ({ pemesanan_id: 'id-' + nomor, produk_id, nomor_pengajuan: nomor, nama_item: '<b>' + nomor + '</b>', status_pemesanan: 'open', nilai_total: 40, nilai_aktual: 0, nilai_komitmen: 40, ...extra });
-  const orders = [order('a', 'PR-1'), order('c', 'PR-2'), order('a', 'PR-3', { dihapus_pada: '2027-01-02T00:00:00Z' })], waiting = [{ produk_id: 'a', nomor_pengajuan: 'PR-4', nama_item: 'Semen', nilai_total: 30 }];
-  const { items, outside } = groupBudgetItems(rab, orders, waiting);
-  assert.deepEqual(items.map(i => [i.name, i.budget, i.used, i.rows.map(r => r.nomor_pengajuan)]), [['Semen', 120, 40, ['PR-4', 'PR-1']], ['Pasir', 50, 0, []]]);
-  assert.deepEqual(outside.map(r => r.nomor_pengajuan), ['PR-2']);
+  const trx = (produk_id, nomor, extra = {}) => ({ pemesanan_id: 'id-' + nomor, produk_id, nomor_pengajuan: nomor, nama_item: '<b>' + nomor + '</b>', status_pemesanan: 'open', nilai_total: 40, nilai_aktual: 0, nilai_komitmen: 40, ...extra });
+  const orders = [trx('a', 'PR-1'), trx('c', 'PR-2'), trx('a', 'PR-3', { dihapus_pada: '2027-01-02T00:00:00Z' })], waiting = [{ produk_id: 'a', nomor_pengajuan: 'PR-4', nama_item: 'Semen', nilai_total: 30 }];
+  const active = orders.filter(row => !row.dihapus_pada), { items, outside } = groupBudgetItems(rab, active);
+  assert.deepEqual(items.map(i => [i.name, i.budget, i.used]), [['Semen', 120, 40], ['Pasir', 50, 0]]);
+  assert.deepEqual([...outside].map(r => r.nomor_pengajuan), ['PR-2']);
   const data = { kategori: { jenis_item: 'material' }, rab_items: rab, transaksi: orders, pengajuan_menunggu: waiting };
-  const html = budgetDetailHtml(data);
-  assert.ok(html.includes('&lt;b&gt;PR-2') && !html.includes('<b>PR') && html.includes('Di luar RAB') && html.includes('1 item tanpa transaksi') && html.includes('Riwayat dihapus (1)'));
-  assert.ok(budgetDetailHtml({ ...data, rab_items: [{ nama_item: 'Lama' }] }).includes('Belum terhubung ke item RAB'));
+  const html = budgetDetailHtml(data), order = ['Budget<', 'Transaksi</h3>', 'Menunggu persetujuan', 'Rencana di RAB', '1 transaksi yang sudah dihapus'].map(text => html.indexOf(text));
+  assert.ok(order.every((at, n) => at > (n ? order[n - 1] : 0)), String(order));
+  assert.ok(html.includes('&lt;b&gt;PR-2') && !html.includes('<b>PR') && html.includes('<tr><td>Total</td><td></td><td>Rp 0</td><td>Rp 80</td></tr>'));
+  assert.equal(html.match(/tidak ada di RAB/g).length, 1);
+  assert.ok(budgetDetailHtml({ ...data, rab_items: [{ nama_item: 'Lama' }] }).includes('belum terhubung ke item RAB'));
   const service = budgetDetailHtml({ ...data, kategori: { jenis_item: 'upah' } });
-  assert.ok(service.indexOf('PR-1') < service.indexOf('Daftar pekerjaan di RAB (3)') && !service.includes('Di luar RAB'));
+  assert.ok(!service.includes('Terpakai') && !service.includes('tidak ada di RAB'));
 });

@@ -1,7 +1,7 @@
 import { esc, formatRupiah, showNotice } from '../shared.js';
 import { RBC_RPC } from '../api/rbcost-rpc.js';
 import { isServiceType, singleLevelLabel } from './pengajuan.js';
-import { budgetDetailHtml, toggleBudgetItem } from './budget-detail.js';
+import { budgetDetailHtml } from './budget-detail.js';
 import { openBudgetImport } from './budget-import.js';
 import { bindBudgetRevisions } from './budget-revisi.js';
 
@@ -393,7 +393,6 @@ export function bindBudgeting(state) {
   detailContent.addEventListener('click', (event) => {
     const order = event.target.closest('[data-open-order-id]');
     if (order) openOrderDetail(order.dataset.openOrderId);
-    else toggleBudgetItem(detailContent, event.target);
   });
 
   const proofPreviewPanel = $('budgetProofPreviewPanel');

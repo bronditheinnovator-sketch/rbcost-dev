@@ -105,12 +105,15 @@ Pembatalan pembayaran di sini hanya mengubah catatan RBCost. Uang yang sudah dit
 - Pengusul tidak dapat menyetujui usulannya sendiri, kecuali Admin.
 - Jika budget kategori sudah berubah sejak diusulkan, usulan ubah nilai harus ditolak dan dibuat ulang.
 
-**Detail kategori** (klik nama kategori di tab Budgeting) menampilkan RAB, Terpakai, dan Sisa per item. Terpakai = Aktual + Komitmen.
+**Detail kategori** (klik nama kategori di tab Budgeting) dibaca dari atas ke bawah:
 
-- Material dan Subkon Purlog: transaksi dipasangkan ke item RAB lewat produk yang sama. Klik barisnya untuk melihat transaksi dan riwayat QC, lalu klik nomornya untuk membuka detail Pemesanan.
-- Item tanpa transaksi dilipat. Transaksi yang produknya tidak ada di RAB dikumpulkan di baris "Di luar RAB". Pada budget lama yang itemnya belum menyimpan produk, barisnya bernama "Belum terhubung ke item RAB" sampai budget di-import ulang.
-- Upah dan Subkon PM: hanya daftar transaksi. Daftar pekerjaan di RAB dilipat dan tidak dipasangkan per baris.
-- Pengajuan menunggu tampil sebagai "belum dihitung". Pemesanan yang dihapus ada di "Riwayat dihapus" dan tidak dihitung.
+1. **Angka:** Budget − Aktual − Komitmen = Sisa.
+2. **Transaksi:** Pemesanan yang memakai budget ini, terbaru di atas. Totalnya sama dengan Aktual dan Komitmen di atas. Klik nomornya untuk membuka detail Pemesanan.
+3. **Menunggu persetujuan:** Pengajuan yang belum disetujui, jadi belum mengurangi Sisa. Hanya tampil jika ada.
+4. **Rencana di RAB:** barang atau pekerjaan yang membentuk budget. Untuk Material dan Subkon Purlog ada Terpakai dan Sisa per barang, dipasangkan lewat produk yang sama. Daftar yang lebih dari 10 baris dilipat.
+5. **Transaksi yang sudah dihapus:** dilipat dan tidak dihitung.
+
+Transaksi yang produknya tidak ada di RAB diberi keterangan "tidak ada di RAB". Pada budget lama yang itemnya belum menyimpan produk, keterangannya "belum terhubung ke item RAB" sampai budget di-import ulang. Upah dan Subkon PM tidak dipasangkan per pekerjaan karena keterangannya ditulis manual.
 
 ## 7. Status proyek
 
