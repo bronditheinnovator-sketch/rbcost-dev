@@ -1,5 +1,6 @@
 import { esc, exactAmount, formatRupiah, pageHead, parseMoney, setMoney, showNotice, tableAmount } from '../shared.js';
 import { RBC_RPC } from '../api/rbcost-rpc.js';
+import { proofPanelHtml, bindProofPanel } from './bukti-preview.js';
 import { openDeleteTransaction } from './hapus-transaksi.js';
 
 const moneyPemesanan = (value) => formatRupiah(Number(value) || 0);
@@ -45,10 +46,7 @@ export function renderPemesanan(state) {
         </div>
         <div class="order-detail-workspace">
           <div id="orderDetailContent" class="order-detail-content-pane" aria-live="polite">Memuat detail...</div>
-          <aside id="orderProofPreviewPanel" class="order-proof-preview-panel" hidden>
-            <div class="order-proof-preview-head"><div class="order-proof-preview-drag-handle" title="Geser panel preview"><span aria-hidden="true">⠿</span><strong id="orderProofPreviewTitle">Preview bukti</strong></div><div class="order-proof-preview-tools"><button type="button" class="button secondary" id="orderProofZoomOut" aria-label="Perkecil" title="Perkecil">−</button><button type="button" class="button secondary" id="orderProofZoomReset" title="Reset zoom">100%</button><button type="button" class="button secondary" id="orderProofZoomIn" aria-label="Perbesar" title="Perbesar">+</button><button type="button" class="button secondary" id="orderProofPreviewClose">Tutup preview</button></div></div>
-            <div id="orderProofPreviewBody" class="order-proof-preview-body"><span class="pr-muted">Pilih bukti untuk melihat preview.</span></div>
-          </aside>
+          ${proofPanelHtml()}
         </div>
       </div>
     </dialog>
@@ -274,7 +272,7 @@ export function bindPemesanan(state) {
                 <div><strong>${esc(label)}</strong><span class="pr-muted">${categoryProofs.length ? categoryProofs.length + ' file' : 'Belum diunggah'}</span></div>
                 ${categoryProofs.length ? '<span class="tag closed">Tersedia</span>' : '<span class="tag wait">Belum ada</span>'}
               </div>
-              <div class="order-proof-gallery">${categoryProofs.map(proof => `<div class="order-proof-file"><span>${esc(proof.nama_file)}</span><div class="order-proof-file-actions"><button type="button" class="order-proof-view" data-path="${esc(proof.storage_path)}" data-mime="${esc(proof.mime_type || '')}" aria-label="Lihat ${esc(proof.nama_file)}">${String(proof.mime_type || '').startsWith('image/') ? '<span class="order-proof-thumb-placeholder">Memuat preview...</span>' : '<span class="order-proof-pdf-thumb"><strong>PDF</strong><small>Klik untuk buka</small></span>'}</button>${canDeleteProof && data.status === 'open' ? `<button type="button" class="order-proof-delete-icon" data-proof-id="${esc(proof.id)}" data-proof-name="${esc(proof.nama_file)}" aria-label="Hapus ${esc(proof.nama_file)}" title="Hapus bukti">−</button>` : ''}</div></div>`).join('')}${canPay && data.status === 'open' ? `<button type="button" class="order-proof-add" data-proof-type="${type}" aria-label="Tambah ${esc(label)}"><strong>+</strong><span>Tambah</span></button>` : ''}</div>
+              <div class="order-proof-gallery">${categoryProofs.map(proof => `<div class="order-proof-file"><span>${esc(proof.nama_file)}</span><div class="order-proof-file-actions"><button type="button" class="order-proof-view" data-path="${esc(proof.storage_path)}" data-mime="${esc(proof.mime_type || '')}" data-name="${esc(proof.nama_file)}" aria-label="Lihat ${esc(proof.nama_file)}">${String(proof.mime_type || '').startsWith('image/') ? '<span class="order-proof-thumb-placeholder">Memuat preview...</span>' : '<span class="order-proof-pdf-thumb"><strong>PDF</strong><small>Klik untuk buka</small></span>'}</button>${canDeleteProof && data.status === 'open' ? `<button type="button" class="order-proof-delete-icon" data-proof-id="${esc(proof.id)}" data-proof-name="${esc(proof.nama_file)}" aria-label="Hapus ${esc(proof.nama_file)}" title="Hapus bukti">−</button>` : ''}</div></div>`).join('')}${canPay && data.status === 'open' ? `<button type="button" class="order-proof-add" data-proof-type="${type}" aria-label="Tambah ${esc(label)}"><strong>+</strong><span>Tambah</span></button>` : ''}</div>
               ${canPay && data.status === 'open' ? `<span class="order-proof-upload-status" data-upload-status="${type}" aria-live="polite"></span>` : ''}
             </div>
           </div>`;
@@ -296,6 +294,7 @@ export function bindPemesanan(state) {
       });
     }
     hydrateProofGallery(proofs);
+    proofPanel.sync();
   }
 
   async function hydrateProofGallery(proofs) {
@@ -592,106 +591,10 @@ export function bindPemesanan(state) {
     if (resolveDeleteConfirmation) finishDeleteConfirmation(false);
   });
 
-  const previewPanel = $('orderProofPreviewPanel');
-  const previewBody = $('orderProofPreviewBody');
-  const previewTitle = $('orderProofPreviewTitle');
-  let previewZoom = 1;
-
-  // Preview stays in the side-by-side detail workspace.
-  let imageDragState = null;
-  previewBody.addEventListener('pointerdown', event => {
-    if (event.pointerType !== 'mouse' || previewZoom <= 1 || !event.target.closest('img.order-proof-preview-media')) return;
-    imageDragState = { x: event.clientX, y: event.clientY, left: previewBody.scrollLeft, top: previewBody.scrollTop };
-    previewBody.classList.add('is-dragging');
-    previewBody.setPointerCapture(event.pointerId);
-    event.preventDefault();
-  });
-  previewBody.addEventListener('pointermove', event => {
-    if (!imageDragState) return;
-    previewBody.scrollLeft = imageDragState.left - (event.clientX - imageDragState.x);
-    previewBody.scrollTop = imageDragState.top - (event.clientY - imageDragState.y);
-  });
-  const stopPreviewDrag = () => {
-    imageDragState = null;
-    previewBody.classList.remove('is-dragging');
-  };
-  previewBody.addEventListener('pointerup', stopPreviewDrag);
-  previewBody.addEventListener('pointercancel', stopPreviewDrag);
-
-  function applyPreviewZoom() {
-    const image = previewBody.querySelector('img.order-proof-preview-media');
-    const reset = $('orderProofZoomReset');
-    if (image) {
-      image.style.width = (previewZoom * 100) + '%';
-      image.style.maxWidth = previewZoom === 1 ? '100%' : 'none';
-      image.style.maxHeight = previewZoom === 1 ? '100%' : 'none';
-      image.style.height = 'auto';
-      image.style.cursor = previewZoom > 1 ? 'grab' : 'default';
-    }
-    if (reset) reset.textContent = Math.round(previewZoom * 100) + '%';
-    $('orderProofZoomOut').disabled = !image || previewZoom <= 1;
-    $('orderProofZoomIn').disabled = !image || previewZoom >= 3;
-    reset.disabled = !image || previewZoom === 1;
-  }
-
-  async function openProofPreview(button) {
-    const path = button.dataset.path;
-    const mime = button.dataset.mime || '';
-    const filename = button.closest('.order-proof-file')?.querySelector(':scope > span')?.textContent || 'Bukti pembayaran';
-    previewPanel.hidden = false;
-    previewPanel.style.left = ''; previewPanel.style.top = ''; previewPanel.style.right = ''; previewPanel.style.bottom = '';
-    dialog.classList.add('has-proof-preview');
-    previewTitle.textContent = filename;
-    previewZoom = 1;
-    previewBody.innerHTML = '<span class="pr-muted">Memuat preview...</span>';
-    applyPreviewZoom();
-    try {
-      const url = await state.bridge.createSignedStorageUrl(path, 300);
-      if (mime.startsWith('image/')) {
-        const image = document.createElement('img');
-        image.className = 'order-proof-preview-media';
-        image.src = url;
-        image.alt = filename;
-        previewBody.replaceChildren(image);
-        applyPreviewZoom();
-      } else if (mime === 'application/pdf') {
-        const frame = document.createElement('iframe');
-        frame.className = 'order-proof-preview-media order-proof-preview-pdf';
-        frame.src = url;
-        frame.title = filename;
-        previewBody.replaceChildren(frame);
-      } else {
-        previewBody.textContent = 'Format file ini belum mendukung preview.';
-      }
-    } catch (error) {
-      previewBody.textContent = error?.message || 'File bukti tidak dapat dimuat.';
-    }
-  }
-
+  const proofPanel = bindProofPanel(dialog, (path) => state.bridge.createSignedStorageUrl(path, 300));
   detailContent.addEventListener('click', (event) => {
     const button = event.target.closest('.order-proof-view');
-    if (button) openProofPreview(button);
-  });
-
-  $('orderProofZoomOut')?.addEventListener('click', () => {
-    previewZoom = Math.max(1, Number((previewZoom - 0.25).toFixed(2)));
-    applyPreviewZoom();
-  });
-  $('orderProofZoomIn')?.addEventListener('click', () => {
-    previewZoom = Math.min(3, Number((previewZoom + 0.25).toFixed(2)));
-    applyPreviewZoom();
-  });
-  $('orderProofZoomReset')?.addEventListener('click', () => {
-    previewZoom = 1;
-    applyPreviewZoom();
-  });
-  $('orderProofPreviewClose')?.addEventListener('click', () => {
-    previewPanel.hidden = true;
-    dialog.classList.remove('has-proof-preview');
-    previewBody.replaceChildren();
-    previewBody.classList.remove('is-dragging');
-    previewZoom = 1;
-    applyPreviewZoom();
+    if (button) proofPanel.open(button);
   });
   $('orderDetailClose')?.addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', (event) => {

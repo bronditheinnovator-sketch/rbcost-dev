@@ -1,5 +1,6 @@
 import { esc, formatRupiah, showNotice, pageHead } from '../shared.js';
 import { RBC_RPC } from '../api/rbcost-rpc.js';
+import { proofPanelHtml, bindProofPanel } from './bukti-preview.js';
 import { openDeleteTransaction } from './hapus-transaksi.js';
 
 const moneyQc = value => formatRupiah(Number(value) || 0);
@@ -45,11 +46,14 @@ export function bindQc(state) {
   let items = [];
   let activeItemId = null;
 
+  const proofPanel = bindProofPanel(detailDialog, path => state.bridge.createSignedStorageUrl(path,300));
+  const photoButton = f => '<button type="button" class="qc-photo" data-path="'+esc(f.storage_path)+'" data-mime="'+esc(f.mime_type||'image/*')+'" data-name="'+esc(f.nama_file)+'">'+esc(f.nama_file)+'</button>';
+
   function detailHtml(item) {
     const receipts=item.penerimaan||[], available=Number(item.qty_tersedia)||0;
     const receiptHtml=receipts.map(r=>{
         const [label,cls]=QC_STATUS[r.status]||['Tidak diketahui',''];
-        const photos=(r.foto||[]).map(f=>'<button type="button" class="qc-photo" data-path="'+esc(f.storage_path)+'">'+esc(f.nama_file)+'</button>').join('');
+        const photos=(r.foto||[]).map(f=>photoButton(f)).join('');
         const actions=canReview&&r.status==='menunggu_review'?'<div class="qc-actions"><button type="button" class="button primary" data-qc-action="setujui" data-id="'+esc(r.id)+'">Setujui</button><button type="button" class="button secondary" data-qc-action="kembalikan" data-id="'+esc(r.id)+'">Kembalikan</button></div>':canReview&&r.status==='disetujui'?'<div class="qc-actions"><button type="button" class="button secondary" data-qc-action="batalkan_persetujuan" data-id="'+esc(r.id)+'">Batalkan Persetujuan</button></div>':'';
         return '<div class="qc-receipt"><div class="qc-receipt-top"><div><strong>'+Number(r.qty_diterima).toLocaleString('id-ID',{maximumFractionDigits:4})+' '+esc(item.satuan)+'</strong><small>'+esc(r.dicatat_oleh||'-')+' · '+dateLabelQc(r.dibuat_pada)+'</small></div><span class="tag '+cls+'">'+label+'</span></div>'+(r.catatan?'<p>'+esc(r.catatan)+'</p>':'')+(r.alasan_kembali?'<p class="qc-return-note">'+(r.status==='persetujuan_dibatalkan'?'Alasan pembatalan persetujuan: ':'Alasan dikembalikan: ')+esc(r.alasan_kembali)+'</p>':'')+'<div class="qc-photo-list">'+(photos||'<span class="pr-muted">Belum ada foto</span>')+'</div>'+actions+'</div>';
       }).join('');
@@ -57,7 +61,7 @@ export function bindQc(state) {
     const history=receipts.length?'<div class="qc-history"><strong>Riwayat penerimaan ('+receipts.length+')</strong><div class="qc-receipts">'+receiptHtml+'</div></div>':'<p class="pr-muted qc-no-history">Belum ada riwayat penerimaan.</p>';
     const issues=item.ketidaksesuaian||[];
     const issueForm=canRecord&&available>0?'<form class="qc-issue-form" data-item-id="'+esc(item.pemesanan_item_id)+'"><strong>Catat ketidaksesuaian barang</strong><div class="qc-issue-fields"><label class="project-field"><span>Jumlah bermasalah ('+esc(item.satuan)+')</span><input name="qty" type="number" min="0.0001" max="'+available+'" step="0.0001" required></label><label class="project-field"><span>Jenis masalah</span><select name="jenis" required>'+Object.entries(ISSUE_TYPE).map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join('')+'</select></label><label class="project-field"><span>Tindak lanjut</span><select name="tindak_lanjut" required><option value="">Pilih tindak lanjut</option>'+Object.entries(ISSUE_ACTION).map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join('')+'</select></label></div><label class="project-field"><span>Catatan / detail ketidaksesuaian</span><textarea name="catatan" rows="2" minlength="3" maxlength="1000" placeholder="Contoh: 5 sak semen basah dan kemasan rusak..." required></textarea></label><label class="project-field"><span>Foto bukti (minimal 1)</span><input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple required></label><button type="submit" class="button secondary">Simpan ketidaksesuaian</button><small class="pr-muted">Pengiriman susulan dan penggantian menahan jumlah ini sampai selesai. Retur dan potong tagihan mengeluarkannya dari pesanan, lalu nilainya kembali ke sisa budget setelah diselesaikan Approver.</small></form>':'';
-    const issueHtml=issues.length?'<div class="qc-history"><strong>Ketidaksesuaian & tindak lanjut ('+issues.length+')</strong><div class="qc-receipts">'+issues.map(k=>{const [sl,sc]=ISSUE_QC_STATUS[k.status]||['Status tidak dikenal',''];const canUpdate=(canRecord||canReview)&&k.status!=='selesai';const canFinish=canUpdate&&(canReview||!releasesBudget(k.tindak_lanjut));return '<div class="qc-receipt"><div class="qc-receipt-top"><div><strong>'+Number(k.qty_bermasalah).toLocaleString('id-ID',{maximumFractionDigits:4})+' '+esc(item.satuan)+' · '+esc(ISSUE_TYPE[k.jenis]||k.jenis)+'</strong><small>'+esc(k.dicatat_oleh||'-')+' · '+dateLabelQc(k.dibuat_pada)+'</small></div><span class="tag '+sc+'">'+sl+'</span></div><p><b>Tindak lanjut:</b> '+esc(ISSUE_ACTION[k.tindak_lanjut]||k.tindak_lanjut)+'</p><p>'+esc(k.catatan)+'</p>'+(k.catatan_penyelesaian?'<p class="qc-return-note">Penyelesaian: '+esc(k.catatan_penyelesaian)+'</p>':'')+'<div class="qc-photo-list">'+(k.foto||[]).map(f=>'<button type="button" class="qc-photo" data-path="'+esc(f.storage_path)+'">'+esc(f.nama_file)+'</button>').join('')+'</div>'+(canUpdate?'<div class="qc-actions">'+(k.status==='menunggu_vendor'?'<button type="button" class="button secondary" data-issue-action="dalam_proses" data-id="'+esc(k.id)+'">Tandai dalam proses</button>':'')+(canFinish?'<button type="button" class="button primary" data-issue-action="selesai" data-release="'+(releasesBudget(k.tindak_lanjut)?'1':'')+'" data-id="'+esc(k.id)+'">Tandai selesai</button>':'<span class="pr-muted">Menunggu diselesaikan Approver.</span>')+'</div>':'')+'</div>';}).join('')+'</div></div>':'<p class="pr-muted qc-no-history">Belum ada catatan ketidaksesuaian.</p>';
+    const issueHtml=issues.length?'<div class="qc-history"><strong>Ketidaksesuaian & tindak lanjut ('+issues.length+')</strong><div class="qc-receipts">'+issues.map(k=>{const [sl,sc]=ISSUE_QC_STATUS[k.status]||['Status tidak dikenal',''];const canUpdate=(canRecord||canReview)&&k.status!=='selesai';const canFinish=canUpdate&&(canReview||!releasesBudget(k.tindak_lanjut));return '<div class="qc-receipt"><div class="qc-receipt-top"><div><strong>'+Number(k.qty_bermasalah).toLocaleString('id-ID',{maximumFractionDigits:4})+' '+esc(item.satuan)+' · '+esc(ISSUE_TYPE[k.jenis]||k.jenis)+'</strong><small>'+esc(k.dicatat_oleh||'-')+' · '+dateLabelQc(k.dibuat_pada)+'</small></div><span class="tag '+sc+'">'+sl+'</span></div><p><b>Tindak lanjut:</b> '+esc(ISSUE_ACTION[k.tindak_lanjut]||k.tindak_lanjut)+'</p><p>'+esc(k.catatan)+'</p>'+(k.catatan_penyelesaian?'<p class="qc-return-note">Penyelesaian: '+esc(k.catatan_penyelesaian)+'</p>':'')+'<div class="qc-photo-list">'+(k.foto||[]).map(f=>photoButton(f)).join('')+'</div>'+(canUpdate?'<div class="qc-actions">'+(k.status==='menunggu_vendor'?'<button type="button" class="button secondary" data-issue-action="dalam_proses" data-id="'+esc(k.id)+'">Tandai dalam proses</button>':'')+(canFinish?'<button type="button" class="button primary" data-issue-action="selesai" data-release="'+(releasesBudget(k.tindak_lanjut)?'1':'')+'" data-id="'+esc(k.id)+'">Tandai selesai</button>':'<span class="pr-muted">Menunggu diselesaikan Approver.</span>')+'</div>':'')+'</div>';}).join('')+'</div></div>':'<p class="pr-muted qc-no-history">Belum ada catatan ketidaksesuaian.</p>';
     return '<div class="qc-detail-meta"><span>Harga aktual: '+moneyQc(item.harga_aktual)+' / '+esc(item.satuan)+'</span><span>Menjadi Aktual: '+moneyQc(item.nilai_aktual_diterapkan)+'</span>'+(Number(item.nilai_dilepas)>0?'<span>Kembali ke sisa budget: '+moneyQc(item.nilai_dilepas)+'</span>':'')+'</div>'+form+issueForm+history+issueHtml;
   }
 
@@ -81,7 +85,7 @@ export function bindQc(state) {
 
   async function refresh(silent = false) {
     if (!silent) { listState.hidden=false; listState.textContent='Memuat daftar QC...'; }
-    try { items=await state.bridge.callRpc(RBC_RPC.DAFTAR_QC,{p_proyek_id:state.activeProjectId})||[]; render(); if(detailDialog.open&&activeItemId){const current=items.find(x=>x.pemesanan_item_id===activeItemId);const content=detailDialog.querySelector('.detail-body');if(current&&content)content.innerHTML=detailHtml(current);} }
+    try { items=await state.bridge.callRpc(RBC_RPC.DAFTAR_QC,{p_proyek_id:state.activeProjectId})||[]; render(); if(detailDialog.open&&activeItemId){const current=items.find(x=>x.pemesanan_item_id===activeItemId);const content=detailDialog.querySelector('.detail-body');if(current&&content){content.innerHTML=detailHtml(current);proofPanel.sync();}} }
     catch(error){ list.innerHTML=''; listState.hidden=false; listState.textContent=error?.message||'Daftar QC gagal dimuat.'; }
   }
 
@@ -110,7 +114,7 @@ export function bindQc(state) {
     const item=items[Number(opener.dataset.qcDetail)];
     if(!item)return;
     activeItemId=item.pemesanan_item_id;
-    detailDialog.innerHTML='<div class="detail-shell"><header class="detail-head"><div><div class="eyebrow">Detail penerimaan</div><h2>'+esc(item.nama_item)+'</h2><p>'+esc(item.nomor_pengajuan||'Pemesanan')+' · '+esc(item.kategori_nama)+'</p></div><button type="button" class="button secondary" data-qc-close>Tutup</button></header><div class="detail-body">'+detailHtml(item)+'</div></div>';
+    detailDialog.innerHTML='<div class="detail-shell"><header class="detail-head"><div><div class="eyebrow">Detail penerimaan</div><h2>'+esc(item.nama_item)+'</h2><p>'+esc(item.nomor_pengajuan||'Pemesanan')+' · '+esc(item.kategori_nama)+'</p></div><button type="button" class="button secondary" data-qc-close>Tutup</button></header><div class="order-detail-workspace"><div class="detail-body order-detail-content-pane">'+detailHtml(item)+'</div>'+proofPanelHtml()+'</div></div>';
     detailDialog.showModal();
   });
   detailDialog.addEventListener('submit',async event=>{
@@ -149,7 +153,7 @@ export function bindQc(state) {
       return;
     }
     const photo=event.target.closest('.qc-photo');
-    if(photo){try{const url=await state.bridge.createSignedStorageUrl(photo.dataset.path,300);window.open(url,'_blank','noopener');}catch(error){showNotice(error?.message||'Foto tidak dapat dibuka.');}}
+    if(photo)proofPanel.open(photo);
   });
   $('qcRefresh')?.addEventListener('click',refresh);
   refresh();
