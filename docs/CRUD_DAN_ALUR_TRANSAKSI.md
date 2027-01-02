@@ -70,6 +70,8 @@ Kotak centang muncul untuk Pemohon di pengajuannya sendiri, dan untuk Admin di s
 | Transaksi dummy atau salah total, di status apa pun | **Hapus transaksi** di QC atau Pemesanan (Admin) | Seluruh rantai dibatalkan sekaligus |
 | Pengajuan ditolak atau dibatalkan masih memenuhi daftar | Centang di Pengajuan, lalu **Hapus** (Pemohon pembuatnya atau Admin) | Hilang dari daftar. Budget tidak berubah. Datanya tetap ada di database, jadi import ulang budget tetap terkunci |
 
+Jika Pemesanan dihapus, Pengajuannya ikut **Dibatalkan**, karena satu Pengajuan hanya menghasilkan satu Pemesanan. Kalau barangnya masih dibutuhkan, pakai **Ajukan ulang**. Detail Pengajuan menampilkan apa yang terjadi, fasenya, waktu, pelaku, dan alasannya.
+
 **Hapus transaksi** bekerja sebagai berikut:
 
 1. Admin melihat dampaknya: item, QC, pembayaran, dan nilai yang kembali ke budget.
@@ -119,7 +121,8 @@ Status diperiksa di database live pada 2 Januari 2027.
 | `20261231130000_allow_delete_service_items.sql` | Hapus item Upah dan Subkon PM | Sudah berjalan |
 | `20261231150000_fix_order_money_rules.sql` | Pembulatan harga, syarat tutup, kunci pembayaran, retur dan potong tagihan, peran QC, dan Hapus transaksi | Sudah berjalan |
 | `20261231160000_budget_import_and_revision.sql` | Import dan revisi budget. Transfer tanpa persetujuan ditutup | Sudah berjalan |
-| `20261231170000_project_status.sql` | Aktifkan atau nonaktifkan proyek | **Belum dijalankan** |
-| `20261231180000_delete_closed_requests.sql` | Hapus Pengajuan ditolak atau dibatalkan dari daftar | **Belum dijalankan** |
+| `20261231170000_project_status.sql` | Aktifkan atau nonaktifkan proyek | Sudah berjalan |
+| `20261231180000_delete_closed_requests.sql` | Hapus Pengajuan ditolak atau dibatalkan dari daftar | Sudah berjalan |
+| `20261231190000_request_closing_details.sql` | Waktu, pelaku, dan fase saat Pengajuan ditolak atau dibatalkan | Sudah berjalan |
 
-Sebelum dua file terakhir dijalankan, tombol **Hapus** di Pengajuan dan tombol status proyek belum berfungsi. Perbarui kolom Status setiap kali ada file yang dijalankan.
+Perbarui kolom Status setiap kali ada file yang dijalankan.

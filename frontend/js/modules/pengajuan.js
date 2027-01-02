@@ -73,6 +73,28 @@ export function reuseItems(oldItems, master) {
   return { items, skipped };
 }
 const REQUEST_STATUS = { menunggu: 'Menunggu', disetujui: 'Disetujui', ditolak: 'Ditolak', dibatalkan: 'Dibatalkan' };
+const CLOSING_PHASE = {
+  menunggu: 'Pengajuan, saat masih Menunggu persetujuan',
+  open: 'Pemesanan, saat masih Open',
+  need_review: 'Pemesanan, saat Need Review',
+  closed: 'Pemesanan sudah Closed, belum ada catatan QC',
+  qc: 'QC, setelah ada catatan penerimaan atau ketidaksesuaian'
+};
+const CLOSING_ACTION = {
+  ditolak: 'Pengajuan ditolak', dibatalkan: 'Pengajuan dibatalkan langsung',
+  pesanan_dihapus: 'Pemesanan dihapus, jadi pengajuannya ikut dibatalkan',
+  transaksi_dihapus: 'Seluruh transaksi dihapus oleh Admin, jadi pengajuannya ikut dibatalkan'
+};
+/** Keterangan lengkap kenapa pengajuan berakhir: kejadian, fase, waktu, pelaku, dan alasan. */
+export function closingNote(request) {
+  const end = request.penutupan;
+  if (!end) return [];
+  const time = end.pada ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(end.pada)) : 'Tidak tercatat';
+  return [
+    ['Yang terjadi', CLOSING_ACTION[end.jenis] || end.jenis], ['Fase', CLOSING_PHASE[end.fase] || end.fase],
+    ['Waktu', time], ['Oleh', end.oleh || 'Tidak tercatat'], ['Alasan', String(end.alasan || '').trim() || 'Tidak diisi']
+  ];
+}
 /** Aksi yang masuk akal untuk pengajuan yang dicentang. Aksi hanya muncul jika berlaku untuk semuanya. */
 export function selectionSummary(rows) {
   const closed = rows.filter((r) => ['ditolak', 'dibatalkan'].includes(r.status));
@@ -607,6 +629,7 @@ export function bindPengajuan(state) {
   function renderRequestDetail(request) {
     const items = request.items || [];
     const statusLabel = { menunggu: 'Menunggu', disetujui: 'Disetujui', ditolak: 'Ditolak', dibatalkan: 'Dibatalkan' }[request.status] || request.status || '-';
+    const closing = closingNote(request);
     $('prDetailTitle').textContent = request.nomor || 'Detail Pengajuan';
     $('prDetailMeta').textContent = dateLabelPengajuan(request.dibuat_pada) + ' · ' + (request.nama_pemohon || request.email_pemohon || 'Pemohon tidak diketahui');
     $('prDetailContent').innerHTML = `
@@ -627,7 +650,7 @@ export function bindPengajuan(state) {
       </table></div>
       <div class="pr-detail-total"><span>Total pengajuan</span><strong>${moneyPengajuan(request.total)}</strong></div>
       <section class="pr-detail-note"><h3>Catatan pengajuan</h3><p>${esc(request.catatan || request.catatan_pengajuan || 'Tidak ada catatan.')}</p></section>
-      ${request.alasan_pembatalan ? `<section class="pr-detail-note"><h3>Catatan pembatalan</h3><p>${esc(request.alasan_pembatalan)}</p></section>` : request.catatan_keputusan || request.alasan_penolakan ? `<section class="pr-detail-note"><h3>Catatan keputusan</h3><p>${esc(request.catatan_keputusan || request.alasan_penolakan)}</p></section>` : ''}
+      ${closing.length ? `<section class="pr-detail-note"><h3>${request.status === 'ditolak' ? 'Catatan penolakan' : 'Catatan pembatalan'}</h3><dl class="pr-closing">${closing.map(([label, value]) => `<dt>${esc(label)}</dt><dd>${esc(value)}</dd>`).join('')}</dl></section>` : request.alasan_pembatalan ? `<section class="pr-detail-note"><h3>Catatan pembatalan</h3><p>${esc(request.alasan_pembatalan)}</p></section>` : request.catatan_keputusan || request.alasan_penolakan ? `<section class="pr-detail-note"><h3>Catatan keputusan</h3><p>${esc(request.catatan_keputusan || request.alasan_penolakan)}</p></section>` : ''}
     `;
     const own = request.pemohon_id === state.profile?.user_id;
     const canDecide = request.status === 'menunggu' && canApprove && (!own || role === 'admin');

@@ -208,3 +208,15 @@ test('aksi pilihan Pengajuan hanya muncul jika berlaku untuk semua yang dicentan
   assert.equal(mixed.deletable, 1);
   assert.equal(mixed.message, 'Statusnya berbeda: 1 Menunggu, 1 Disetujui, 1 Ditolak.');
 });
+
+test('catatan pembatalan menyebut kejadian, fase, waktu, pelaku, dan alasan', async () => {
+  const { closingNote } = await import('../frontend/js/modules/pengajuan.js');
+  const note = Object.fromEntries(closingNote({ penutupan: { jenis: 'pesanan_dihapus', fase: 'open', pada: '2026-12-31T07:15:00Z', oleh: 'Budi', alasan: 'salah vendor' } }));
+  assert.match(note['Yang terjadi'], /Pemesanan dihapus/);
+  assert.match(note.Fase, /Open/);
+  assert.match(note.Waktu, /2026/);
+  assert.equal(note.Oleh, 'Budi');
+  assert.equal(note.Alasan, 'salah vendor');
+  assert.equal(closingNote({ penutupan: { jenis: 'dibatalkan', fase: 'menunggu', alasan: ' ' } }).at(-1)[1], 'Tidak diisi');
+  assert.deepEqual(closingNote({ alasan_pembatalan: 'data lama' }), []);
+});
