@@ -38,6 +38,14 @@ function amountCells(values) {
   `;
 }
 
+/** Baris total tabel. Saat mencari, yang dijumlahkan hanya kategori yang cocok. */
+export function budgetTotalRow(items, searching = false) {
+  const sum = total(items);
+  return `<tr class="budget-row-total"><td><strong>${searching ? 'Total hasil pencarian' : 'Total'}</strong> <small>${items.length.toLocaleString('id-ID')} kategori</small></td>
+    <td>${moneyBudgeting(sum.budget)}</td><td>${moneyBudgeting(sum.aktual)}</td><td>${moneyBudgeting(sum.komitmen)}</td>
+    <td class="${sum.sisa < 0 ? 'budget-negative' : ''}"><strong>${moneyBudgeting(sum.sisa)}</strong></td></tr>`;
+}
+
 export function renderBudgeting(state) {
   const project = (state.profile?.proyek || []).find((p) => p.id === state.activeProjectId);
   const role = state.profile?.is_admin ? 'admin' : state.activeRole;
@@ -219,6 +227,7 @@ export function bindBudgeting(state) {
         <table class="project-table budget-table budget-hierarchy-table">
           <thead><tr><th>Kategori anggaran</th><th>Budget</th><th>Aktual</th><th>Komitmen</th><th>Sisa</th></tr></thead>
           <tbody>${tableRows}</tbody>
+          <tfoot>${budgetTotalRow(filtered, Boolean(query))}</tfoot>
         </table>
       </div>`;
 

@@ -2499,6 +2499,8 @@ h1 {
 .budget-import-actions { display:flex; justify-content:flex-end; padding:12px 22px; border-top:1px solid var(--line); }
 .budget-import-locked { margin:0 0 14px; padding:10px 14px; border-radius:8px; background:#fff2d5; color:#8c5b0d; font-size:12px; }
 .budget-import-total td { font-weight:600; }
+.budget-hierarchy-table tfoot td { border-top:2px solid var(--ink); background:#e4efe7; font-weight:700; }
+.budget-hierarchy-table tfoot small { color:var(--muted); font-weight:400; }
 .budget-compare-total { display:flex; flex-wrap:wrap; gap:8px 22px; margin:10px 0; font-size:13px; color:var(--muted); }
 .budget-compare-total strong { color:var(--ink, #1f2a24); }
 .budget-compare td small { display:block; }

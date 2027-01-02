@@ -69,3 +69,11 @@ test('Import ulang: kategori terpakai yang hilang atau kurang ditandai bentrok',
   assert.ok(html.includes('&lt;b&gt;x&lt;/b&gt;') && html.includes('1 kategori tetap sama') && html.includes('tidak ada di budget baru'));
   assert.match(revisionText({ jenis: 'import', nilai_lama: 0, nilai_baru: 50, sumber: 'rap.xlsx' }).detail, /rap\.xlsx/);
 });
+
+test('Budgeting: baris total menjumlahkan semua kategori yang tampil', async () => {
+  const { budgetTotalRow } = await import('../frontend/js/modules/budgeting.js');
+  const items = [{ nilai_budget: '1000', nilai_aktual: '100', nilai_komitmen: '200' }, { nilai_budget: '500.5', nilai_aktual: 0, nilai_komitmen: '900', sisa: '-399.5' }];
+  const cells = html => [...html.matchAll(/<td[^>]*>(.*?)<\/td>/gs)].map(m => m[1].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim());
+  assert.deepEqual(cells(budgetTotalRow(items)), ['Total 2 kategori', 'Rp 1.501', 'Rp 100', 'Rp 1.100', 'Rp 301']);
+  assert.match(budgetTotalRow([items[1]], true), /Total hasil pencarian[\s\S]*budget-negative/);
+});
