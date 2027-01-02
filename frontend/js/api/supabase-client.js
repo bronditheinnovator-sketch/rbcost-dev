@@ -5,6 +5,7 @@
  * The internal application tables remain in the private rbcost schema.
  * Only a Supabase publishable key is accepted here; never use service_role.
  */
+import { readableAmounts } from '../shared.js';
 
 export function createSupabaseBridge(config = {}) {
   const supabaseUrl = String(config.supabaseUrl || '').trim();
@@ -84,7 +85,10 @@ export function createSupabaseBridge(config = {}) {
         throw new Error('Nama RPC tidak termasuk namespace RBCost yang diizinkan.');
       }
       const { data, error } = await getClient().rpc(fnName, params);
-      if (error) throw error;
+      if (error) {
+        error.message = readableAmounts(error.message);
+        throw error;
+      }
       return data;
     },
 

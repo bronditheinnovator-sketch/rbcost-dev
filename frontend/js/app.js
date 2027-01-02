@@ -1,4 +1,4 @@
-import { esc, showNotice, hasUnsavedDialogInput } from './shared.js';
+import { esc, showNotice, hasUnsavedDialogInput, bindMoneyInputs } from './shared.js';
 import { createSupabaseBridge } from './api/supabase-client.js';
 import { RBC_RPC } from './api/rbcost-rpc.js';
 import { renderPengajuan, bindPengajuan } from './modules/pengajuan.js';
@@ -281,6 +281,7 @@ function bindInterface() {
 
 async function initApp() {
   bindInterface();
+  bindMoneyInputs();
   renderShell();
 
   try {

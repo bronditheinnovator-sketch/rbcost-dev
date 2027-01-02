@@ -1,4 +1,4 @@
-import { esc, formatRupiah, showNotice } from '../shared.js';
+import { esc, exactAmount, formatRupiah, parseMoney, showNotice } from '../shared.js';
 import { RBC_RPC } from '../api/rbcost-rpc.js';
 import { matchLv1Key } from '../../../domain/item-matching-rules.js';
 import { BUDGET_TYPES } from '../../../domain/budget-import-rules.js';
@@ -68,7 +68,7 @@ function openRevisionForm(state, { projectId, categories, onDone }) {
     <label class="project-field" data-for="baru" data-levels><span>LV2</span><input name="lv2" list="revisionLv2" maxlength="200" autocomplete="off"></label>
     <label class="project-field" data-for="baru" data-levels><span>LV3</span><input name="lv3" list="revisionLv3" maxlength="200" autocomplete="off"></label>
     <datalist id="revisionLv2"></datalist><datalist id="revisionLv3"></datalist>
-    <label class="project-field"><span data-value-label>Nilai baru</span><input name="nilai" type="number" min="0" step="0.01" inputmode="decimal"></label>
+    <label class="project-field"><span data-value-label>Nilai baru</span><input name="nilai" type="text" inputmode="numeric" autocomplete="off" data-money placeholder="Contoh: 5.000.000"></label>
     <p class="project-form-help" data-hint></p>
     <label class="project-field"><span>Alasan (wajib 3–500 karakter)</span><textarea name="alasan" rows="2" maxlength="500"></textarea></label>
     <p class="pr-reject-error" role="alert" hidden></p>
@@ -81,7 +81,7 @@ function openRevisionForm(state, { projectId, categories, onDone }) {
   let paths = [];
   const category = () => categories.find(k => k.id === field.kategori.value);
   const update = () => {
-    const jenis = field.jenis.value, current = category(), amount = Number(field.nilai.value) || 0;
+    const jenis = field.jenis.value, current = category(), amount = parseMoney(field.nilai.value) || 0;
     dialog.querySelectorAll('[data-for]').forEach(el => { el.hidden = !el.dataset.for.split(' ').includes(jenis) || (el.hasAttribute('data-levels') && isSingleType(field.tipe.value)); });
     dialog.querySelector('[data-from-label]').textContent = jenis === 'pindah' ? 'Ambil dari' : 'Kategori';
     dialog.querySelector('[data-value-label]').textContent = { ubah: 'Nilai budget baru', pindah: 'Jumlah yang dipindahkan', baru: 'Budget kategori baru' }[jenis];
@@ -100,9 +100,13 @@ function openRevisionForm(state, { projectId, categories, onDone }) {
   dialog.addEventListener('close', () => dialog.remove());
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    const jenis = field.jenis.value, amount = Number(field.nilai.value), reason = field.alasan.value.trim();
+    const jenis = field.jenis.value, current = category(), reason = field.alasan.value.trim();
+    const typed = parseMoney(field.nilai.value);
+    const amount = jenis === 'baru' || !current ? typed : jenis === 'ubah'
+      ? exactAmount(typed, current.nilai_budget, spent(current))
+      : exactAmount(typed, Number(current.nilai_budget) - spent(current));
     const fail = message => { errorBox.textContent = message; errorBox.hidden = false; };
-    if (field.nilai.value === '' || !Number.isFinite(amount) || amount < 0) { fail('Isi nilai revisi dengan benar.'); return; }
+    if (!Number.isFinite(amount)) { fail('Isi nilai revisi dengan benar.'); return; }
     if (reason.length < 3) { fail('Alasan minimal 3 karakter.'); return; }
     submit.disabled = true; errorBox.hidden = true;
     try {

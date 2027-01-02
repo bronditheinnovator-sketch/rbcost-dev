@@ -1,4 +1,4 @@
-import { esc, formatRupiah, showNotice } from '../shared.js';
+import { esc, formatRupiah, showNotice, parseMoney, setMoney } from '../shared.js';
 import { RBC_RPC } from '../api/rbcost-rpc.js';
 import { validateRejectionReason } from '../../../domain/rejection-rules.js';
 
@@ -116,6 +116,8 @@ export function overBudgetCategories(categories, cart) {
   return categories.map((category) => ({ nama: category.nama, over: checkItemBudget(category, cart, 0, 0).inCart - Number(category.sisa) }))
     .filter((row) => row.over > 0.005);
 }
+/** Harga acuan tanpa sen. Dibulatkan ke bawah supaya totalnya tidak melewati budget yang dihitung dari harga asli. */
+const wholePrice = (value) => Math.max(1, Math.floor(Number(value) || 0));
 const moneyPengajuan = (value) => formatRupiah(Number(value) || 0);
 const dateLabelPengajuan = (value) => value ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(value)) : '-';
 
@@ -146,7 +148,7 @@ export function renderPengajuan(state) {
           <div class="project-field pr-span-2 pr-picker" id="prCategoryWrap"><label for="prCategorySearch">Kategori budget</label><input id="prCategorySearch" type="search" autocomplete="off" placeholder="Ketik nama kategori..." aria-controls="prCategoryResults"><select id="prCategory" hidden><option value=""></option></select><div id="prCategoryResults" class="pr-picker-results" hidden></div></div>
           <label class="project-field"><span>Jumlah</span><input id="prQty" type="number" min="0.0001" step="0.0001" value="1" required></label>
           <label class="project-field"><span>Satuan</span><input id="prUnit" maxlength="40" required placeholder="mis. sak, m², OH"></label>
-          <label class="project-field"><span>Harga satuan (Rp)</span><input id="prPrice" type="number" min="1" step="1" required></label>
+          <label class="project-field"><span>Harga satuan (Rp)</span><input id="prPrice" type="text" inputmode="numeric" autocomplete="off" data-money required placeholder="Contoh: 92.400"></label>
           <label class="project-field pr-span-2" id="prDescriptionWrap" hidden><span>Keterangan pekerjaan (wajib 3–300 karakter)</span><textarea id="prDescription" rows="2" maxlength="300" placeholder="Jelaskan lingkup pekerjaan secara spesifik"></textarea></label>
         </div>
         <p id="prCategoryInfo" class="project-form-help" aria-live="polite" hidden></p>
@@ -326,7 +328,7 @@ export function bindPengajuan(state) {
     setCategory(item.kategori_id);
     $('prQty').value = String(item.qty);
     $('prUnit').value = item.satuan;
-    $('prPrice').value = String(item.harga_satuan);
+    setMoney($('prPrice'), wholePrice(item.harga_satuan));
     $('prDescription').value = item.keterangan_pekerjaan || '';
     renderCart();
     updateItemCheck();
@@ -396,7 +398,7 @@ export function bindPengajuan(state) {
   function updateItemCheck() {
     const el = $('prItemCheck');
     const category = master.kategori.find((k) => k.id === categorySelect.value);
-    const qty = Number($('prQty').value), price = Number($('prPrice').value);
+    const qty = Number($('prQty').value), price = parseMoney($('prPrice').value);
     el.classList.remove('is-over');
     el.hidden = !category || !(qty > 0) || !(price > 0);
     if (el.hidden) return;
@@ -544,7 +546,7 @@ export function bindPengajuan(state) {
     const opt = productSelect.selectedOptions[0];
     if (opt?.dataset.unit) $('prUnit').value = opt.dataset.unit;
     // Item tanpa harga acuan tidak boleh mewarisi harga produk sebelumnya.
-    $('prPrice').value = Number(opt?.dataset.price) > 0 ? opt.dataset.price : '';
+    setMoney($('prPrice'), Number(opt?.dataset.price) > 0 ? wholePrice(opt.dataset.price) : '');
   });
 
   // Didaftarkan setelah pengisi satuan dan harga otomatis, supaya memakai nilai terbarunya.
@@ -556,7 +558,7 @@ export function bindPengajuan(state) {
     const product = master.produk.find((p) => p.id === productSelect.value);
     const category = master.kategori.find((k) => k.id === categorySelect.value);
     const qty = Number($('prQty').value);
-    const price = Number($('prPrice').value);
+    const price = parseMoney($('prPrice').value);
     const unit = $('prUnit').value.trim();
     const description = $('prDescription').value.trim();
     const service = isServiceType(typeSelect.value);

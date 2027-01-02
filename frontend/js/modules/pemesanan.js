@@ -1,4 +1,4 @@
-import { esc, formatRupiah, showNotice } from '../shared.js';
+import { esc, exactAmount, formatRupiah, parseMoney, setMoney, showNotice } from '../shared.js';
 import { RBC_RPC } from '../api/rbcost-rpc.js';
 import { openDeleteTransaction } from './hapus-transaksi.js';
 
@@ -49,7 +49,7 @@ export function renderPemesanan(state) {
     <dialog id="orderPriceEditDialog" class="order-proof-delete-dialog">
       <form id="orderPriceEditForm" class="order-proof-delete-content">
         <div class="order-proof-delete-heading"><div><h2>Ajukan perubahan subtotal</h2><p id="orderPriceEditItemName">Item Pemesanan</p></div></div>
-        <label class="project-field"><span>Subtotal aktual baru (Rp)</span><input id="orderPriceNewSubtotal" name="subtotal" type="number" min="0.01" step="0.01" required></label>
+        <label class="project-field"><span>Subtotal aktual baru (Rp)</span><input id="orderPriceNewSubtotal" name="subtotal" type="text" inputmode="numeric" autocomplete="off" data-money required></label>
         <label class="project-field"><span>Alasan perubahan</span><textarea id="orderPriceReason" name="alasan" rows="3" minlength="3" maxlength="500" required placeholder="Contoh: Harga final vendor setelah negosiasi."></textarea></label>
         <div class="order-proof-delete-actions"><button type="button" class="button secondary" id="orderPriceEditCancel">Batal</button><button type="submit" class="button">Ajukan untuk Persetujuan</button></div>
       </form>
@@ -251,7 +251,7 @@ export function bindPemesanan(state) {
         <section class="order-action-section">
           <h3>Tambah transaksi pembayaran</h3>
           <form id="orderPaymentForm" class="order-payment-form">
-            <label class="project-field"><span>Nominal pembayaran (Rp)</span><input name="jumlah" type="number" min="0.01" max="${remaining}" step="0.01" required placeholder="Contoh: 500000"></label>
+            <label class="project-field"><span>Nominal pembayaran (Rp)</span><input name="jumlah" type="text" inputmode="numeric" autocomplete="off" data-money data-remaining="${remaining}" required placeholder="Contoh: 500.000"></label>
             <label class="project-field"><span>Catatan (opsional)</span><input name="catatan" maxlength="500" placeholder="Keterangan pembayaran"></label>
             <button class="button" type="submit" ${remaining <= 0 ? 'disabled' : ''}>Simpan Pembayaran</button>
           </form>
@@ -380,7 +380,8 @@ export function bindPemesanan(state) {
     if (edit) {
       priceEditItemId = edit.dataset.itemId;
       $('orderPriceEditItemName').textContent = edit.dataset.itemName || 'Item Pemesanan';
-      $('orderPriceNewSubtotal').value = edit.dataset.subtotal || '';
+      setMoney($('orderPriceNewSubtotal'), edit.dataset.subtotal || '');
+      $('orderPriceNewSubtotal').dataset.original = edit.dataset.subtotal || '';
       $('orderPriceReason').value = '';
       $('orderPriceEditDialog').showModal();
       return;
@@ -401,9 +402,11 @@ export function bindPemesanan(state) {
   $('orderPriceEditCancel')?.addEventListener('click', () => $('orderPriceEditDialog').close());
   $('orderPriceEditForm')?.addEventListener('submit', async (event) => {
     event.preventDefault(); const form = event.currentTarget; const submit = form.querySelector('button[type="submit"]'); const values = new FormData(form);
+    const subtotal = parseMoney(values.get('subtotal'));
+    if (!(subtotal > 0)) { showNotice('Isi subtotal baru lebih dari Rp 0.'); return; }
     submit.disabled = true; submit.textContent = 'Mengirim...';
     try {
-      await state.bridge.callRpc(RBC_RPC.AJUKAN_PERUBAHAN_HARGA, { p_pemesanan_item_id: priceEditItemId, p_subtotal_baru: Number(values.get('subtotal')), p_alasan: String(values.get('alasan') || '') });
+      await state.bridge.callRpc(RBC_RPC.AJUKAN_PERUBAHAN_HARGA, { p_pemesanan_item_id: priceEditItemId, p_subtotal_baru: exactAmount(subtotal, $('orderPriceNewSubtotal').dataset.original), p_alasan: String(values.get('alasan') || '') });
       $('orderPriceEditDialog').close(); showNotice('Perubahan subtotal dikirim untuk persetujuan Approver.'); await openDetail(activeOrderId); await refresh();
     } catch (error) { showNotice(error?.message || 'Pengajuan perubahan harga gagal.'); }
     finally { submit.disabled = false; submit.textContent = 'Ajukan untuk Persetujuan'; }
@@ -414,12 +417,16 @@ export function bindPemesanan(state) {
       event.preventDefault();
       const submit = form.querySelector('button[type="submit"]');
       const values = new FormData(form);
+      const left = Number(form.elements.jumlah.dataset.remaining);
+      const amount = exactAmount(parseMoney(values.get('jumlah')), left);
+      if (!(amount > 0)) { showNotice('Isi nominal pembayaran lebih dari Rp 0.'); return; }
+      if (amount > left) { showNotice(`Nominal ${moneyPemesanan(amount)} melebihi sisa tagihan ${moneyPemesanan(left)}. Periksa lagi jumlah nolnya.`); return; }
       submit.disabled = true;
       submit.textContent = 'Menyimpan...';
       try {
         await state.bridge.callRpc(RBC_RPC.TAMBAH_PEMBAYARAN, {
           p_pemesanan_id: activeOrderId,
-          p_jumlah: Number(values.get('jumlah')),
+          p_jumlah: amount,
           p_catatan: String(values.get('catatan') || ''),
           p_operation_id: crypto.randomUUID()
         });

@@ -220,3 +220,19 @@ test('catatan pembatalan menyebut kejadian, fase, waktu, pelaku, dan alasan', as
   assert.equal(closingNote({ penutupan: { jenis: 'dibatalkan', fase: 'menunggu', alasan: ' ' } }).at(-1)[1], 'Tidak diisi');
   assert.deepEqual(closingNote({ alasan_pembatalan: 'data lama' }), []);
 });
+
+test('kolom uang memakai kelompok 3 digit tanpa sen', async () => {
+  const { formatMoneyText, parseMoney, setMoney, exactAmount, readableAmounts } = await import('../frontend/js/shared.js');
+  assert.equal(formatMoneyText('5000000'), '5.000.000');
+  assert.equal(formatMoneyText('5.00'), '500');
+  assert.equal(formatMoneyText('0005'), '5');
+  assert.equal(formatMoneyText('5.000,50'), '5.000,');
+  assert.equal(parseMoney('5.000,50'), 5000);
+  assert.ok(Number.isNaN(parseMoney('')));
+  for (const pasted of ['Rp 5.000.000,00', '5,000,000.00', '5000000.5', '5.000.000']) assert.equal(formatMoneyText(pasted, true), '5.000.000', pasted);
+  const input = {}; setMoney(input, '8112.83'); assert.equal(input.value, '8.113'); setMoney(input, ''); assert.equal(input.value, '');
+  assert.equal(exactAmount(30863, 30862.5), 30862.5);
+  assert.equal(exactAmount(30000, 30862.5), 30000);
+  assert.equal(readableAmounts('sisa (Rp 1680000.00), diajukan Rp 1890000.'), 'sisa (Rp 1.680.000), diajukan Rp 1.890.000.');
+  assert.equal(readableAmounts('sisa Rp 1.680.000'), 'sisa Rp 1.680.000');
+});
