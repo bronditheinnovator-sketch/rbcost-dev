@@ -30,13 +30,23 @@ export function singleLevelCategory(categories, lv1) {
   return group.length === 1 && isServiceType(group[0].jenis_item) ? group[0] : null;
 }
 
-function amountCells(values) {
-  return `
-    <span>${moneyBudgeting(values.budget)}</span>
-    <span>${moneyBudgeting(values.aktual)}</span>
-    <span>${moneyBudgeting(values.komitmen)}</span>
-    <strong class="${values.sisa < 0 ? 'budget-negative' : ''}">${moneyBudgeting(values.sisa)}</strong>
-  `;
+/** Angka di tabel tanpa "Rp" berulang; nol cukup tanda hubung supaya yang terisi lebih mudah dicari. */
+function tableAmount(value) {
+  const rounded = Math.round(value);
+  if (!rounded) return '<span class="budget-zero">–</span>';
+  return `${rounded < 0 ? '−' : ''}${Math.abs(rounded).toLocaleString('id-ID')}`;
+}
+
+/** Satu baris tabel. Kelompok dibuka atau ditutup, kategori membuka rinciannya. */
+export function budgetRowHtml({ level, name, items, note = '', categoryId = '', groupKey = '', open = false }) {
+  const sum = total(items);
+  // Kategori yang minus tetap terlihat walaupun kelompoknya sedang tertutup.
+  const over = groupKey && !open ? items.filter((item) => total([item]).sisa < 0).length : 0;
+  const action = categoryId ? `data-budget-detail="${esc(categoryId)}" title="Lihat transaksi dan rincian"` : `data-budget-toggle="${esc(groupKey)}"`;
+  return `<tr class="budget-row budget-row-lv${level}" ${action}>
+    <td><button type="button" class="budget-row-name"${categoryId ? '' : ` aria-expanded="${open}"`}>${esc(name)}</button>${note ? `<small>${esc(note)}</small>` : ''}${over ? `<small class="budget-negative">${over.toLocaleString('id-ID')} melebihi budget</small>` : ''}</td>
+    <td>${tableAmount(sum.budget)}</td><td>${tableAmount(sum.aktual)}</td><td>${tableAmount(sum.komitmen)}</td>
+    <td class="budget-left${sum.sisa < 0 ? ' budget-negative' : ''}">${tableAmount(sum.sisa)}</td></tr>`;
 }
 
 /** Baris total tabel. Saat mencari, yang dijumlahkan hanya kategori yang cocok. */
@@ -53,7 +63,7 @@ export function renderBudgeting(state) {
   return `
     <div class="eyebrow">Anggaran proyek · Tahap 4</div>
     <h1>Budgeting <span class="tag">Monitoring Anggaran</span></h1>
-    <p class="sub">Seluruh kategori ditampilkan dalam satu tabel. Baris LV1 dan LV2 menunjukkan total anggaran dari kategori di bawahnya.</p>
+    <p class="sub">Sisa = Budget − Aktual − Komitmen. Baris kelompok menunjukkan total kategori di dalamnya.</p>
     <div class="budget-toolbar">
       <div><strong>${esc(project?.kode || '')} — ${esc(project?.nama || '')}</strong><span class="pr-muted">Peran aktif: ${esc(role || '-')}</span></div>
       <div class="budget-panel-actions">
@@ -104,12 +114,12 @@ export function renderBudgeting(state) {
     <section class="box budget-revisions" id="budgetRevisions" hidden></section>
     <section class="box budget-panel">
       <div class="budget-panel-head">
-        <div><h2>Rincian Anggaran</h2><p class="project-form-help">Indentasi dan tanda panah menunjukkan hubungan parent–subkategori.</p></div>
+        <div><h2>Rincian Anggaran</h2><p class="project-form-help">Angka dalam rupiah. Klik kategori untuk melihat transaksinya.</p></div>
         <div class="budget-panel-actions">
-          <button class="button secondary" id="budgetExpandAll" type="button">Expand all</button>
-          <button class="button secondary" id="budgetCollapseAll" type="button">Collapse all</button>
+          <button class="button secondary" id="budgetExpandAll" type="button">Buka semua</button>
+          <button class="button secondary" id="budgetCollapseAll" type="button">Tutup semua</button>
         </div>
-        <label class="project-field budget-search"><span>Cari kategori</span><input id="budgetSearch" type="search" placeholder="Cari LV1, LV2, atau LV3..."></label>
+        <label class="project-field budget-search"><span>Cari kategori</span><input id="budgetSearch" type="search" placeholder="Cari nama kategori..."></label>
       </div>
       <div id="budgetState" class="project-empty">Memuat data anggaran...</div>
       <div id="budgetTree" class="budget-tree" hidden></div>
@@ -135,8 +145,8 @@ export function bindBudgeting(state) {
   const orderContent = $('budgetOrderDetailContent');
   let currentOrderProofs = [];
   let categories = [], loaded = false, hasDraft = false;
-  render.collapsedLv1 = new Set();
-  render.collapsedLv2 = new Set();
+  const groupOpen = new Map(), searchOpen = new Map();
+  let groupKeys = [];
 
   function render() {
     const query = ($('budgetSearch')?.value || '').trim().toLocaleLowerCase('id');
@@ -171,56 +181,22 @@ export function bindBudgeting(state) {
       lv2Map.get(lv2).push(item);
     }
 
-    const collapsedLv1 = render.collapsedLv1 || new Set();
-    const collapsedLv2 = render.collapsedLv2 || new Set();
-    let lv1Index = 0;
+    // Hasil pencarian selalu terbuka; di luar itu subkelompok tertutup dulu supaya tabelnya ringkas.
+    const isOpen = (key, fallback) => (query ? searchOpen : groupOpen).get(key) ?? (query ? true : fallback);
+    groupKeys = [];
     const tableRows = [...lv1Map.entries()].map(([lv1, lv2Map]) => {
-      const currentLv1 = lv1Index++;
       const lv1Items = [...lv2Map.values()].flat();
-      const lv1Total = total(lv1Items);
       const single = singleLevelCategory(categories, lv1);
-      if (single) {
-        return `<tr class="budget-row-lv1">
-          <td><button class="budget-lv3-open budget-single-open" type="button" data-budget-detail="${esc(single.id)}" title="Lihat rincian transaksi">${esc(singleLevelLabel(single.jenis_item))}</button><span class="budget-level-tag">LV1</span></td>
-          <td>${moneyBudgeting(lv1Total.budget)}</td><td>${moneyBudgeting(lv1Total.aktual)}</td><td>${moneyBudgeting(lv1Total.komitmen)}</td>
-          <td class="${lv1Total.sisa < 0 ? 'budget-negative' : ''}"><strong>${moneyBudgeting(lv1Total.sisa)}</strong></td>
-        </tr>`;
-      }
-      const lv1Closed = collapsedLv1.has(String(currentLv1));
-      const lv1Row = `<tr class="budget-row-lv1">
-        <td><button class="budget-toggle" type="button" data-budget-toggle="lv1" data-budget-key="${currentLv1}" aria-expanded="${!lv1Closed}" aria-label="${lv1Closed ? 'Buka' : 'Tutup'} ${esc(lv1)}"><span aria-hidden="true">${lv1Closed ? '▸' : '▾'}</span></button><strong>${esc(lv1)}</strong><span class="budget-level-tag">LV1</span></td>
-        <td>${moneyBudgeting(lv1Total.budget)}</td><td>${moneyBudgeting(lv1Total.aktual)}</td><td>${moneyBudgeting(lv1Total.komitmen)}</td>
-        <td class="${lv1Total.sisa < 0 ? 'budget-negative' : ''}"><strong>${moneyBudgeting(lv1Total.sisa)}</strong></td>
-      </tr>`;
-      let lv2Index = 0;
+      if (single) return budgetRowHtml({ level: 1, name: singleLevelLabel(single.jenis_item), items: lv1Items, categoryId: single.id });
+      const lv1Open = isOpen(lv1, true);
+      groupKeys.push(lv1);
       const lv2Rows = [...lv2Map.entries()].map(([lv2, items]) => {
-        const currentLv2 = lv2Index++;
-        const lv2Key = `${currentLv1}:${currentLv2}`;
-        const lv2Closed = collapsedLv2.has(lv2Key);
-        const lv2Total = total(items);
-        const parentRow = `<tr class="budget-row-lv2" data-budget-parent-lv1="${currentLv1}" ${lv1Closed ? 'hidden' : ''}>
-          <td><span class="budget-tree-branch" aria-hidden="true">↳</span><button class="budget-toggle budget-toggle-lv2" type="button" data-budget-toggle="lv2" data-budget-key="${lv2Key}" aria-expanded="${!lv2Closed}" aria-label="${lv2Closed ? 'Buka' : 'Tutup'} ${esc(lv2)}"><span aria-hidden="true">${lv2Closed ? '▸' : '▾'}</span></button><strong>${esc(lv2)}</strong><span class="budget-level-tag">LV2</span></td>
-          <td>${moneyBudgeting(lv2Total.budget)}</td><td>${moneyBudgeting(lv2Total.aktual)}</td><td>${moneyBudgeting(lv2Total.komitmen)}</td>
-          <td class="${lv2Total.sisa < 0 ? 'budget-negative' : ''}"><strong>${moneyBudgeting(lv2Total.sisa)}</strong></td>
-        </tr>`;
-        const leafRows = items.map((item) => {
-          const values = {
-            budget: amount(item, 'nilai_budget'),
-            aktual: amount(item, 'nilai_aktual'),
-            komitmen: amount(item, 'nilai_komitmen'),
-            sisa: item.sisa == null
-              ? amount(item, 'nilai_budget') - amount(item, 'nilai_aktual') - amount(item, 'nilai_komitmen')
-              : amount(item, 'sisa')
-          };
-          return `<tr class="budget-row-lv3" data-budget-parent-lv1="${currentLv1}" data-budget-parent-lv2="${lv2Key}" ${lv1Closed || lv2Closed ? 'hidden' : ''}>
-            <td><span class="budget-tree-branch" aria-hidden="true">↳</span><button class="budget-lv3-open" type="button" data-budget-detail="${esc(item.id)}" title="Lihat rincian item dan transaksi">${esc(item.nama || 'Kategori tanpa nama')}</button><span class="budget-level-tag">LV3</span>${item.kode_akun ? `<small>Kode: ${esc(item.kode_akun)}</small>` : ''}</td>
-            <td>${moneyBudgeting(values.budget)}</td><td>${moneyBudgeting(values.aktual)}</td><td>${moneyBudgeting(values.komitmen)}</td>
-            <td class="${values.sisa < 0 ? 'budget-negative' : ''}"><strong>${moneyBudgeting(values.sisa)}</strong></td>
-          </tr>`;
-        }).join('');
-        return parentRow + leafRows;
+        const key = lv1 + '¦' + lv2, lv2Open = isOpen(key, false);
+        groupKeys.push(key);
+        return budgetRowHtml({ level: 2, name: lv2, items, note: `${items.length.toLocaleString('id-ID')} kategori`, groupKey: key, open: lv2Open })
+          + (lv2Open ? items.map((item) => budgetRowHtml({ level: 3, name: item.nama || 'Kategori tanpa nama', items: [item], note: item.kode_akun ? 'Kode: ' + item.kode_akun : '', categoryId: item.id })).join('') : '');
       }).join('');
-      return lv1Row + lv2Rows;
+      return budgetRowHtml({ level: 1, name: lv1, items: lv1Items, groupKey: lv1, open: lv1Open }) + (lv1Open ? lv2Rows : '');
     }).join('');
 
     treeEl.innerHTML = `
@@ -278,21 +254,14 @@ export function bindBudgeting(state) {
       projectId, projectLabel: [project?.kode, project?.nama].filter(Boolean).join(' — '), role, categories, onDone: () => refreshAll(true)
     });
   });
-  $('budgetSearch')?.addEventListener('input', render);
-  $('budgetExpandAll')?.addEventListener('click', () => {
-    render.collapsedLv1.clear();
-    render.collapsedLv2.clear();
+  const isSearching = () => Boolean($('budgetSearch')?.value.trim());
+  const setAllGroups = (open) => {
+    groupKeys.forEach((key) => (isSearching() ? searchOpen : groupOpen).set(key, open));
     render();
-  });
-  $('budgetCollapseAll')?.addEventListener('click', () => {
-    treeEl.querySelectorAll('[data-budget-toggle="lv1"]').forEach((button) => {
-      render.collapsedLv1.add(button.dataset.budgetKey);
-    });
-    treeEl.querySelectorAll('[data-budget-toggle="lv2"]').forEach((button) => {
-      render.collapsedLv2.add(button.dataset.budgetKey);
-    });
-    render();
-  });
+  };
+  $('budgetSearch')?.addEventListener('input', () => { searchOpen.clear(); render(); });
+  $('budgetExpandAll')?.addEventListener('click', () => setAllGroups(true));
+  $('budgetCollapseAll')?.addEventListener('click', () => setAllGroups(false));
   let activeCategoryId = null;
   async function openCategoryDetail(categoryId) {
     activeCategoryId = categoryId;
@@ -500,12 +469,11 @@ export function bindBudgeting(state) {
     }
     const toggle = event.target.closest('[data-budget-toggle]');
     if (!toggle) return;
-    const level = toggle.dataset.budgetToggle;
-    const key = toggle.dataset.budgetKey;
-    const set = level === 'lv1' ? render.collapsedLv1 : render.collapsedLv2;
-    if (set.has(key)) set.delete(key);
-    else set.add(key);
+    const key = toggle.dataset.budgetToggle, focused = toggle.contains(document.activeElement);
+    (isSearching() ? searchOpen : groupOpen).set(key, toggle.querySelector('button').getAttribute('aria-expanded') !== 'true');
     render();
+    // Tabel digambar ulang, jadi fokus keyboard dikembalikan ke baris yang sama.
+    if (focused) [...treeEl.querySelectorAll('[data-budget-toggle]')].find((row) => row.dataset.budgetToggle === key)?.querySelector('button').focus();
   });
   refreshAll().then(() => {
     if (pendingCategoryId) openCategoryDetail(pendingCategoryId);

@@ -96,3 +96,13 @@ test('Budgeting: baris total menjumlahkan semua kategori yang tampil', async () 
   assert.deepEqual(cells(budgetTotalRow(items)), ['Total 2 kategori', 'Rp 1.501', 'Rp 100', 'Rp 1.100', 'Rp 301']);
   assert.match(budgetTotalRow([items[1]], true), /Total hasil pencarian[\s\S]*budget-negative/);
 });
+
+test('Budgeting: tabel ringkas, kelompok tertutup menandai kategori yang minus', async () => {
+  const { budgetRowHtml } = await import('../frontend/js/modules/budgeting.js');
+  const items = [{ nilai_budget: 1000, nilai_aktual: 1500, nilai_komitmen: 0 }, { nilai_budget: 5000, nilai_aktual: 0, nilai_komitmen: 0 }];
+  const closed = budgetRowHtml({ level: 2, name: '<b>Besi</b>', items, groupKey: 'Material¦"Besi"', open: false });
+  assert.ok(closed.includes('1 melebihi budget') && closed.includes('&lt;b&gt;Besi') && closed.includes('data-budget-toggle="Material¦&quot;Besi&quot;"'));
+  assert.ok(closed.includes('<td>6.000</td><td>1.500</td><td><span class="budget-zero">–</span></td>'));
+  assert.ok(!budgetRowHtml({ level: 2, name: 'Besi', items, groupKey: 'x', open: true }).includes('melebihi budget'));
+  assert.match(budgetRowHtml({ level: 3, name: 'Wiremesh', items: [items[0]], categoryId: 'k' }), /data-budget-detail="k"[\s\S]*budget-negative">−500</);
+});
