@@ -105,12 +105,12 @@ Pembatalan pembayaran di sini hanya mengubah catatan RBCost. Uang yang sudah dit
 - Pengusul tidak dapat menyetujui usulannya sendiri, kecuali Admin.
 - Jika budget kategori sudah berubah sejak diusulkan, usulan ubah nilai harus ditolak dan dibuat ulang.
 
-**Detail kategori** (klik nama kategori di tab Budgeting) menampilkan item RAB beserta transaksinya.
+**Detail kategori** (klik nama kategori di tab Budgeting) menampilkan RAB, Terpakai, dan Sisa per item. Terpakai = Aktual + Komitmen.
 
-- Material dan Subkon Purlog: kolom Transaksi berisi nomor Pengajuan, status, dan nilainya, dipasangkan lewat produk yang sama. Nomornya membuka detail Pemesanan.
-- Transaksi yang produknya tidak ada di RAB diberi tanda "Tidak ada di RAB". Budget lama yang itemnya belum menyimpan produk menampilkan "Belum terhubung ke item RAB" sampai di-import ulang.
-- Upah dan Subkon PM: transaksi tampil di atas daftar pekerjaan dan tidak dipasangkan per baris.
-- Pengajuan menunggu tampil terpisah dan belum dihitung sebagai Komitmen. Pemesanan yang dihapus tetap tampil, tetapi tidak dihitung.
+- Material dan Subkon Purlog: transaksi dipasangkan ke item RAB lewat produk yang sama. Klik barisnya untuk melihat transaksi dan riwayat QC, lalu klik nomornya untuk membuka detail Pemesanan.
+- Item tanpa transaksi dilipat. Transaksi yang produknya tidak ada di RAB dikumpulkan di baris "Di luar RAB". Pada budget lama yang itemnya belum menyimpan produk, barisnya bernama "Belum terhubung ke item RAB" sampai budget di-import ulang.
+- Upah dan Subkon PM: hanya daftar transaksi. Daftar pekerjaan di RAB dilipat dan tidak dipasangkan per baris.
+- Pengajuan menunggu tampil sebagai "belum dihitung". Pemesanan yang dihapus ada di "Riwayat dihapus" dan tidak dihitung.
 
 ## 7. Status proyek
 
