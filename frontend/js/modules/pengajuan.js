@@ -22,6 +22,14 @@ export function automaticCategory(categories, type) {
   const matches = categories.filter((k) => k.jenis_item === type);
   return isServiceType(type) && matches.length === 1 ? matches[0] : null;
 }
+const levelKey = (value) => String(value || '').trim().toLowerCase();
+/** Kategori budget Material dan Subkon Purlog mengikuti LV2 dan LV3 Mekari itemnya. */
+export function productCategory(categories, product) {
+  if (!product || !levelKey(product.mekari_lv3)) return null;
+  return categories.find((k) => k.jenis_item === product.jenis_item
+    && levelKey(k.subkelompok) === levelKey(product.mekari_lv2) && levelKey(k.nama) === levelKey(product.mekari_lv3)) || null;
+}
+const productPath = (product) => [product.mekari_lv2, product.mekari_lv3].filter(Boolean).join(' › ');
 /** Pemesanan hanya menyalin nama item, sehingga keterangan ikut dimasukkan ke nama. */
 export function serviceItemName(type, description) {
   return `${ITEM_TYPES[type]} · ${String(description).trim()}`;
@@ -60,10 +68,11 @@ export function reuseItems(oldItems, master) {
   for (const old of oldItems || []) {
     const service = isServiceType(old.jenis_item);
     const product = service ? null : master.produk.find((p) => p.id === old.produk_id && p.jenis_item === old.jenis_item);
-    const category = master.kategori.find((k) => k.id === old.kategori_id && k.jenis_item === old.jenis_item)
-      || automaticCategory(master.kategori, old.jenis_item);
+    const category = service
+      ? master.kategori.find((k) => k.id === old.kategori_id && k.jenis_item === old.jenis_item) || automaticCategory(master.kategori, old.jenis_item)
+      : productCategory(master.kategori, product);
     if (!service && !product) { skipped.push({ nama: old.nama_item, alasan: 'sudah tidak ada di Master Item' }); continue; }
-    if (!category) { skipped.push({ nama: old.nama_item, alasan: 'kategori budget sudah tidak ada' }); continue; }
+    if (!category) { skipped.push({ nama: old.nama_item, alasan: product && productPath(product) ? `budget ${productPath(product)} belum ada` : 'kategori budget sudah tidak ada' }); continue; }
     items.push({
       kategori_id: category.id, produk_id: product?.id || null, nama_item: product?.nama || old.nama_item,
       jenis_item: old.jenis_item, keterangan_pekerjaan: old.keterangan_pekerjaan || '',
@@ -245,16 +254,19 @@ export function bindPengajuan(state) {
     master = latest;
     renderProducts();
     if (product) productSelect.value = product;
-    if (category) setCategory(category);
+    if (isServiceType(typeSelect.value)) { if (category) setCategory(category); } else followProductCategory();
     $('prProductSearch').value = search;
     updateItemCheck();
   }
 
   function renderProductResults() {
     const results = $('prProductResults');
-    const found = searchProducts(master.produk, typeSelect.value, $('prProductSearch').value);
+    const withCategory = searchProducts(master.produk, typeSelect.value, $('prProductSearch').value)
+      .map((p) => ({ ...p, category: productCategory(master.kategori, p) }));
+    // Item yang budgetnya sudah ada tampil lebih dulu.
+    const found = [...withCategory.filter((p) => p.category), ...withCategory.filter((p) => !p.category)];
     results.innerHTML = found.slice(0, PRODUCT_RESULT_LIMIT).map((p) =>
-      `<button type="button" data-pick-id="${esc(p.id)}"><strong>${esc(p.nama)}</strong><span>${esc(p.satuan)} · ${Number(p.harga_referensi) > 0 ? moneyPengajuan(p.harga_referensi) : 'belum ada harga'} · ${esc(p.kode)}</span></button>`
+      `<button type="button" data-pick-id="${esc(p.id)}"><strong>${esc(p.nama)}</strong><span>${esc(p.satuan)} · ${Number(p.harga_referensi) > 0 ? moneyPengajuan(p.harga_referensi) : 'belum ada harga'} · ${esc(p.kode)}</span><span${p.category ? '' : ' class="is-over"'}>${esc(productPath(p))}${p.category ? '' : ' · belum ada budget'}</span></button>`
     ).join('') + (found.length > PRODUCT_RESULT_LIMIT
       ? `<p>${found.length - PRODUCT_RESULT_LIMIT} item lain cocok. Ketik lebih lengkap untuk mempersempit.</p>`
       : found.length ? '' : '<p>Tidak ada item yang cocok.</p>');
@@ -266,6 +278,21 @@ export function bindPengajuan(state) {
     categorySelect.value = category?.id || '';
     $('prCategorySearch').value = category?.nama || '';
     $('prCategoryResults').hidden = true;
+  }
+
+  /** Isi kategori dari item yang dipilih. PM tidak memilihnya sendiri. */
+  function followProductCategory() {
+    const product = master.produk.find((p) => p.id === productSelect.value);
+    const category = productCategory(master.kategori, product);
+    setCategory(category?.id || '');
+    $('prCategoryInfo').hidden = !category;
+    $('prCategoryInfo').textContent = category ? `Otomatis masuk budget ${productPath(product)} · Sisa ${moneyPengajuan(category.sisa)}` : '';
+  }
+
+  function missingCategoryMessage(product) {
+    return productPath(product)
+      ? `Tidak bisa ditambahkan: proyek ini belum punya budget ${productPath(product)}. Ajukan dulu di Budgeting → Ajukan revisi → Tambah kategori baru.`
+      : 'Tidak bisa ditambahkan: item ini belum punya kategori Mekari. Hubungi Admin.';
   }
 
   function renderCategoryResults() {
@@ -325,7 +352,7 @@ export function bindPengajuan(state) {
     renderProducts();
     updateServiceFields();
     if (item.produk_id) { productSelect.value = item.produk_id; $('prProductSearch').value = item.nama_item; }
-    setCategory(item.kategori_id);
+    if (isServiceType(item.jenis_item)) setCategory(item.kategori_id); else followProductCategory();
     $('prQty').value = String(item.qty);
     $('prUnit').value = item.satuan;
     setMoney($('prPrice'), wholePrice(item.harga_satuan));
@@ -381,7 +408,7 @@ export function bindPengajuan(state) {
     setCategory(automatic?.id || '');
     $('prCategoryResults').hidden = true;
     $('prCategorySearch').disabled = categories.length === 0;
-    $('prCategoryWrap').hidden = Boolean(automatic) || missing;
+    $('prCategoryWrap').hidden = !isServiceType(type) || Boolean(automatic) || missing;
     $('prCategoryInfo').hidden = !automatic && !missing;
     $('prCategoryInfo').textContent = automatic
       ? `Otomatis masuk budget ${ITEM_TYPES[type]} · Sisa ${moneyPengajuan(automatic.sisa)}`
@@ -400,6 +427,8 @@ export function bindPengajuan(state) {
     const category = master.kategori.find((k) => k.id === categorySelect.value);
     const qty = Number($('prQty').value), price = parseMoney($('prPrice').value);
     el.classList.remove('is-over');
+    const product = master.produk.find((p) => p.id === productSelect.value);
+    if (product && !category) { showItemError(missingCategoryMessage(product)); return; }
     el.hidden = !category || !(qty > 0) || !(price > 0);
     if (el.hidden) return;
     const check = checkItemBudget(category, cart, qty, price);
@@ -543,6 +572,7 @@ export function bindPengajuan(state) {
     categorySelect.dispatchEvent(new Event('change', { bubbles: true }));
   });
   productSelect?.addEventListener('change', () => {
+    followProductCategory();
     const opt = productSelect.selectedOptions[0];
     if (opt?.dataset.unit) $('prUnit').value = opt.dataset.unit;
     // Item tanpa harga acuan tidak boleh mewarisi harga produk sebelumnya.
@@ -562,8 +592,9 @@ export function bindPengajuan(state) {
     const unit = $('prUnit').value.trim();
     const description = $('prDescription').value.trim();
     const service = isServiceType(typeSelect.value);
+    if (!service && product && !category) { showItemError(missingCategoryMessage(product)); return; }
     if ((!service && !product) || !category || !unit || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price) || price <= 0) {
-      showItemError(service ? 'Lengkapi kategori, jumlah, satuan, dan harga dengan benar.' : 'Lengkapi produk, kategori, jumlah, satuan, dan harga dengan benar.');
+      showItemError(service ? 'Lengkapi kategori, jumlah, satuan, dan harga dengan benar.' : 'Lengkapi produk, jumlah, satuan, dan harga dengan benar.');
       return;
     }
     if (service && (description.length < 3 || description.length > 300)) {

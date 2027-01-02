@@ -192,6 +192,7 @@ h1 {
 .pr-picker-results button:hover, .pr-picker-results button:focus { background: #eef5ef; outline: none; }
 .pr-picker-results span, .pr-picker-results p { margin: 0; color: var(--muted); font-size: 12px; font-weight: 400; }
 .pr-picker-results p { padding: 10px 12px; }
+.pr-picker-results .is-over { color: #a33a2c; }
 
 .list {
   margin: 12px 0 0;

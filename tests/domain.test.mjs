@@ -167,16 +167,17 @@ test('pencarian produk Pengajuan mencocokkan semua kata dan hanya jenis yang dip
 test('Ajukan ulang melewati produk nonaktif dan menandai kategori yang melebihi budget', async () => {
   const { reuseItems, overBudgetCategories } = await import('../frontend/js/modules/pengajuan.js');
   const master = {
-    produk: [{ id: 'p1', nama: 'Semen baru', jenis_item: 'material' }],
-    kategori: [{ id: 'k1', nama: 'Semen', jenis_item: 'material', sisa: 100 }, { id: 'k2', nama: 'Upah', jenis_item: 'upah', sisa: 1000 }]
+    produk: [{ id: 'p1', nama: 'Semen baru', jenis_item: 'material', mekari_lv2: 'Semen dan Mortar', mekari_lv3: 'Semen' }, { id: 'p2', nama: 'HPL', jenis_item: 'material', mekari_lv2: 'Kayu Olahan dan HPL', mekari_lv3: 'HPL' }],
+    kategori: [{ id: 'k0', nama: 'Keramik', subkelompok: 'Keramik', jenis_item: 'material', sisa: 900 }, { id: 'k1', nama: 'Semen', subkelompok: 'Semen dan Mortar', jenis_item: 'material', sisa: 100 }, { id: 'k2', nama: 'Upah', jenis_item: 'upah', sisa: 1000 }]
   };
   const { items, skipped } = reuseItems([
-    { produk_id: 'p1', kategori_id: 'k1', jenis_item: 'material', nama_item: 'Semen lama', qty: '3', harga_satuan: '50', satuan: 'sak' },
+    { produk_id: 'p1', kategori_id: 'k0', jenis_item: 'material', nama_item: 'Semen lama', qty: '3', harga_satuan: '50', satuan: 'sak' },
     { produk_id: 'p9', kategori_id: 'k1', jenis_item: 'material', nama_item: 'Pasir', qty: 1, harga_satuan: 1, satuan: 'm3' },
+    { produk_id: 'p2', kategori_id: 'k1', jenis_item: 'material', nama_item: 'HPL', qty: 1, harga_satuan: 1, satuan: 'lbr' },
     { produk_id: null, kategori_id: 'hilang', jenis_item: 'upah', nama_item: 'Upah · Cat', qty: 1, harga_satuan: 200, satuan: 'ls', keterangan_pekerjaan: 'Cat' }
   ], master);
   assert.deepEqual(items.map((i) => [i.nama_item, i.kategori_id, i.qty]), [['Semen baru', 'k1', 3], ['Upah · Cat', 'k2', 1]]);
-  assert.deepEqual(skipped, [{ nama: 'Pasir', alasan: 'sudah tidak ada di Master Item' }]);
+  assert.deepEqual(skipped, [{ nama: 'Pasir', alasan: 'sudah tidak ada di Master Item' }, { nama: 'HPL', alasan: 'budget Kayu Olahan dan HPL › HPL belum ada' }]);
   assert.deepEqual(overBudgetCategories(master.kategori, items), [{ nama: 'Semen', over: 50 }]);
 });
 
@@ -235,4 +236,19 @@ test('kolom uang memakai kelompok 3 digit tanpa sen', async () => {
   assert.equal(exactAmount(30000, 30862.5), 30000);
   assert.equal(readableAmounts('sisa (Rp 1680000.00), diajukan Rp 1890000.'), 'sisa (Rp 1.680.000), diajukan Rp 1.890.000.');
   assert.equal(readableAmounts('sisa Rp 1.680.000'), 'sisa Rp 1.680.000');
+});
+
+test('kategori budget item mengikuti LV2 dan LV3 Mekari', async () => {
+  const { productCategory } = await import('../frontend/js/modules/pengajuan.js');
+  const categories = [
+    { id: 1, jenis_item: 'material', subkelompok: 'Lampu', nama: 'Aksesoris' },
+    { id: 2, jenis_item: 'material', subkelompok: 'Plumbing ', nama: 'aksesoris' },
+    { id: 3, jenis_item: 'subkon_qc', subkelompok: 'Plumbing', nama: 'Aksesoris' }
+  ];
+  const item = (mekari_lv2, mekari_lv3, jenis_item = 'material') => ({ mekari_lv2, mekari_lv3, jenis_item });
+  assert.equal(productCategory(categories, item('Plumbing', 'Aksesoris'))?.id, 2);
+  assert.equal(productCategory(categories, item('Plumbing', 'Aksesoris', 'subkon_qc'))?.id, 3);
+  assert.equal(productCategory(categories, item('Sanitair', 'Aksesoris')), null);
+  assert.equal(productCategory(categories, item('', '')), null);
+  assert.equal(productCategory(categories, null), null);
 });

@@ -22,10 +22,12 @@ Sisa budget hanya berubah pada tahap 2 dan 5, saat harga pesanan diubah, saat pe
 
 | Jenis | Item di Master Item | Pengajuan | Tampilan budget | QC |
 |---|---|---|---|---|
-| Material | Ada | Pilih item dan kategori | 3 level | Ya |
-| Subkon Purlog (`subkon_qc`) | Ada | Pilih item dan kategori | 3 level | Tidak |
+| Material | Ada | Pilih item; kategori otomatis | 3 level | Ya |
+| Subkon Purlog (`subkon_qc`) | Ada | Pilih item; kategori otomatis | 3 level | Tidak |
 | Upah | Tidak ada | Tulis pekerjaan dan harga; kategori otomatis | 1 baris | Tidak |
 | Subkon PM | Tidak ada | Tulis pekerjaan dan harga; kategori otomatis | 1 baris | Tidak |
+
+Kategori budget Material dan Subkon Purlog mengikuti LV2 dan LV3 Mekari itemnya. Jika kategori itu belum ada di budget proyek, itemnya tidak bisa diajukan sampai kategorinya ditambahkan lewat revisi budget.
 
 Upah dan Subkon PM otomatis dan tampil satu baris hanya jika proyek punya tepat satu kategori untuk jenis itu.
 
@@ -124,5 +126,6 @@ Status diperiksa di database live pada 2 Januari 2027.
 | `20261231170000_project_status.sql` | Aktifkan atau nonaktifkan proyek | Sudah berjalan |
 | `20261231180000_delete_closed_requests.sql` | Hapus Pengajuan ditolak atau dibatalkan dari daftar | Sudah berjalan |
 | `20261231190000_request_closing_details.sql` | Waktu, pelaku, dan fase saat Pengajuan ditolak atau dibatalkan | Sudah berjalan |
+| `20261231200000_match_request_category.sql` | Kategori budget Pengajuan mengikuti kategori Mekari itemnya | Sudah berjalan |
 
 Perbarui kolom Status setiap kali ada file yang dijalankan.
