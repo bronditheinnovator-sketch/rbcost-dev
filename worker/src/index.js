@@ -3,7 +3,7 @@
  *
  * Cloudflare Workers Static Assets serves the compiled frontend.
  * The Worker handles the public bootstrap config, the health endpoint, and the
- * admin-only Mekari product list read from Notion.
+ * Mekari product list (Admin and Pemohon only) read from Notion.
  */
 
 import { getPublicConfig } from './config.js';

@@ -1,5 +1,5 @@
 /**
- * GET /api/mekari-products — daftar produk Mekari dari Notion, khusus Admin RBCost.
+ * GET /api/mekari-products — daftar produk Mekari dari Notion, untuk Admin dan Pemohon RBCost.
  *
  * Dipakai oleh Worker dan server preview lokal. NOTION_TOKEN hanya dipakai di server;
  * token tidak pernah dikirim ke browser maupun ditulis ke log atau pesan error.
@@ -22,7 +22,11 @@ class RouteError extends Error {
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
-async function requireAdmin(authorization, env, fetchImpl) {
+/** Import Master Item dilakukan Admin; import budget dilakukan Admin atau Pemohon proyek. */
+const mayReadProducts = (profile) => profile?.is_admin === true
+  || (Array.isArray(profile?.proyek) && profile.proyek.some((p) => Array.isArray(p?.peran) && p.peran.includes('pemohon')));
+
+async function requireImporter(authorization, env, fetchImpl) {
   if (!/^Bearer\s+\S+$/i.test(authorization || '')) throw new RouteError(401, 'Silakan masuk terlebih dahulu.');
   const base = String(env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
   const key = String(env.SUPABASE_PUBLISHABLE_KEY || '').trim();
@@ -42,7 +46,7 @@ async function requireAdmin(authorization, env, fetchImpl) {
   if (response.status === 401) throw new RouteError(401, 'Sesi login tidak berlaku. Silakan masuk kembali.');
   if (response.status >= 500) throw new RouteError(502, 'Hak akses tidak dapat diperiksa. Coba lagi.');
   const profile = response.ok ? await response.json().catch(() => null) : null;
-  if (profile?.is_admin !== true) throw new RouteError(403, 'Hanya Admin yang dapat membaca daftar produk Mekari.');
+  if (!mayReadProducts(profile)) throw new RouteError(403, 'Hanya Admin dan Pemohon yang dapat membaca daftar produk Mekari.');
 }
 
 async function queryNotionPage(url, token, cursor, fetchImpl, sleep) {
@@ -130,7 +134,7 @@ async function readAllProducts(env, fetchImpl, sleep) {
 export async function getMekariProducts({ method = 'GET', authorization = '', env = {}, fetchImpl = fetch, sleep = wait }) {
   try {
     if (method !== 'GET') throw new RouteError(405, 'Metode tidak didukung.');
-    await requireAdmin(authorization, env, fetchImpl);
+    await requireImporter(authorization, env, fetchImpl);
     const products = await readAllProducts(env, fetchImpl, sleep);
     return { status: 200, body: { jumlah: products.length, products } };
   } catch (error) {

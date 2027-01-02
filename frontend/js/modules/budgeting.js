@@ -48,12 +48,12 @@ export function renderBudgeting(state) {
     <div class="budget-toolbar">
       <div><strong>${esc(project?.kode || '')} — ${esc(project?.nama || '')}</strong><span class="pr-muted">Peran aktif: ${esc(role || '-')}</span></div>
       <div class="budget-panel-actions">
-        ${role === 'admin' ? '<button class="button" id="budgetImportOpen" type="button">Import budget dari Excel</button>' : ''}
+        ${role === 'admin' || role === 'pemohon' ? '<button class="button" id="budgetImportOpen" type="button">Import budget dari Excel</button>' : ''}
         ${role === 'admin' || role === 'pemohon' ? '<button class="button secondary" id="budgetReviseOpen" type="button">Ajukan revisi</button>' : ''}
         <button class="button secondary" id="budgetRefresh" type="button">Muat ulang</button>
       </div>
     </div>
-    <p class="budget-import-locked" id="budgetImportLocked" hidden>Import dikunci karena proyek ini sudah punya Pengajuan. Ubah budgetnya lewat <strong>Ajukan revisi</strong>, atau pilih proyek lain untuk mengimpor.</p>
+    <p class="budget-import-locked" id="budgetImportLocked" hidden></p>
     <section id="budgetSummary" class="budget-summary">
       <div class="budget-stat"><span>Total Budget</span><strong>Memuat...</strong></div>
       <div class="budget-stat"><span>Aktual</span><strong>—</strong></div>
@@ -125,7 +125,7 @@ export function bindBudgeting(state) {
   const orderDialog = $('budgetOrderDetailDialog');
   const orderContent = $('budgetOrderDetailContent');
   let currentOrderProofs = [];
-  let categories = [];
+  let categories = [], loaded = false, hasDraft = false;
   render.collapsedLv1 = new Set();
   render.collapsedLv2 = new Set();
 
@@ -148,7 +148,7 @@ export function bindBudgeting(state) {
       stateEl.hidden = false;
       stateEl.textContent = categories.length
         ? 'Tidak ada kategori yang cocok dengan pencarian.'
-        : 'Proyek ini belum punya budget.' + (role === 'admin' ? ' Klik Import budget dari Excel untuk mengisinya.' : ' Minta Admin mengisinya.');
+        : 'Proyek ini belum punya budget.' + (hasDraft ? ' Draft budgetnya menunggu persetujuan.' : role === 'admin' || role === 'pemohon' ? ' Klik Import budget dari Excel untuk mengisinya.' : ' Minta Pemohon atau Admin mengisinya.');
       return;
     }
 
@@ -234,6 +234,7 @@ export function bindBudgeting(state) {
     }
     try {
       categories = await state.bridge.callRpc(RBC_RPC.DAFTAR_BUDGET, { p_proyek_id: projectId }) || [];
+      loaded = true;
       render();
     } catch (error) {
       if (!silent) {
@@ -248,17 +249,23 @@ export function bindBudgeting(state) {
     projectId, role, getCategories: () => categories, onChanged: () => refreshAll(true)
   });
   const showImportLock = () => {
-    const button = $('budgetImportOpen');
+    hasDraft = revisions.hasImportDraft();
+    if (loaded && !categories.length) render();
+    const button = $('budgetImportOpen'), revise = $('budgetReviseOpen');
     if (!button) return;
-    button.disabled = revisions.hasRequests() === true;
+    button.disabled = revisions.hasPending();
+    if (revise) revise.disabled = hasDraft;
     $('budgetImportLocked').hidden = !button.disabled;
+    $('budgetImportLocked').textContent = hasDraft
+      ? 'Draft budget masih menunggu keputusan. Import dan revisi lain bisa dilakukan setelah draft itu diputuskan atau dibatalkan.'
+      : 'Import bisa dilakukan setelah usulan revisi yang menunggu di bawah diputuskan atau dibatalkan.';
   };
   const refreshAll = (silent = false) => Promise.all([refresh(silent), revisions.refresh().then(showImportLock)]);
   state.refreshActiveModule = () => refreshAll(true);
   $('budgetRefresh')?.addEventListener('click', () => refreshAll());
   $('budgetImportOpen')?.addEventListener('click', () => {
     openBudgetImport(state, {
-      projectId, projectLabel: [project?.kode, project?.nama].filter(Boolean).join(' — '), categories, onDone: () => refreshAll(true)
+      projectId, projectLabel: [project?.kode, project?.nama].filter(Boolean).join(' — '), role, categories, onDone: () => refreshAll(true)
     });
   });
   $('budgetSearch')?.addEventListener('input', render);

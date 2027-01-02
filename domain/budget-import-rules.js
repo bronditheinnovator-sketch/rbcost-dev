@@ -120,3 +120,18 @@ export function budgetPayload(items) {
     nilai_total: roundMoney(item.nilai), mekari_item_id: item.mekari_item_id || null
   }));
 }
+
+const COMPARE_ORDER = ['bentrok', 'baru', 'hilang', 'turun', 'naik', 'tetap'];
+/** Baris perbandingan dari database → status per kategori. `bentrok` berarti import akan ditolak. */
+export function compareBudget(rows) {
+  const result = rows.map((row) => {
+    const lama = roundMoney(Number(row.nilai_lama) || 0), ada = row.nilai_baru !== null && row.nilai_baru !== undefined;
+    const baru = ada ? roundMoney(Number(row.nilai_baru) || 0) : 0;
+    const terpakai = roundMoney((Number(row.nilai_aktual) || 0) + (Number(row.nilai_komitmen) || 0));
+    const status = terpakai > baru ? 'bentrok' : !ada ? 'hilang' : !row.kategori_id ? 'baru' : baru > lama ? 'naik' : baru < lama ? 'turun' : 'tetap';
+    return { jenis_item: row.jenis_item, lv2: row.lv2 || '', lv3: row.lv3 || '', kunci_lv2: row.kunci_lv2 ?? '', kunci_lv3: row.kunci_lv3 ?? '', ada, lama, baru, terpakai, selisih: roundMoney(baru - lama), sisa: roundMoney(baru - terpakai), status };
+  }).filter((row) => row.status !== 'hilang' || row.lama > 0)
+    .sort((a, b) => COMPARE_ORDER.indexOf(a.status) - COMPARE_ORDER.indexOf(b.status) || Math.abs(b.selisih) - Math.abs(a.selisih));
+  const sum = (key) => roundMoney(result.reduce((total, row) => total + row[key], 0));
+  return { rows: result, conflicts: result.filter((row) => row.status === 'bentrok'), lama: sum('lama'), baru: sum('baru'), terpakai: sum('terpakai') };
+}

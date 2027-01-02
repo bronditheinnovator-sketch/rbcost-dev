@@ -16,7 +16,7 @@ Panduan ini menjelaskan apa yang bisa dibuat, dilihat, diubah, dan dihapus di se
 
 Pemesanan hanya dapat ditutup jika lunas, ketiga bukti lengkap, dan tidak ada perubahan harga yang menunggu.
 
-Sisa budget hanya berubah pada tahap 2 dan 5, saat harga pesanan diubah, saat pesanan atau transaksi dihapus, dan saat revisi budget disetujui. Tahap 3 dan 4 hanya memindahkan nilai.
+Sisa budget hanya berubah pada tahap 2 dan 5, saat harga pesanan diubah, saat pesanan atau transaksi dihapus, dan saat revisi atau import budget berlaku. Tahap 3 dan 4 hanya memindahkan nilai.
 
 ## 2. Jenis kebutuhan
 
@@ -41,7 +41,7 @@ Upah dan Subkon PM otomatis dan tampil satu baris hanya jika proyek punya tepat 
 | Bukti | Pemohon, Admin, saat Open | Ya | Tidak bisa | Hanya saat Open |
 | **QC** | Pemohon, QC, Admin | Ya | Approver atau Admin menyetujui, mengembalikan, atau membatalkan persetujuan | Admin, sebagai satu transaksi (bagian 5) |
 | Ketidaksesuaian barang | Pemohon, QC, Admin | Ya | Semua peran menandai prosesnya. Retur dan potong tagihan hanya diselesaikan Approver atau Admin | Tidak bisa |
-| **Budgeting** | Admin, import dari Excel | Ya | Pemohon atau Admin mengusulkan revisi, Approver atau Admin memutuskan | Diganti lewat import ulang, selama proyek belum punya Pengajuan |
+| **Budgeting** | Import Excel: Admin langsung, Pemohon lewat persetujuan | Ya | Pemohon atau Admin mengusulkan revisi, Approver atau Admin memutuskan | Diganti lewat import ulang (bagian 6) |
 | **Master Item** | Admin, lewat import Excel | Admin | Lewat import, atau ubah status aktif | Upah, Subkon PM, dan item tanpa Mekari ID. Item lain cukup dinonaktifkan |
 | **Admin: Proyek** | Admin | Admin, termasuk yang nonaktif | Kode, nama, dan status aktif | Tidak bisa; gunakan nonaktif |
 | **Admin: Akses** | Admin | Admin | Aktif atau nonaktif | Belum ada; gunakan nonaktif |
@@ -70,7 +70,7 @@ Kotak centang muncul untuk Pemohon di pengajuannya sendiri, dan untuk Admin di s
 | Pembayaran salah catat saat Need Review | Approver **mengembalikan** ke Open, lalu membatalkan pembayarannya | Pembayaran bisa dicatat ulang |
 | Pesanan batal, tanpa pembayaran aktif, riwayat QC, atau nilai Aktual | **Hapus Pemesanan** (Pemohon pemilik atau Approver) | Komitmen dilepas dan Pengajuan dibatalkan |
 | Transaksi dummy atau salah total, di status apa pun | **Hapus transaksi** di QC atau Pemesanan (Admin) | Seluruh rantai dibatalkan sekaligus |
-| Pengajuan ditolak atau dibatalkan masih memenuhi daftar | Centang di Pengajuan, lalu **Hapus** (Pemohon pembuatnya atau Admin) | Hilang dari daftar. Budget tidak berubah. Datanya tetap ada di database, jadi import ulang budget tetap terkunci |
+| Pengajuan ditolak atau dibatalkan masih memenuhi daftar | Centang di Pengajuan, lalu **Hapus** (Pemohon pembuatnya atau Admin) | Hilang dari daftar. Budget tidak berubah. Datanya tetap ada di database |
 
 Jika Pemesanan dihapus, Pengajuannya ikut **Dibatalkan**, karena satu Pengajuan hanya menghasilkan satu Pemesanan. Kalau barangnya masih dibutuhkan, pakai **Ajukan ulang**. Detail Pengajuan menampilkan apa yang terjadi, fasenya, waktu, pelaku, dan alasannya.
 
@@ -86,13 +86,17 @@ Pembatalan pembayaran di sini hanya mengubah catatan RBCost. Uang yang sudah dit
 
 ## 6. Import dan revisi budget
 
-**Import** (Admin, di tab Budgeting) membaca sheet `Material (Rencana)` dan `Upah+SubkonPM (Rencana)`.
+**Import** (Pemohon atau Admin, di tab Budgeting) membaca sheet `Material (Rencana)` dan `Upah+SubkonPM (Rencana)`.
 
 - Material dan Subkon Purlog masuk ke 3 level kategori Mekari. Keramik dicocokkan lewat lantai atau dinding dan kodenya, misalnya "lantai L9".
 - Upah dan Subkon PM masing-masing satu kategori. Rincian pekerjaannya tampil di detail kategori.
 - Item dengan qty 0 dilewati.
 - Budget hanya bisa disimpan jika jumlahnya sama dengan total di Excel dan semua item bernilai sudah punya kategori.
-- Import ulang mengganti seluruh budget proyek, dan hanya bisa selama proyek belum punya Pengajuan.
+- **Admin:** budget langsung berlaku. **Pemohon:** budget awal dan import ulang menjadi draft, lalu disetujui atau ditolak Approver atau Admin lewat **Lihat pratinjau**.
+- Import ulang mengganti seluruh budget proyek dan boleh dilakukan walaupun transaksi sudah berjalan. Aktual, Komitmen, dan riwayatnya tidak berubah.
+- Import ulang ditolak jika kategori yang sudah punya Aktual atau Komitmen tidak ada di budget baru, atau budget barunya lebih kecil dari yang sudah terpakai. Ini diperiksa lagi saat draft disetujui.
+- Kategori yang tidak ada di budget baru dan belum terpakai dihapus. Jika masih punya riwayat Pengajuan atau revisi, kategorinya tetap ada dengan budget Rp 0.
+- Import tidak bisa dilakukan selama ada usulan revisi yang menunggu. Selama draft menunggu, revisi lain juga dikunci, tetapi Pengajuan dan Pemesanan tetap berjalan.
 
 **Revisi** ada tiga jenis: ubah nilai, pindahkan ke kategori lain, dan tambah kategori baru. Semuanya wajib beralasan dan baru berlaku setelah disetujui.
 
@@ -127,5 +131,6 @@ Status diperiksa di database live pada 2 Januari 2027.
 | `20261231180000_delete_closed_requests.sql` | Hapus Pengajuan ditolak atau dibatalkan dari daftar | Sudah berjalan |
 | `20261231190000_request_closing_details.sql` | Waktu, pelaku, dan fase saat Pengajuan ditolak atau dibatalkan | Sudah berjalan |
 | `20261231200000_match_request_category.sql` | Kategori budget Pengajuan mengikuti kategori Mekari itemnya | Sudah berjalan |
+| `20261231210000_budget_reimport_draft.sql` | Import budget oleh Pemohon lewat draft, dan import ulang untuk proyek yang sudah berjalan | Sudah berjalan |
 
 Perbarui kolom Status setiap kali ada file yang dijalankan.

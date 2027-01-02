@@ -20,6 +20,8 @@ export const RBC_RPC = Object.freeze({
   IMPORT_MASTER_ITEM_V79: 'rbcost_import_master_item_v79',
   // Budget: import awal oleh Admin, lalu revisi dengan persetujuan.
   IMPORT_BUDGET: 'rbcost_import_budget',
+  AJUKAN_IMPORT_BUDGET: 'rbcost_ajukan_import_budget',
+  PRATINJAU_IMPORT_BUDGET: 'rbcost_pratinjau_import_budget',
   DAFTAR_REVISI_BUDGET: 'rbcost_daftar_revisi_budget',
   AJUKAN_REVISI_BUDGET: 'rbcost_ajukan_revisi_budget',
   PUTUSKAN_REVISI_BUDGET: 'rbcost_putuskan_revisi_budget',

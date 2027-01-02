@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { budgetPayload, matchBudgetItems, readBudgetRows, summarizeBudget, tileCodeKey } from '../domain/budget-import-rules.js';
+import { budgetPayload, compareBudget, matchBudgetItems, readBudgetRows, summarizeBudget, tileCodeKey } from '../domain/budget-import-rules.js';
 import { revisionActions, revisionText } from '../frontend/js/modules/budget-revisi.js';
 
 const columns = { nama: 0, qty: 1, satuan: 2, harsat: 3, subtotal: 4 };
@@ -55,4 +55,17 @@ test('Revisi budget: pengusul tidak dapat memutuskan usulannya sendiri kecuali A
   assert.deepEqual(revisionActions(revision, 'qc', 'b'), []);
   assert.deepEqual(revisionActions({ ...revision, status: 'disetujui' }, 'admin', 'a'), []);
   assert.match(revisionText(revision).title, /\+Rp 50/);
+});
+
+test('Import ulang: kategori terpakai yang hilang atau kurang ditandai bentrok', async () => {
+  const { budgetCompareHtml } = await import('../frontend/js/modules/budget-import.js');
+  const row = (lv3, lama, baru, aktual = 0, komitmen = 0, id = 'x') => ({ kategori_id: id, jenis_item: 'material', lv2: 'Grup', lv3, kunci_lv2: 'Grup', kunci_lv3: lv3, nilai_lama: lama, nilai_baru: baru, nilai_aktual: aktual, nilai_komitmen: komitmen });
+  const result = compareBudget([row('Tetap', 10, 10), row('Hilang', 10, null), row('Hilang terpakai', 10, null, 3, 2), row('Kurang', 10, 4, 5), row('Pas', 10, 5, 2, 3), row('Naik', 10, 20), row('Baru', 0, 7, 0, 0, null), row('Nol lama', 0, null)]);
+  assert.deepEqual(Object.fromEntries(result.rows.map(r => [r.lv3, r.status])), { 'Hilang terpakai': 'bentrok', Kurang: 'bentrok', Baru: 'baru', Hilang: 'hilang', Pas: 'turun', Naik: 'naik', Tetap: 'tetap' });
+  assert.deepEqual(result.conflicts.map(r => r.lv3).sort(), ['Hilang terpakai', 'Kurang']);
+  assert.equal(result.lama, 60);
+  assert.equal(result.baru, 46);
+  const html = budgetCompareHtml(result, [{ jenis_item: 'material', lv2: 'grup', lv3: 'naik', nama_item: '<b>x</b>', qty: 2, satuan: 'u', nilai_total: 20 }]);
+  assert.ok(html.includes('&lt;b&gt;x&lt;/b&gt;') && html.includes('1 kategori tetap sama') && html.includes('tidak ada di budget baru'));
+  assert.match(revisionText({ jenis: 'import', nilai_lama: 0, nilai_baru: 50, sumber: 'rap.xlsx' }).detail, /rap\.xlsx/);
 });

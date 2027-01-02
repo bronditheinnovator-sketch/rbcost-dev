@@ -35,8 +35,13 @@ test('Produk Mekari: tanpa login ditolak sebelum memanggil layanan apa pun', asy
   assert.equal((await worker.fetch(new Request('https://app.example/api/mekari-products'), env)).status, 401);
 });
 
-test('Produk Mekari: bukan Admin ditolak dan Notion tidak dipanggil', async () => {
-  for (const options of [{ profile: { is_admin: false } }, { profile: { is_admin: 'true' } }, { profileStatus: 400 }]) {
+test('Produk Mekari: Pemohon di salah satu proyek boleh membaca', async () => {
+  const { run } = setup({ profile: { is_admin: false, proyek: [{ peran: ['qc'] }, { peran: ['pemohon'] }] }, notion: [() => json({ results: [page('1')], has_more: false, next_cursor: null })] });
+  assert.equal((await run()).status, 200);
+});
+
+test('Produk Mekari: selain Admin dan Pemohon ditolak dan Notion tidak dipanggil', async () => {
+  for (const options of [{ profile: { is_admin: false } }, { profile: { is_admin: false, proyek: [{ peran: ['approver', 'qc'] }] } }, { profile: { is_admin: false, proyek: [{ peran: 'pemohon' }] } }, { profile: { is_admin: 'true' } }, { profileStatus: 400 }]) {
     const { calls, run } = setup(options);
     assert.equal((await run()).status, 403);
     assert.equal(calls.length, 1);

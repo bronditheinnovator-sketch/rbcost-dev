@@ -1,8 +1,8 @@
 import { esc, exactAmount, formatRupiah, parseMoney, showNotice } from '../shared.js';
 import { RBC_RPC } from '../api/rbcost-rpc.js';
 import { matchLv1Key } from '../../../domain/item-matching-rules.js';
-import { BUDGET_TYPES } from '../../../domain/budget-import-rules.js';
-import { budgetRpcError } from './budget-import.js';
+import { BUDGET_TYPES, compareBudget } from '../../../domain/budget-import-rules.js';
+import { budgetCompareHtml, budgetRpcError } from './budget-import.js';
 
 const REVISION_STATUS = { menunggu: ['wait', 'Menunggu'], disetujui: ['closed', 'Disetujui'], ditolak: ['rejected', 'Ditolak'], dibatalkan: ['cancelled', 'Dibatalkan'] };
 const revisionTypes = Object.values(BUDGET_TYPES);
@@ -24,6 +24,7 @@ export function revisionActions(revision, role, userId) {
 export function revisionText(revision) {
   const from = pathLabel(revision.kategori_lv2, revision.kategori);
   if (revision.jenis === 'pindah') return { title: `Pindahkan ${formatRupiah(revision.jumlah)}`, detail: `${from} → ${pathLabel(revision.ke_kategori_lv2, revision.ke_kategori)}` };
+  if (revision.jenis === 'import') return { title: `Import budget ${formatRupiah(revision.nilai_lama)} → ${formatRupiah(revision.nilai_baru)}`, detail: revision.sumber ? 'File: ' + revision.sumber : 'Draft dari Excel' };
   if (revision.jenis === 'baru') {
     const category = revision.kategori_baru || {};
     return { title: `Kategori baru ${formatRupiah(revision.nilai_baru)}`, detail: isSingleType(category.jenis_item) ? typeLabel(category.jenis_item) : pathLabel(typeLabel(category.jenis_item), category.lv2, category.lv3) };
@@ -40,7 +41,7 @@ function revisionHtml(revision, role, userId) {
     <div><strong>${esc(text.title)}</strong> <span class="tag ${tone}">${esc(label)}</span><p>${esc(text.detail)}</p>
       <small>${esc(revision.nama_pengusul || '-')} · ${date(revision.dibuat_pada)} · Alasan: ${esc(revision.alasan)}</small>
       ${revision.diputuskan_pada ? `<small>${esc(label)} oleh ${esc(revision.nama_pemutus || '-')} · ${date(revision.diputuskan_pada)}${revision.catatan_keputusan ? ' · ' + esc(revision.catatan_keputusan) : ''}</small>` : ''}</div>
-    <div class="budget-revision-actions">${revisionActions(revision, role, userId).map(action => `<button type="button" class="${buttons[action][0]}" data-revision-action="${action}" data-revision-id="${esc(revision.id)}">${buttons[action][1]}</button>`).join('')}</div>
+    <div class="budget-revision-actions">${revision.jenis === 'import' && revision.status === 'menunggu' ? `<button type="button" class="button" data-revision-preview="${esc(revision.id)}">Lihat pratinjau</button>` : ''}${revisionActions(revision, role, userId).filter(action => revision.jenis !== 'import' || action === 'batalkan').map(action => `<button type="button" class="${buttons[action][0]}" data-revision-action="${action}" data-revision-id="${esc(revision.id)}">${buttons[action][1]}</button>`).join('')}</div>
   </article>`;
 }
 
@@ -50,6 +51,39 @@ export function revisionListHtml(revisions, role, userId) {
   return `<h2>Revisi budget</h2>
     ${pending.length ? list(pending) : '<p class="project-form-help">Tidak ada usulan yang menunggu keputusan.</p>'}
     ${done.length ? `<details><summary>Riwayat revisi (${done.length})</summary>${list(done)}</details>` : ''}`;
+}
+
+/** Pratinjau draft import. Keputusannya diambil di sini supaya isinya dilihat dulu. */
+async function openImportDraft(state, { projectId, revision, role, userId, decide }) {
+  document.getElementById('budgetDraftDialog')?.remove();
+  const dialog = document.createElement('dialog');
+  dialog.id = 'budgetDraftDialog';
+  dialog.className = 'budget-detail-dialog';
+  const actions = revisionActions(revision, role, userId).filter(action => action !== 'batalkan');
+  dialog.innerHTML = `<div class="budget-detail-shell">
+    <header class="budget-detail-head"><div><div class="eyebrow">Draft budget · belum berlaku</div><h2>${esc(revision.sumber || 'Import budget')}</h2><p>Diajukan ${esc(revision.nama_pengusul || '-')} · Alasan: ${esc(revision.alasan)}</p></div><button type="button" class="button secondary" data-close>Tutup</button></header>
+    <div class="budget-detail-content" data-body><p class="project-form-help">Memuat pratinjau...</p></div>
+    <footer class="budget-import-actions">${actions.length ? '<button type="button" class="button secondary" data-decide="tolak">Tolak</button><button type="button" class="button" data-decide="setujui" disabled>Setujui budget</button>' : '<span class="project-form-help">Menunggu keputusan Approver atau Admin.</span>'}</footer>
+  </div>`;
+  document.body.appendChild(dialog);
+  const body = dialog.querySelector('[data-body]'), approve = dialog.querySelector('[data-decide="setujui"]');
+  dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => dialog.remove());
+  dialog.querySelector('footer').addEventListener('click', async event => {
+    const button = event.target.closest('[data-decide]');
+    if (!button || button.disabled) return;
+    const buttons = [...dialog.querySelectorAll('[data-decide]')], before = buttons.map(el => el.disabled);
+    buttons.forEach(el => { el.disabled = true; });
+    if (await decide(revision.id, button.dataset.decide)) dialog.close();
+    else buttons.forEach((el, i) => { el.disabled = before[i]; });
+  });
+  dialog.showModal();
+  try {
+    const data = await state.bridge.callRpc(RBC_RPC.PRATINJAU_IMPORT_BUDGET, { p_proyek_id: projectId, p_revisi_id: revision.id });
+    const comparison = compareBudget(data?.kategori || []);
+    body.innerHTML = budgetCompareHtml(comparison, data?.item || []);
+    if (approve) approve.disabled = comparison.conflicts.length > 0;
+  } catch (error) { body.innerHTML = `<p class="project-form-help">${esc(budgetRpcError(error, 'Pratinjau gagal dimuat.'))}</p>`; }
 }
 
 function openRevisionForm(state, { projectId, categories, onDone }) {
@@ -133,36 +167,44 @@ function openRevisionForm(state, { projectId, categories, onDone }) {
 export function bindBudgetRevisions(state, { projectId, role, getCategories, onChanged }) {
   const section = document.getElementById('budgetRevisions'), openButton = document.getElementById('budgetReviseOpen');
   const userId = state.profile?.user_id;
-  let hasRequests = null;
+  let revisions = [];
   async function refresh() {
     try {
       const data = await state.bridge.callRpc(RBC_RPC.DAFTAR_REVISI_BUDGET, { p_proyek_id: projectId });
-      const revisions = data?.revisi || [];
-      hasRequests = Boolean(data?.punya_pengajuan);
+      revisions = data?.revisi || [];
       section.innerHTML = revisionListHtml(revisions, role, userId);
       section.hidden = !revisions.length;
     } catch (error) {
-      hasRequests = null;
+      revisions = [];
       section.innerHTML = `<h2>Revisi budget</h2><p class="project-form-help">${esc(budgetRpcError(error, 'Daftar revisi gagal dimuat.'))}</p>`;
       section.hidden = false;
     }
   }
   openButton?.addEventListener('click', () => openRevisionForm(state, { projectId, categories: getCategories(), onDone: refresh }));
-  section.addEventListener('click', async event => {
-    const button = event.target.closest('[data-revision-action]');
-    if (!button) return;
-    const action = button.dataset.revisionAction;
+  /** true jika keputusan tersimpan. */
+  async function decide(revisionId, action) {
+    const isImport = revisions.find(r => r.id === revisionId)?.jenis === 'import';
     let note = '';
     if (action === 'tolak') {
       note = (window.prompt('Alasan penolakan (minimal 3 karakter):') || '').trim();
-      if (note.length < 3) { showNotice('Penolakan dibatalkan karena alasannya belum diisi.'); return; }
-    } else if (!window.confirm(action === 'setujui' ? 'Setujui revisi ini? Budget langsung berubah.' : 'Batalkan usulan revisi ini?')) return;
+      if (note.length < 3) { showNotice('Penolakan dibatalkan karena alasannya belum diisi.'); return false; }
+    } else if (!window.confirm(action === 'setujui' ? (isImport ? 'Setujui budget ini? Seluruh budget proyek diganti.' : 'Setujui revisi ini? Budget langsung berubah.') : 'Batalkan usulan revisi ini?')) return false;
     section.querySelectorAll('button').forEach(el => { el.disabled = true; });
+    let saved = false;
     try {
-      await state.bridge.callRpc(RBC_RPC.PUTUSKAN_REVISI_BUDGET, { p_revisi_id: button.dataset.revisionId, p_aksi: action, p_catatan: note });
+      await state.bridge.callRpc(RBC_RPC.PUTUSKAN_REVISI_BUDGET, { p_revisi_id: revisionId, p_aksi: action, p_catatan: note });
+      saved = true;
       showNotice({ setujui: 'Revisi disetujui. Budget sudah berubah.', tolak: 'Revisi ditolak.', batalkan: 'Usulan dibatalkan.' }[action]);
     } catch (error) { showNotice(budgetRpcError(error, 'Keputusan gagal disimpan.')); }
     await onChanged();
+    return saved;
+  }
+  section.addEventListener('click', event => {
+    const preview = event.target.closest('[data-revision-preview]'), button = event.target.closest('[data-revision-action]');
+    if (button) { decide(button.dataset.revisionId, button.dataset.revisionAction); return; }
+    const revision = preview && revisions.find(r => r.id === preview.dataset.revisionPreview);
+    if (revision) openImportDraft(state, { projectId, revision, role, userId, decide });
   });
-  return { refresh, hasRequests: () => hasRequests };
+  const pending = () => revisions.filter(r => r.status === 'menunggu');
+  return { refresh, hasPending: () => pending().length > 0, hasImportDraft: () => pending().some(r => r.jenis === 'import') };
 }
