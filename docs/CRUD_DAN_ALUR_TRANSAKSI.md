@@ -134,3 +134,25 @@ Status diperiksa di database live pada 2 Januari 2027.
 | `20261231210000_budget_reimport_draft.sql` | Import budget oleh Pemohon lewat draft, dan import ulang untuk proyek yang sudah berjalan | Sudah berjalan |
 
 Perbarui kolom Status setiap kali ada file yang dijalankan.
+
+## 9. Status uji
+
+Diperiksa pada 2 Januari 2027. **Sudah** berarti jejaknya ada di database live (proyek TEST-001 atau TEST-002). **Belum** berarti baru lulus tes otomatis dan masih perlu dicoba di browser.
+
+| Bagian | Sudah | Belum |
+|---|---|---|
+| 1. Alur transaksi | Pengajuan sampai QC di kedua proyek | – |
+| 2. Jenis kebutuhan | Kategori otomatis untuk Material | Pengajuan Upah dan Subkon Purlog dengan aturan terbaru |
+| 3. CRUD per tab | Ubah harga, pembayaran, bukti, QC, status Master Item | Peran QC, karena belum ada akun dengan peran ini |
+| 4. Pengajuan dicentang | Hapus | Tolak lalu Ajukan ulang |
+| 5. Koreksi transaksi | Hapus transaksi, batalkan persetujuan QC, potong tagihan | Retur; kembalikan pesanan ke Open |
+| 6. Import dan revisi budget | Ubah nilai, pindah antar kategori, tambah kategori; draft import dikirim, dibatalkan, dan ditolak | Setujui draft import; import ulang oleh Admin |
+| 7. Status proyek | Nonaktifkan dan aktifkan lagi | – |
+
+Tiga hal berikut tidak meninggalkan jejak di database, jadi hanya bisa dipastikan di layar:
+
+- [ ] Ajukan ulang menyalin isi Pengajuan lama ke form.
+- [ ] Import ditolak jika kategori yang sudah punya Komitmen atau Aktual tidak ada di budget baru, atau nilainya lebih kecil dari yang sudah terpakai.
+- [ ] Kolom jumlah pembayaran di Pemesanan menampilkan titik ribuan saat diketik.
+
+Pindahkan isi kolom Belum ke Sudah setelah dicoba, dan perbarui tanggalnya.
