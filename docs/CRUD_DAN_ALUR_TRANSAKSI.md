@@ -105,6 +105,13 @@ Pembatalan pembayaran di sini hanya mengubah catatan RBCost. Uang yang sudah dit
 - Pengusul tidak dapat menyetujui usulannya sendiri, kecuali Admin.
 - Jika budget kategori sudah berubah sejak diusulkan, usulan ubah nilai harus ditolak dan dibuat ulang.
 
+**Detail kategori** (klik nama kategori di tab Budgeting) menampilkan item RAB beserta transaksinya.
+
+- Material dan Subkon Purlog: kolom Transaksi berisi nomor Pengajuan, status, dan nilainya, dipasangkan lewat produk yang sama. Nomornya membuka detail Pemesanan.
+- Transaksi yang produknya tidak ada di RAB diberi tanda "Tidak ada di RAB". Budget lama yang itemnya belum menyimpan produk menampilkan "Belum terhubung ke item RAB" sampai di-import ulang.
+- Upah dan Subkon PM: transaksi tampil di atas daftar pekerjaan dan tidak dipasangkan per baris.
+- Pengajuan menunggu tampil terpisah dan belum dihitung sebagai Komitmen. Pemesanan yang dihapus tetap tampil, tetapi tidak dihitung.
+
 ## 7. Status proyek
 
 Admin menonaktifkan atau mengaktifkan proyek di tab Admin.
@@ -134,6 +141,7 @@ Status diperiksa di database live pada 2 Januari 2027.
 | `20261231200000_match_request_category.sql` | Kategori budget Pengajuan mengikuti kategori Mekari itemnya | Sudah berjalan |
 | `20261231210000_budget_reimport_draft.sql` | Import budget oleh Pemohon lewat draft, dan import ulang untuk proyek yang sudah berjalan | Sudah berjalan |
 | `20270102090000_budget_import_pending_requests.sql` | Pratinjau import menyertakan Pengajuan yang masih menunggu, untuk peringatan | Sudah berjalan |
+| `20270102100000_budget_detail_item_transactions.sql` | Detail kategori: produk per item RAB dan Pengajuan yang menunggu | Sudah berjalan |
 
 Perbarui kolom Status setiap kali ada file yang dijalankan.
 

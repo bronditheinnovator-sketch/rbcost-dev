@@ -1,6 +1,7 @@
 import { esc, formatRupiah, showNotice } from '../shared.js';
 import { RBC_RPC } from '../api/rbcost-rpc.js';
 import { isServiceType, singleLevelLabel } from './pengajuan.js';
+import { budgetDetailHtml } from './budget-detail.js';
 import { openBudgetImport } from './budget-import.js';
 import { bindBudgetRevisions } from './budget-revisi.js';
 
@@ -302,49 +303,9 @@ export function bindBudgeting(state) {
     try {
       const data = await state.bridge.callRpc(RBC_RPC.DETAIL_BUDGET_KATEGORI, { p_kategori_id: categoryId });
       const category = data?.kategori || {};
-      const rabItems = data?.rab_items || [];
-      // Komitmen Pemesanan yang dihapus sudah dilepas dari kategori, jadi tidak dihitung lagi.
-      const transactions = (data?.transaksi || []).map(item => item.dihapus_pada ? { ...item, nilai_komitmen: 0 } : item);
       $('budgetDetailTitle').textContent = category.nama || 'Detail kategori';
       $('budgetDetailSubtitle').textContent = [budgetGroupName(category), category.subkelompok, category.kode_akun ? 'Kode: ' + category.kode_akun : ''].filter(Boolean).join(' · ');
-      const rabTotal = rabItems.reduce((sum, item) => sum + Number(item.nilai_total || 0), 0);
-      const transactionTotal = transactions.reduce((sum, item) => sum + Number(item.nilai_total || 0), 0);
-      const transactionActual = transactions.reduce((sum, item) => sum + Number(item.nilai_aktual || 0), 0);
-      const transactionCommitment = transactions.reduce((sum, item) => sum + Number(item.nilai_komitmen || 0), 0);
-      const date = value => value ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(value)) : '-';
-      const statusLabel = value => ({ open: 'Open', need_review: 'Need Review', closed: 'Closed' }[value] || value || '-');
-      const statusClass = value => ({ open: 'wait', need_review: 'review', closed: 'closed' }[value] || '');
-      detailContent.innerHTML = `
-        <section class="budget-detail-summary">
-          <div><span>Budget kategori</span><strong>${moneyBudgeting(category.nilai_budget)}</strong></div>
-          <div><span>Aktual kategori</span><strong>${moneyBudgeting(category.nilai_aktual)}</strong></div>
-          <div><span>Komitmen kategori</span><strong>${moneyBudgeting(category.nilai_komitmen)}</strong></div>
-          <div><span>Sisa kategori</span><strong>${moneyBudgeting(category.sisa)}</strong></div>
-        </section>
-        <section class="budget-detail-section">
-          <div class="budget-detail-section-head"><div><h3>Item RAB</h3><p>Rincian penyusun budget awal kategori ini.</p></div><strong>${moneyBudgeting(rabTotal)}</strong></div>
-          ${rabItems.length ? `<div class="budget-detail-table-wrap"><table class="budget-detail-table"><thead><tr><th>Nama item</th><th>Volume</th><th>Satuan</th><th>Nilai RAB</th></tr></thead><tbody>${rabItems.map(item => `<tr><td>${esc(item.nama_item)}${item.kelompok ? `<small>${esc(item.kelompok)}</small>` : ''}</td><td>${Number(item.qty || 0).toLocaleString('id-ID')}</td><td>${esc(item.satuan || '-')}</td><td>${moneyBudgeting(item.nilai_total)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="budget-detail-empty">Belum ada rincian item RAB yang tercatat untuk kategori ini.</p>'}
-        </section>
-        <section class="budget-detail-section">
-          <div class="budget-detail-section-head"><div><h3>Asal transaksi & pengeluaran</h3><p>Setiap baris berasal dari item Pemesanan yang terhubung ke LV3 ini.</p></div><strong>${moneyBudgeting(transactionTotal)}</strong></div>
-          <div class="budget-detail-mini-totals"><span>Aktual tercatat <strong>${moneyBudgeting(transactionActual)}</strong></span><span>Komitmen tersisa <strong>${moneyBudgeting(transactionCommitment)}</strong></span></div>
-          ${transactions.length ? `<div class="budget-detail-transactions">${transactions.map(item => `
-            <article class="budget-detail-transaction budget-detail-transaction-clickable" data-open-order-id="${esc(item.pemesanan_id)}" tabindex="0" role="button" aria-label="Buka detail Pemesanan ${esc(item.nomor_pengajuan || "")}">
-              <div class="budget-detail-transaction-head">
-                <div><strong>${esc(item.nama_item || 'Item tanpa nama')}</strong><small>${esc(item.nomor_pengajuan || 'Pengajuan')} · ${esc(item.nama_pemohon || 'Pemohon tidak diketahui')} · ${date(item.tanggal)}</small></div>
-                <span class="tag ${statusClass(item.status_pemesanan)}">${esc(statusLabel(item.status_pemesanan))}</span>
-              </div>
-              ${item.dihapus_pada ? `<p class="budget-detail-deleted-warning">Pemesanan dihapus pada ${date(item.dihapus_pada)}. Alasan: ${esc(item.alasan_hapus || '-')}.</p>` : ''}
-              <div class="budget-detail-transaction-meta"><span>Qty: ${Number(item.qty || 0).toLocaleString('id-ID')} ${esc(item.satuan || '')}</span><span>Harga aktual: ${moneyBudgeting(item.harga_aktual)}</span><span>Total item: <strong>${moneyBudgeting(item.nilai_total)}</strong></span></div>
-              <div class="budget-detail-transaction-values"><span>Aktual <strong>${moneyBudgeting(item.nilai_aktual)}</strong></span><span>Komitmen <strong>${moneyBudgeting(item.nilai_komitmen)}</strong></span>${Number(item.nilai_dilepas) > 0 ? `<span>Kembali ke sisa budget <strong>${moneyBudgeting(item.nilai_dilepas)}</strong></span>` : ''}</div>
-              ${Number(item.perubahan_harga_menunggu || 0) ? `<p class="budget-detail-note">${item.perubahan_harga_menunggu} perubahan harga menunggu persetujuan.</p>` : ''}
-              ${(item.penerimaan || []).length ? `<details class="budget-detail-receipts"><summary>Riwayat QC / penerimaan (${item.penerimaan.length})</summary><div>${item.penerimaan.map(receipt => `<p><span class="tag ${receipt.status === 'disetujui' ? 'closed' : receipt.status === 'menunggu_review' ? 'wait' : 'rejected'}">${esc(receipt.status)}</span> ${Number(receipt.qty_diterima || 0).toLocaleString('id-ID')} ${esc(item.satuan || '')} · ${moneyBudgeting(receipt.nilai)} · ${date(receipt.dibuat_pada)}${receipt.catatan ? ' · ' + esc(receipt.catatan) : ''}${receipt.alasan_kembali ? ' · Alasan: ' + esc(receipt.alasan_kembali) : ''}</p>`).join('')}</div></details>` : ''}
-            </article>`).join('')}</div>` : '<p class="budget-detail-empty">Belum ada transaksi Pemesanan yang terhubung ke kategori ini.</p>'}
-        </section>
-        <p class="budget-detail-footnote">Catatan: Material menjadi Aktual setelah penerimaan QC disetujui; Upah, Subkon PM, dan Subkon Purlog menjadi Aktual saat Pemesanan Closed. Komitmen adalah nilai Pemesanan yang belum menjadi Aktual. Pembayaran vendor tidak disamakan dengan realisasi biaya.</p>
-      `;
-
-
+      detailContent.innerHTML = budgetDetailHtml(data);
     } catch (error) {
       detailContent.innerHTML = `<p class="budget-detail-error">${esc(error?.message || 'Detail kategori gagal dimuat.')}</p>`;
     }
@@ -431,12 +392,14 @@ export function bindBudgeting(state) {
 
   detailContent.addEventListener('click', (event) => {
     const card = event.target.closest('[data-open-order-id]');
-    if (!card || event.target.closest('details, summary, button, a')) return;
+    const control = event.target.closest('details, summary, button, a');
+    if (!card || (control && control !== card)) return;
     openOrderDetail(card.dataset.openOrderId);
   });
   detailContent.addEventListener('keydown', (event) => {
     const card = event.target.closest('[data-open-order-id]');
-    if (!card || (event.key !== 'Enter' && event.key !== ' ')) return;
+    // Tombol sudah memicu klik sendiri saat Enter atau spasi ditekan.
+    if (!card || event.target.closest('button, summary, a') || (event.key !== 'Enter' && event.key !== ' ')) return;
     event.preventDefault();
     openOrderDetail(card.dataset.openOrderId);
   });

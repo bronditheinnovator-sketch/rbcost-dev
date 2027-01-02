@@ -26,6 +26,7 @@ const BUNDLE_ORDER = [
   'frontend/js/modules/qc.js',
   'frontend/js/modules/budget-import.js',
   'frontend/js/modules/budget-revisi.js',
+  'frontend/js/modules/budget-detail.js',
   'frontend/js/modules/budgeting.js',
   'frontend/js/modules/kalkulator.js',
   'frontend/js/modules/admin-master.js',

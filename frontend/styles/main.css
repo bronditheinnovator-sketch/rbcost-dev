@@ -2279,6 +2279,7 @@ h1 {
 .budget-detail-table th { padding:9px 10px; background:var(--bg); color:var(--muted); text-align:left; white-space:nowrap; font-size:10px; }
 .budget-detail-table td { padding:9px 10px; border-top:1px solid var(--line); }
 .budget-detail-table td:nth-child(n+2),.budget-detail-table th:nth-child(n+2) { text-align:right; white-space:nowrap; }
+.budget-detail-ref + .budget-detail-ref { margin-top:5px; }
 .budget-detail-transactions { display:grid; gap:9px; }
 .budget-detail-transaction { padding:12px; border:1px solid var(--line); border-radius:9px; background:#fff; }
 .budget-detail-transaction-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
