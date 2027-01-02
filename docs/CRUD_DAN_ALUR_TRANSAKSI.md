@@ -95,6 +95,7 @@ Pembatalan pembayaran di sini hanya mengubah catatan RBCost. Uang yang sudah dit
 - **Admin:** budget langsung berlaku. **Pemohon:** budget awal dan import ulang menjadi draft, lalu disetujui atau ditolak Approver atau Admin lewat **Lihat pratinjau**.
 - Import ulang mengganti seluruh budget proyek dan boleh dilakukan walaupun transaksi sudah berjalan. Aktual, Komitmen, dan riwayatnya tidak berubah.
 - Import ulang ditolak jika kategori yang sudah punya Aktual atau Komitmen tidak ada di budget baru, atau budget barunya lebih kecil dari yang sudah terpakai. Ini diperiksa lagi saat draft disetujui.
+- Pengajuan yang masih menunggu belum tercatat di Komitmen, jadi tidak menahan import. Jika budgetnya hilang atau tidak cukup lagi, pratinjau menampilkan peringatan berisi nomor, pemohon, item, dan nilainya. Pengajuan itu tidak bisa disetujui sampai budgetnya ditambah.
 - Kategori yang tidak ada di budget baru dan belum terpakai dihapus. Jika masih punya riwayat Pengajuan atau revisi, kategorinya tetap ada dengan budget Rp 0.
 - Import tidak bisa dilakukan selama ada usulan revisi yang menunggu. Selama draft menunggu, revisi lain juga dikunci, tetapi Pengajuan dan Pemesanan tetap berjalan.
 
@@ -132,6 +133,7 @@ Status diperiksa di database live pada 2 Januari 2027.
 | `20261231190000_request_closing_details.sql` | Waktu, pelaku, dan fase saat Pengajuan ditolak atau dibatalkan | Sudah berjalan |
 | `20261231200000_match_request_category.sql` | Kategori budget Pengajuan mengikuti kategori Mekari itemnya | Sudah berjalan |
 | `20261231210000_budget_reimport_draft.sql` | Import budget oleh Pemohon lewat draft, dan import ulang untuk proyek yang sudah berjalan | Sudah berjalan |
+| `20270102090000_budget_import_pending_requests.sql` | Pratinjau import menyertakan Pengajuan yang masih menunggu, untuk peringatan | Sudah berjalan |
 
 Perbarui kolom Status setiap kali ada file yang dijalankan.
 
@@ -146,7 +148,7 @@ Diperiksa pada 2 Januari 2027. **Sudah** berarti jejaknya ada di database live (
 | 3. CRUD per tab | Ubah harga, pembayaran, bukti, QC, status Master Item | Peran QC, karena belum ada akun dengan peran ini |
 | 4. Pengajuan dicentang | Hapus | Tolak lalu Ajukan ulang |
 | 5. Koreksi transaksi | Hapus transaksi, batalkan persetujuan QC, potong tagihan | Retur; kembalikan pesanan ke Open |
-| 6. Import dan revisi budget | Ubah nilai, pindah antar kategori, tambah kategori; draft import dikirim, dibatalkan, dan ditolak | Setujui draft import; import ulang oleh Admin |
+| 6. Import dan revisi budget | Ubah nilai, pindah antar kategori, tambah kategori; draft import dikirim, dibatalkan, ditolak, dan disetujui | Peringatan Pengajuan tanpa budget; import ulang oleh Admin |
 | 7. Status proyek | Nonaktifkan dan aktifkan lagi | – |
 
 Tiga hal berikut tidak meninggalkan jejak di database, jadi hanya bisa dipastikan di layar:

@@ -123,7 +123,16 @@ export function budgetPayload(items) {
 
 const COMPARE_ORDER = ['bentrok', 'baru', 'hilang', 'turun', 'naik', 'tetap'];
 /** Baris perbandingan dari database → status per kategori. `bentrok` berarti import akan ditolak. */
-export function compareBudget(rows) {
+export function compareBudget(rows, requests = []) {
+  // Pengajuan yang menunggu belum masuk Komitmen, jadi dihitung terpisah terhadap sisa budget baru.
+  const waiting = rows.flatMap((row) => {
+    const group = requests.filter((request) => row.kategori_id && request.kategori_id === row.kategori_id);
+    if (!group.length) return [];
+    const ada = row.nilai_baru !== null && row.nilai_baru !== undefined;
+    const sisa = roundMoney((Number(row.nilai_baru) || 0) - (Number(row.nilai_aktual) || 0) - (Number(row.nilai_komitmen) || 0));
+    const nilai = roundMoney(group.reduce((total, request) => total + (Number(request.nilai) || 0), 0));
+    return sisa >= 0 && nilai > sisa ? [{ lv2: row.lv2 || '', lv3: row.lv3 || '', ada, sisa, nilai, requests: group }] : [];
+  });
   const result = rows.map((row) => {
     const lama = roundMoney(Number(row.nilai_lama) || 0), ada = row.nilai_baru !== null && row.nilai_baru !== undefined;
     const baru = ada ? roundMoney(Number(row.nilai_baru) || 0) : 0;
@@ -133,5 +142,5 @@ export function compareBudget(rows) {
   }).filter((row) => row.status !== 'hilang' || row.lama > 0)
     .sort((a, b) => COMPARE_ORDER.indexOf(a.status) - COMPARE_ORDER.indexOf(b.status) || Math.abs(b.selisih) - Math.abs(a.selisih));
   const sum = (key) => roundMoney(result.reduce((total, row) => total + row[key], 0));
-  return { rows: result, conflicts: result.filter((row) => row.status === 'bentrok'), lama: sum('lama'), baru: sum('baru'), terpakai: sum('terpakai') };
+  return { rows: result, waiting, waitingCount: new Set(waiting.flatMap((group) => group.requests.map((request) => request.nomor))).size, conflicts: result.filter((row) => row.status === 'bentrok'), lama: sum('lama'), baru: sum('baru'), terpakai: sum('terpakai') };
 }

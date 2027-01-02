@@ -70,6 +70,25 @@ test('Import ulang: kategori terpakai yang hilang atau kurang ditandai bentrok',
   assert.match(revisionText({ jenis: 'import', nilai_lama: 0, nilai_baru: 50, sumber: 'rap.xlsx' }).detail, /rap\.xlsx/);
 });
 
+test('Import ulang: pengajuan menunggu tanpa budget yang cukup diberi peringatan, tidak ditolak', async () => {
+  const { budgetCompareHtml } = await import('../frontend/js/modules/budget-import.js');
+  const rows = [
+    { kategori_id: 'hpl', jenis_item: 'material', lv2: 'Kayu', lv3: 'HPL', nilai_lama: 0, nilai_baru: null, nilai_aktual: 0, nilai_komitmen: 0 },
+    { kategori_id: 'cat', jenis_item: 'material', lv2: 'Cat', lv3: 'Tembok', nilai_lama: 100, nilai_baru: 100, nilai_aktual: 30, nilai_komitmen: 20 },
+    { kategori_id: 'pas', jenis_item: 'material', lv2: 'Batu', lv3: 'Pasir', nilai_lama: 100, nilai_baru: 50, nilai_aktual: 0, nilai_komitmen: 0 },
+    { kategori_id: null, jenis_item: 'upah', lv2: '', lv3: 'Upah', nilai_lama: 0, nilai_baru: 9, nilai_aktual: 0, nilai_komitmen: 0 }
+  ];
+  const ask = (kategori_id, nomor, nilai) => ({ kategori_id, nomor, nilai, item: '<i>' + nomor + '</i>', nama_pemohon: 'Budi' });
+  // Cat: masing-masing muat, tetapi gabungannya melebihi sisa 50. Pasir: pas dengan sisanya.
+  const result = compareBudget(rows, [ask('hpl', 'PR-1', 10), ask('cat', 'PR-1', 30), ask('cat', 'PR-2', 30), ask('pas', 'PR-3', '50.00')]);
+  assert.deepEqual(result.waiting.map(g => [g.lv3, g.ada, g.sisa, g.nilai]), [['HPL', false, 0, 10], ['Tembok', true, 50, 60]]);
+  assert.equal(result.waitingCount, 2);
+  assert.equal(result.conflicts.length, 0);
+  const html = budgetCompareHtml(result);
+  assert.ok(html.includes('2 pengajuan yang masih menunggu') && html.includes('&lt;i&gt;PR-1&lt;/i&gt;') && !html.includes('PR-3'));
+  assert.ok(!budgetCompareHtml(compareBudget(rows)).includes('budget-import-warning'));
+});
+
 test('Budgeting: baris total menjumlahkan semua kategori yang tampil', async () => {
   const { budgetTotalRow } = await import('../frontend/js/modules/budgeting.js');
   const items = [{ nilai_budget: '1000', nilai_aktual: '100', nilai_komitmen: '200' }, { nilai_budget: '500.5', nilai_aktual: 0, nilai_komitmen: '900', sisa: '-399.5' }];

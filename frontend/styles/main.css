@@ -2508,6 +2508,8 @@ h1 {
 .budget-compare details ul { margin:4px 0; padding-left:18px; }
 .budget-import-issues { margin:12px 0; padding:10px 14px; border-radius:8px; background:#fae9e7; color:#9f342f; font-size:12px; }
 .budget-import-issues ul { margin:6px 0 0; padding-left:18px; }
+.budget-import-warning { background:#fff2d5; color:#6f480a; }
+.budget-import-warning p { margin:8px 0 0; }
 .budget-import-unmatched { max-height:320px; overflow:auto; }
 .budget-import-unmatched select { max-width:340px; }
 .budget-import-categories { margin:14px 0; font-size:12px; }

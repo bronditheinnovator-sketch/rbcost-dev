@@ -17,6 +17,15 @@ export function budgetRpcError(error, fallback) {
 const COMPARE_LABEL = { bentrok: ['rejected', 'Tidak cukup'], baru: ['closed', 'Baru'], hilang: ['cancelled', 'Dihapus'], turun: ['review', 'Turun'], naik: ['wait', 'Naik'], tetap: ['', 'Tetap'] };
 const typeName = jenis => Object.values(BUDGET_TYPES).find(type => type.jenis === jenis)?.label || jenis;
 
+/** Pengajuan menunggu yang budgetnya hilang atau tidak cukup setelah import. Hanya peringatan. */
+function waitingRequestsHtml({ waiting, waitingCount }) {
+  if (!waiting.length) return '';
+  return `<div class="budget-import-issues budget-import-warning" role="status"><strong>Perhatian: ${waitingCount.toLocaleString('id-ID')} pengajuan yang masih menunggu tidak akan punya budget yang cukup.</strong>
+    <ul>${waiting.map(group => `<li>${esc([group.lv2, group.lv3].filter(Boolean).join(' › '))}: ${group.ada ? 'sisa budget nanti ' + formatRupiah(group.sisa) + ', yang diajukan ' + formatRupiah(group.nilai) : 'tidak ada di budget baru'}.
+      <ul>${group.requests.map(r => `<li><strong>${esc(r.nomor)}</strong> · ${esc(r.nama_pemohon || '-')} · ${esc(r.item)} · ${formatRupiah(r.nilai)}</li>`).join('')}</ul></li>`).join('')}</ul>
+    <p>Import tetap bisa dilanjutkan, tetapi pengajuan itu tidak bisa disetujui sampai budgetnya ditambah.</p></div>`;
+}
+
 /** Budget lama dibanding budget baru. `items` hanya ada saat memeriksa draft. */
 export function budgetCompareHtml(comparison, items = []) {
   const money = value => `${value > 0 ? '+' : value < 0 ? '−' : ''}${formatRupiah(Math.abs(value))}`;
@@ -36,6 +45,7 @@ export function budgetCompareHtml(comparison, items = []) {
   const changed = comparison.rows.filter(r => r.status !== 'tetap'), same = comparison.rows.filter(r => r.status === 'tetap');
   return `<div class="budget-compare-total"><span>Budget lama <strong>${formatRupiah(comparison.lama)}</strong></span><span>Budget baru <strong>${formatRupiah(comparison.baru)}</strong></span><span>Selisih <strong>${money(comparison.baru - comparison.lama)}</strong></span><span>Sudah terpakai <strong>${formatRupiah(comparison.terpakai)}</strong></span></div>
     ${comparison.conflicts.length ? `<div class="budget-import-issues" role="alert"><strong>Ditolak: ${comparison.conflicts.length} kategori tidak mencukupi yang sudah terpakai.</strong><ul>${comparison.conflicts.map(r => `<li>${esc([r.lv2, r.lv3].filter(Boolean).join(' › '))} terpakai ${formatRupiah(r.terpakai)}, ${r.ada ? 'budget barunya hanya ' + formatRupiah(r.baru) : 'tidak ada di budget baru'}.</li>`).join('')}</ul></div>` : ''}
+    ${waitingRequestsHtml(comparison)}
     ${changed.length ? table(changed) : '<p class="project-form-help">Tidak ada nilai kategori yang berubah.</p>'}
     ${same.length ? `<details class="budget-import-categories"><summary>${same.length.toLocaleString('id-ID')} kategori tetap sama</summary>${table(same)}</details>` : ''}`;
 }
@@ -133,9 +143,10 @@ export function openBudgetImport(state, { projectId, projectLabel, role, categor
     try {
       const data = await state.bridge.callRpc(RBC_RPC.PRATINJAU_IMPORT_BUDGET, { p_proyek_id: projectId, p_items: budgetPayload(items) });
       if (current !== compareToken) return;
-      comparison = compareBudget(data?.kategori || []);
+      comparison = compareBudget(data?.kategori || [], data?.pengajuan || []);
       area.innerHTML = '<h3>Perubahan dari budget sekarang</h3>' + budgetCompareHtml(comparison);
       if (comparison.conflicts.length) status.textContent = fileName + ' · ditolak, lihat kategori yang tidak cukup di bawah.';
+      else if (comparison.waiting.length) status.textContent += ' Ada ' + comparison.waitingCount + ' pengajuan menunggu yang budgetnya tidak cukup, lihat di bawah.';
     } catch (error) {
       if (current !== compareToken) return;
       area.innerHTML = '';
