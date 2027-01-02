@@ -1,4 +1,4 @@
-import { esc, formatRupiah, showNotice } from '../shared.js';
+import { esc, formatRupiah, showNotice, pageHead, roleLabel } from '../shared.js';
 import { RBC_RPC } from '../api/rbcost-rpc.js';
 
 /** Alasan proyek belum bisa dinonaktifkan. Kosong jika sudah bisa. */
@@ -18,7 +18,7 @@ function projectRows(projects) {
     return `<tr>
       <td><strong>${esc(project.kode)}</strong></td>
       <td>${esc(project.nama)}${blockers ? `<span class="pr-muted">${esc(blockers)}</span>` : ''}</td>
-      <td><span class="tag ${active ? '' : 'wait'}">${active ? 'Aktif' : 'Nonaktif'}</span></td>
+      <td><span class="tag ${active ? 'closed' : 'cancelled'}">${active ? 'Aktif' : 'Nonaktif'}</span></td>
       <td><button type="button" class="button secondary project-edit-button" data-project-id="${esc(project.id)}">Edit</button>${known ? ` <button type="button" class="button secondary project-status-button" data-project-id="${esc(project.id)}" ${blockers ? `disabled title="Selesaikan dulu: ${esc(blockers)}"` : ''}>${active ? 'Nonaktifkan' : 'Aktifkan'}</button>` : ''}</td>
     </tr>`;
   }).join('') || '<tr><td colspan="4" class="project-empty">Belum ada proyek. Gunakan formulir di atas untuk membuat proyek pertama.</td></tr>';
@@ -44,9 +44,10 @@ export function renderAdminMaster(state) {
   `).join('');
 
   return `
-    <div class="eyebrow">Pengaturan &amp; Master Data · Admin</div>
-    <h1>Manajemen Proyek <span class="tag">Khusus Admin</span></h1>
-    <p class="sub">Kelola data proyek dan atur pengguna yang dapat mengakses setiap proyek.</p>
+    ${pageHead({
+      eyebrow: 'Pengaturan · Admin', title: 'Manajemen Proyek',
+      sub: 'Kelola data proyek dan atur pengguna yang dapat mengakses setiap proyek.'
+    })}
 
     <section class="box project-form-box">
       <h2 id="projectFormTitle">Tambah Proyek</h2>
@@ -63,8 +64,8 @@ export function renderAdminMaster(state) {
           </label>
         </div>
         <div class="project-form-actions">
-          <button class="button primary" id="saveProjectButton" type="submit">Simpan Proyek</button>
-          <button class="button secondary" id="cancelProjectEdit" type="button" hidden>Batal Edit</button>
+          <button class="button primary" id="saveProjectButton" type="submit">Simpan proyek</button>
+          <button class="button secondary" id="cancelProjectEdit" type="button" hidden>Batal edit</button>
         </div>
         <p class="project-form-help">Kode dan nama wajib diisi. Kode proyek harus unik.</p>
       </form>
@@ -76,11 +77,11 @@ export function renderAdminMaster(state) {
           <h2>Daftar Proyek</h2>
           <p class="project-form-help">Proyek nonaktif tidak tampil di pilihan proyek dan tidak menerima Pengajuan baru. Datanya tetap tersimpan.</p>
         </div>
-        <span class="tag" id="projectCount">${projects.length} proyek</span>
+        <span class="project-form-help" id="projectCount">${projects.length} proyek</span>
       </div>
-      <div class="project-table-wrap">
-        <table class="project-table">
-          <thead><tr><th>Kode</th><th>Nama Proyek</th><th>Status</th><th>Aksi</th></tr></thead>
+      <div class="table-wrap">
+        <table class="data-table project-table">
+          <thead><tr><th>Kode</th><th>Nama proyek</th><th>Status</th><th>Aksi</th></tr></thead>
           <tbody id="projectTableBody">${projectRows(projects)}</tbody>
         </table>
       </div>
@@ -118,7 +119,7 @@ export function renderAdminMaster(state) {
           </label>
         </div>
         <div class="project-form-actions">
-          <button class="button primary" id="saveAccessButton" type="submit" ${projects.length ? '' : 'disabled'}>Simpan Akses</button>
+          <button class="button primary" id="saveAccessButton" type="submit" ${projects.length ? '' : 'disabled'}>Simpan akses</button>
         </div>
         <p class="project-form-help">Jika satu orang memiliki lebih dari satu tanggung jawab, tambahkan peran lainnya secara terpisah.</p>
       </form>
@@ -127,8 +128,8 @@ export function renderAdminMaster(state) {
         <h3>Daftar akses</h3>
         <span id="accessLoadState" class="project-form-help" aria-live="polite">${projects.length ? 'Memuat daftar akses...' : 'Pilih atau buat proyek terlebih dahulu.'}</span>
       </div>
-      <div class="project-table-wrap">
-        <table class="project-table access-table">
+      <div class="table-wrap">
+        <table class="data-table project-table access-table">
           <thead><tr><th>Pengguna</th><th>Peran</th><th>Status</th><th>Aksi</th></tr></thead>
           <tbody id="accessTableBody">
             <tr><td colspan="4" class="access-empty">Pilih proyek untuk melihat daftar akses.</td></tr>
@@ -193,7 +194,7 @@ export function bindAdminMaster(state) {
     form.reset();
     idInput.value = '';
     title.textContent = 'Tambah Proyek';
-    saveButton.textContent = 'Simpan Proyek';
+    saveButton.textContent = 'Simpan proyek';
     cancelButton.hidden = true;
   }
 
@@ -208,7 +209,7 @@ export function bindAdminMaster(state) {
     codeInput.value = project.kode || '';
     nameInput.value = project.nama || '';
     title.textContent = 'Edit Proyek';
-    saveButton.textContent = 'Simpan Perubahan';
+    saveButton.textContent = 'Simpan perubahan';
     cancelButton.hidden = false;
     codeInput.focus();
     form.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
@@ -239,7 +240,7 @@ export function bindAdminMaster(state) {
     } catch (error) {
       showNotice(error?.message || 'Gagal menyimpan proyek.');
       saveButton.disabled = false;
-      saveButton.textContent = id ? 'Simpan Perubahan' : 'Simpan Proyek';
+      saveButton.textContent = id ? 'Simpan perubahan' : 'Simpan proyek';
     }
   });
 
@@ -265,9 +266,9 @@ export function bindAdminMaster(state) {
       accessTableBody.innerHTML = Array.isArray(rows) && rows.length
         ? rows.map((row) => `
             <tr>
-              <td><strong>${esc(row.nama || row.email)}</strong><span class="access-email">${esc(row.email)}</span></td>
-              <td>${esc(row.peran)}</td>
-              <td><span class="tag ${row.aktif ? '' : 'wait'}">${row.aktif ? (row.status || 'Aktif') : 'Nonaktif'}</span></td>
+              <td><strong>${esc(row.nama || row.email)}</strong><small>${esc(row.email)}</small></td>
+              <td>${esc(roleLabel(row.peran))}</td>
+              <td><span class="tag ${row.aktif ? 'closed' : 'cancelled'}">${row.aktif ? (row.status || 'Aktif') : 'Nonaktif'}</span></td>
               <td><button type="button" class="button secondary access-toggle-button" data-email="${esc(row.email)}" data-name="${esc(row.nama || '')}" data-role="${esc(row.peran)}" data-active="${row.aktif ? 'true' : 'false'}">${row.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button></td>
             </tr>
           `).join('')
@@ -310,7 +311,7 @@ export function bindAdminMaster(state) {
       showNotice(error?.message || 'Gagal menyimpan akses pengguna.');
     } finally {
       saveAccessButton.disabled = false;
-      saveAccessButton.textContent = 'Simpan Akses';
+      saveAccessButton.textContent = 'Simpan akses';
     }
   });
 

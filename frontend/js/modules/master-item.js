@@ -1,4 +1,4 @@
-import { esc, showNotice } from '../shared.js';
+import { esc, showNotice, pageHead, tableAmount } from '../shared.js';
 import { RBC_RPC } from '../api/rbcost-rpc.js';
 import {
   createMekariIndex, describeMatchDifferences, isExcludedLv1, matchExcelItem, matchItemKey, matchLv1Key, matchNameKey
@@ -296,6 +296,7 @@ export function deletableItems(items, selectedIds) {
     && (item.jenis_item === 'upah' || item.jenis_item === 'subkon_pm' || !String(item.mekari_item_id || '').trim()));
 }
 
+const CATALOG_TYPE = { material: 'Material', subkon_qc: 'Subkon Purlog', upah: 'Upah', subkon_pm: 'Subkon PM' };
 function renderCatalogRows(items, allItems, selectedIds) {
   if (!items.length) return '<tr><td colspan="6">Tidak ada item yang cocok.</td></tr>';
 
@@ -305,9 +306,9 @@ function renderCatalogRows(items, allItems, selectedIds) {
       <tr>
         <td><div class="master-catalog-name"><input type="checkbox" data-catalog-select="${esc(item.id)}" aria-label="Pilih ${esc(item.nama || 'item')}" ${selectedIds.has(item.id) ? 'checked' : ''}><div><strong>${esc(item.nama || 'Tanpa nama')}</strong><small>${esc(item.kode || 'Tanpa kode')}</small></div></div></td>
         <td>${esc(item.kelompok || '—')}<small>${esc(item.subkelompok || '')}</small></td>
-        <td>${esc(item.satuan || '—')}<small>${esc(item.jenis_item || '—')}</small></td>
-        <td><span class="tag ${item.aktif === true ? 'closed' : 'wait'}">${item.aktif === true ? 'Aktif' : 'Nonaktif'}</span></td>
-        <td class="master-catalog-price">${currency(item.harga_referensi)}</td>
+        <td>${esc(item.satuan || '—')}<small>${esc(CATALOG_TYPE[item.jenis_item] || item.jenis_item || '—')}</small></td>
+        <td><span class="tag ${item.aktif === true ? 'closed' : 'cancelled'}">${item.aktif === true ? 'Aktif' : 'Nonaktif'}</span></td>
+        <td class="num">${tableAmount(item.harga_referensi)}</td>
         <td><button type="button" class="button secondary master-detail-button" data-catalog-index="${index}">Detail</button> <button type="button" class="button secondary master-detail-button" data-catalog-toggle="${esc(item.id)}">${item.aktif === true ? 'Nonaktifkan' : 'Aktifkan'}</button></td>
       </tr>`;
   }).join('');
@@ -316,53 +317,48 @@ function renderCatalogRows(items, allItems, selectedIds) {
 export function renderMasterItem(state) {
   if (!state.profile?.is_admin) return '<div class="eyebrow">Master Item</div><h1>Akses Admin diperlukan</h1><section class="box"><p>Akun ini tidak memiliki hak untuk mengelola Master Item.</p></section>';
   return `
-    <div class="eyebrow">Master Data · Admin</div>
-    <h1>Master Item</h1>
-    <p class="sub">Kelola katalog item dan siapkan konversi database operasional Excel ke struktur RBCost.</p>
+    ${pageHead({
+      eyebrow: 'Master Data · Admin', title: 'Master Item',
+      sub: 'Kelola katalog item dan isi dari Excel database operasional.',
+      actions: '<button type="button" class="button secondary" id="masterCatalogReload">Muat ulang</button>'
+    })}
+    <div class="stat-grid" id="masterCatalogStats">
+      <div><span>Total item</span><strong>—</strong></div>
+      <div><span>Item aktif</span><strong>—</strong></div>
+      <div><span>Memiliki Mekari ID</span><strong>—</strong></div>
+      <div><span>Belum memiliki Mekari ID</span><strong>—</strong></div>
+    </div>
 
     <section class="box master-catalog-box">
-      <div class="master-step-heading">
-        <span>00</span>
-        <div>
-          <h2>Katalog Item</h2>
-          <p>Daftar item operasional yang sudah tersimpan di database RBCost.</p>
+      <div class="panel-head">
+        <div><h2>Katalog Item</h2><p class="project-form-help">Harga referensi dalam rupiah.</p></div>
+        <div class="panel-filters">
+          <label class="project-field panel-search">
+            <span>Cari katalog</span>
+            <input id="masterCatalogSearch" type="search" placeholder="Cari kode, nama, kategori, atau Mekari ID...">
+          </label>
+          <label class="project-field">
+            <span>Status</span>
+            <select id="masterCatalogFilter">
+              <option value="all">Semua item</option>
+              <option value="active">Aktif</option>
+              <option value="inactive">Nonaktif</option>
+              <option value="has-mekari">Sudah terhubung Mekari</option>
+              <option value="no-mekari">Belum memiliki Mekari ID</option>
+            </select>
+          </label>
+          <label class="project-field">
+            <span>Jenis</span>
+            <select id="masterCatalogType">
+              <option value="all">Semua jenis</option>
+              <option value="material">Material</option>
+              <option value="jasa">Upah dan Subkon PM</option>
+              <option value="upah">Upah</option>
+              <option value="subkon_pm">Subkon PM</option>
+              <option value="subkon_qc">Subkon Purlog</option>
+            </select>
+          </label>
         </div>
-        <button type="button" class="button secondary" id="masterCatalogReload">Muat Ulang</button>
-      </div>
-
-      <div class="master-item-stats" id="masterCatalogStats">
-        <div><span>Total item</span><strong>—</strong></div>
-        <div><span>Item aktif</span><strong>—</strong></div>
-        <div><span>Memiliki Mekari ID</span><strong>—</strong></div>
-        <div><span>Belum memiliki Mekari ID</span><strong>—</strong></div>
-      </div>
-
-      <div class="master-preview-tools">
-        <label class="master-search-field">
-          <span>Cari katalog</span>
-          <input id="masterCatalogSearch" type="search" placeholder="Cari kode, nama, kategori, atau Mekari ID...">
-        </label>
-        <label class="master-filter-field">
-          <span>Status</span>
-          <select id="masterCatalogFilter">
-            <option value="all">Semua item</option>
-            <option value="active">Aktif</option>
-            <option value="inactive">Nonaktif</option>
-            <option value="has-mekari">Sudah terhubung Mekari</option>
-            <option value="no-mekari">Belum memiliki Mekari ID</option>
-          </select>
-        </label>
-        <label class="master-filter-field">
-          <span>Jenis</span>
-          <select id="masterCatalogType">
-            <option value="all">Semua jenis</option>
-            <option value="material">Material</option>
-            <option value="jasa">Upah dan Subkon PM</option>
-            <option value="upah">Upah</option>
-            <option value="subkon_pm">Subkon PM</option>
-            <option value="subkon_qc">Subkon Purlog</option>
-          </select>
-        </label>
       </div>
 
       <div class="master-catalog-bulk">
@@ -370,14 +366,14 @@ export function renderMasterItem(state) {
         <span id="masterCatalogSelected" class="project-form-help" aria-live="polite">Belum ada item dipilih.</span>
         <button type="button" class="button secondary" id="masterCatalogDeactivate" disabled>Nonaktifkan</button>
         <button type="button" class="button secondary" id="masterCatalogActivate" disabled>Aktifkan</button>
-        <button type="button" class="button secondary master-catalog-delete" id="masterCatalogDelete" disabled title="Untuk Upah, Subkon PM, dan item tanpa Mekari ID">Hapus</button>
+        <button type="button" class="button secondary danger-text" id="masterCatalogDelete" disabled title="Untuk Upah, Subkon PM, dan item tanpa Mekari ID">Hapus</button>
       </div>
 
       <div id="masterCatalogStatus" class="master-import-status" aria-live="polite">Memuat katalog item...</div>
 
-      <div class="project-table-wrap master-item-preview-wrap">
-        <table class="project-table master-item-preview-table master-catalog-table">
-          <thead><tr><th>Nama item</th><th>Kelompok</th><th>Satuan / jenis</th><th>Status</th><th>Harga referensi</th><th>Aksi</th></tr></thead>
+      <div class="table-wrap master-item-preview-wrap">
+        <table class="data-table project-table master-item-preview-table master-catalog-table">
+          <thead><tr><th>Nama item</th><th>Kelompok</th><th>Satuan / jenis</th><th>Status</th><th class="num">Harga referensi</th><th>Aksi</th></tr></thead>
           <tbody id="masterCatalogRows"><tr><td colspan="6">Memuat data katalog...</td></tr></tbody>
         </table>
       </div>
@@ -399,10 +395,10 @@ export function renderMasterItem(state) {
           <button type="button" class="button secondary" id="masterCatalogGo">Buka</button>
         </div>
       </div>
-      <dialog id="masterCatalogDetail" class="master-catalog-detail-dialog">
-        <div class="master-catalog-detail-shell">
-          <div class="master-catalog-detail-head"><div><span class="eyebrow">Detail katalog</span><h2 id="masterCatalogDetailTitle">Detail item</h2><p id="masterCatalogDetailCode"></p></div><button type="button" class="button secondary" id="masterCatalogDetailClose">Tutup</button></div>
-          <div id="masterCatalogDetailBody" class="master-catalog-detail-body"></div>
+      <dialog id="masterCatalogDetail" class="detail-dialog">
+        <div class="detail-shell">
+          <div class="detail-head"><div><div class="eyebrow">Detail item</div><h2 id="masterCatalogDetailTitle">Detail item</h2><p id="masterCatalogDetailCode"></p></div><button type="button" class="button secondary" id="masterCatalogDetailClose">Tutup</button></div>
+          <div id="masterCatalogDetailBody" class="detail-body master-catalog-detail-body"></div>
         </div>
       </dialog>
     </section>
@@ -417,23 +413,23 @@ export function renderMasterItem(state) {
     </section>
     <section class="box master-analysis-box" id="masterItemAnalysis" hidden>
       <div class="master-step-heading"><span>02</span><div><h2>Hasil pembacaan</h2><p>Data dipisahkan menjadi identitas item, satuan, konversi, dan referensi harga.</p></div></div>
-      <div class="master-item-stats" id="masterItemStats"></div>
+      <div class="stat-grid" id="masterItemStats"></div>
       <div class="master-item-note"><strong>Struktur satuan terdeteksi</strong><p>Satuan dasar berasal dari <code>Raw-baseQTY-UOM</code>. Satuan alternatif berasal dari <code>Raw-auxQTY-UOM</code>, dengan faktor konversi dari <code>RawNeededinAuxQty</code>. Harga Rencana, Input Harga, dan Aktual tetap terpisah.</p></div>
       <div id="masterMatchSection" hidden>
         <div class="master-step-heading master-step-heading-spaced"><span>03</span><div><h2>Cocokkan ke Mekari</h2><p>Nama, satuan, dan LV1 yang sama dicocokkan otomatis. Item lain perlu dipilih oleh peninjau. Upah, Subkon PM, dan Alat Aset tidak diimpor; pekerjaan Upah/Subkon PM ditulis langsung saat Pengajuan. Kategori mengikuti produk Mekari yang dipilih.</p></div></div>
-        <div class="master-preview-tools"><label class="master-filter-field"><span>Tampilkan</span><select id="masterMatchFilter"></select></label><button type="button" class="button secondary" id="masterMatchDownload">Unduh hasil (CSV)</button></div>
-        <div class="project-table-wrap master-mapping-wrap"><table class="project-table master-mapping-table master-match-table"><thead><tr><th>Item Excel</th><th>Harga aktual</th><th>Produk Mekari</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="masterMatchRows"></tbody></table></div>
+        <div class="panel-filters"><label class="project-field"><span>Tampilkan</span><select id="masterMatchFilter"></select></label><button type="button" class="button secondary" id="masterMatchDownload">Unduh hasil (CSV)</button></div>
+        <div class="table-wrap master-mapping-wrap"><table class="data-table project-table master-mapping-table master-match-table"><thead><tr><th>Item Excel</th><th>Harga aktual</th><th>Produk Mekari</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="masterMatchRows"></tbody></table></div>
         <p class="project-form-help" id="masterMatchFootnote"></p>
         <datalist id="masterMatchProducts"></datalist>
       </div>
       <div id="masterCategorySection">
       <div class="master-step-heading master-step-heading-spaced"><span>03</span><div><h2>Mapping kategori sumber</h2><p>Setiap kombinasi kategori Excel perlu dipasangkan ke LV1/LV2 Mekari. Saran otomatis belum dianggap disetujui.</p></div></div>
       <div class="master-mapping-toolbar"><span id="masterMappingProgress">0 kategori dipetakan</span><button type="button" class="button secondary" id="masterAcceptSuggestions">Konfirmasi semua saran yang cocok</button></div>
-      <div class="project-table-wrap master-mapping-wrap"><table class="project-table master-mapping-table"><thead><tr><th>Kategori sumber Excel</th><th>Item</th><th>Tujuan LV1 / LV2 Mekari</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="masterMappingRows"></tbody></table></div>
+      <div class="table-wrap master-mapping-wrap"><table class="data-table project-table master-mapping-table"><thead><tr><th>Kategori sumber Excel</th><th>Item</th><th>Tujuan LV1 / LV2 Mekari</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="masterMappingRows"></tbody></table></div>
       </div>
       <div class="master-step-heading master-step-heading-spaced"><span>04</span><div><h2>Preview item</h2><p>Contoh hasil ekstraksi. Belum ada data yang ditulis ke database.</p></div></div>
-      <div class="master-preview-tools"><label class="master-search-field"><span>Cari item</span><input id="masterItemSearch" type="search" placeholder="Cari kode, nama, atau kategori..."></label><label class="master-filter-field"><span>Filter</span><select id="masterItemStatusFilter"><option value="all">Semua item</option><option value="issues">Perlu pemeriksaan</option><option value="missing-code">Kode lama kosong (opsional)</option><option value="unmapped">Kategori belum dipetakan</option><option value="alt-unit">Memiliki satuan alternatif</option><option value="ready">Tidak ada catatan & kategori terpetakan</option></select></label></div>
-      <div class="project-table-wrap master-item-preview-wrap"><table class="project-table master-item-preview-table"><thead><tr><th>No. item</th><th>Item & catatan pemeriksaan</th><th>Kategori sumber</th><th>Satuan dasar</th><th>Satuan alternatif / konversi</th><th>Harga rencana</th><th>Harga input</th><th>Harga aktual</th></tr></thead><tbody id="masterItemPreviewRows"></tbody></table></div>
+      <div class="panel-filters"><label class="project-field panel-search"><span>Cari item</span><input id="masterItemSearch" type="search" placeholder="Cari kode, nama, atau kategori..."></label><label class="project-field"><span>Filter</span><select id="masterItemStatusFilter"><option value="all">Semua item</option><option value="issues">Perlu pemeriksaan</option><option value="missing-code">Kode lama kosong (opsional)</option><option value="unmapped">Kategori belum dipetakan</option><option value="alt-unit">Memiliki satuan alternatif</option><option value="ready">Tidak ada catatan & kategori terpetakan</option></select></label></div>
+      <div class="table-wrap master-item-preview-wrap"><table class="data-table project-table master-item-preview-table"><thead><tr><th>No. item</th><th>Item & catatan pemeriksaan</th><th>Kategori sumber</th><th>Satuan dasar</th><th>Satuan alternatif / konversi</th><th>Harga rencana</th><th>Harga input</th><th>Harga aktual</th></tr></thead><tbody id="masterItemPreviewRows"></tbody></table></div>
       <p class="project-form-help" id="masterItemPreviewFootnote"></p>
       <div class="master-import-actions"><button type="button" class="button secondary" id="masterItemReset">Hapus hasil pembacaan</button></div>
       <div class="master-import-actions"><button type="button" class="button primary" id="masterItemImport" disabled>Import item siap</button><span id="masterItemImportStatus" class="project-form-help">Import terkunci sampai seluruh item lolos validasi.</span></div><p class="master-import-status master-import-status-warning">Database aktif sudah memiliki RPC impor Master Item V7.9 dan kolom excel_rows. Item hanya dapat diimpor setelah memiliki Mekari ID dan lolos validasi. Harga utama berasal dari RUMAH; import KOST hanya menambah item baru dan tidak mengubah item yang sudah ada.</p>
@@ -582,7 +578,7 @@ export function bindMasterItem(state) {
     catalogStatus.textContent = 'Menghapus item...';
     try {
       const result = await state.bridge.callRpc(RBC_RPC.HAPUS_PRODUK, { p_ids: targets.map(item => item.id) });
-      if (result?.ok !== true) throw new Error('Penghapusan belum dapat dipastikan. Klik Muat Ulang untuk memeriksanya.');
+      if (result?.ok !== true) throw new Error('Penghapusan belum dapat dipastikan. Klik Muat ulang untuk memeriksanya.');
       const removed = new Set(targets.map(item => item.id));
       catalogItems = catalogItems.filter(item => !removed.has(item.id));
       selectedIds.clear();
@@ -614,7 +610,7 @@ export function bindMasterItem(state) {
     catalogStatus.textContent = 'Menyimpan status item...';
     try {
       const result = await state.bridge.callRpc(RBC_RPC.UBAH_STATUS_PRODUK, { p_ids: targets.map(item => item.id), p_aktif: active });
-      if (result?.ok !== true) throw new Error('Status item belum dapat dipastikan. Klik Muat Ulang untuk memeriksanya.');
+      if (result?.ok !== true) throw new Error('Status item belum dapat dipastikan. Klik Muat ulang untuk memeriksanya.');
       const changed = new Set(targets.map(item => item.id));
       catalogItems = catalogItems.map(item => changed.has(item.id) ? { ...item, aktif: active } : item);
       selectedIds.clear();
@@ -799,7 +795,7 @@ export function bindMasterItem(state) {
     const fields = [
       ['Nama operasional', item.nama], ['Kode internal', item.kode],
       ['Kelompok', [item.kelompok, item.subkelompok].filter(Boolean).join(' › ')],
-      ['Satuan', item.satuan], ['Jenis item', item.jenis_item],
+      ['Satuan', item.satuan], ['Jenis item', CATALOG_TYPE[item.jenis_item] || item.jenis_item],
       ['Harga referensi', currency(item.harga_referensi)],
       ['Status', item.aktif === true ? 'Aktif' : 'Nonaktif'],
       ['Mekari Item ID', item.mekari_item_id], ['Kode produk Mekari', item.mekari_kode_produk],

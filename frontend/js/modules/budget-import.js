@@ -1,4 +1,4 @@
-import { esc, formatRupiah, showNotice } from '../shared.js';
+import { esc, formatRupiah, showNotice, tableAmount } from '../shared.js';
 import { RBC_RPC } from '../api/rbcost-rpc.js';
 import { RAP_DEFAULT_TABS, RAP_HEADER_SYNONYMS, findRapColumnIndex } from '../services/rap-parser.js';
 import { fetchMekariProducts, loadDecisions, saveDecisions } from './master-item.js';
@@ -39,9 +39,9 @@ export function budgetCompareHtml(comparison, items = []) {
     const [tone, label] = COMPARE_LABEL[r.status], own = grouped.get(key(r.jenis_item, r.kunci_lv2, r.kunci_lv3)) || [];
     return `<tr><td><strong>${esc(r.lv3)}</strong> <span class="tag ${tone}">${label}</span><small>${esc([typeName(r.jenis_item), r.lv2].filter(Boolean).join(' › '))}</small>
       ${own.length ? `<details><summary>${own.length.toLocaleString('id-ID')} item</summary><ul>${own.map(i => `<li>${esc(i.nama_item)} <small>${Number(i.qty).toLocaleString('id-ID')} ${esc(i.satuan)}</small> <strong>${formatRupiah(i.nilai_total)}</strong></li>`).join('')}</ul></details>` : ''}</td>
-      <td>${formatRupiah(r.lama)}</td><td>${r.ada ? formatRupiah(r.baru) : '-'}</td><td>${money(r.selisih)}</td><td>${formatRupiah(r.terpakai)}</td><td class="${r.sisa < 0 ? 'budget-negative' : ''}">${money(r.sisa).replace('+', '')}</td></tr>`;
+      <td>${tableAmount(r.lama)}</td><td>${tableAmount(r.ada ? r.baru : 0)}</td><td>${tableAmount(r.selisih, true)}</td><td>${tableAmount(r.terpakai)}</td><td class="${r.sisa < 0 ? 'budget-negative' : ''}">${tableAmount(r.sisa)}</td></tr>`;
   };
-  const table = rows => `<div class="budget-detail-table-wrap"><table class="budget-detail-table budget-compare"><thead><tr><th>Kategori</th><th>Lama</th><th>Baru</th><th>Selisih</th><th>Terpakai</th><th>Sisa nanti</th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table></div>`;
+  const table = rows => `<div class="table-wrap"><table class="data-table budget-detail-table budget-compare"><thead><tr><th>Kategori</th><th>Lama</th><th>Baru</th><th>Selisih</th><th>Terpakai</th><th>Sisa nanti</th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table></div>`;
   const changed = comparison.rows.filter(r => r.status !== 'tetap'), same = comparison.rows.filter(r => r.status === 'tetap');
   return `<div class="budget-compare-total"><span>Budget lama <strong>${formatRupiah(comparison.lama)}</strong></span><span>Budget baru <strong>${formatRupiah(comparison.baru)}</strong></span><span>Selisih <strong>${money(comparison.baru - comparison.lama)}</strong></span><span>Sudah terpakai <strong>${formatRupiah(comparison.terpakai)}</strong></span></div>
     ${comparison.conflicts.length ? `<div class="budget-import-issues" role="alert"><strong>Ditolak: ${comparison.conflicts.length} kategori tidak mencukupi yang sudah terpakai.</strong><ul>${comparison.conflicts.map(r => `<li>${esc([r.lv2, r.lv3].filter(Boolean).join(' › '))} terpakai ${formatRupiah(r.terpakai)}, ${r.ada ? 'budget barunya hanya ' + formatRupiah(r.baru) : 'tidak ada di budget baru'}.</li>`).join('')}</ul></div>` : ''}
@@ -67,7 +67,7 @@ function unmatchedRowHtml(item, products) {
   const lv1 = matchLv1Key(item.raw_lv1);
   const paths = [...new Map(products.filter(p => matchLv1Key(p.lv1) === lv1 && p.lv2 && p.lv3)
     .map(p => [p.lv2 + '¦' + p.lv3, p])).entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  return `<tr><td><strong>${esc(item.nama)}</strong><small>Baris ${item.row} · ${esc(item.base_uom)}</small></td><td>${formatRupiah(item.nilai)}</td>
+  return `<tr><td><strong>${esc(item.nama)}</strong><small>Baris ${item.row} · ${esc(item.base_uom)}</small></td><td>${tableAmount(item.nilai)}</td>
     <td><select data-budget-pick="${esc(matchItemKey(item))}" aria-label="Kategori untuk ${esc(item.nama)}"><option value="">Pilih...</option>
       ${item.candidates.length ? `<optgroup label="Item Mekari yang mirip">${item.candidates.map(c => `<option value="${esc(JSON.stringify({ action: 'pick', id: String(c.product.id) }))}">${esc(c.product.nama)} [${esc(c.product.satuan)}]</option>`).join('')}</optgroup>` : ''}
       <optgroup label="Kategori saja">${paths.map(([, p]) => `<option value="${esc(JSON.stringify({ action: 'category', lv2: p.lv2, lv3: p.lv3 }))}">${esc(p.lv2)} › ${esc(p.lv3)}</option>`).join('')}</optgroup>
@@ -77,13 +77,13 @@ function unmatchedRowHtml(item, products) {
 export function budgetPreviewHtml(sheets, summary, products, existing) {
   const count = value => value.toLocaleString('id-ID');
   return `
-    <div class="budget-detail-table-wrap"><table class="budget-detail-table"><thead><tr><th>Kelompok</th><th>Item</th><th>Kategori</th><th>Budget</th></tr></thead>
-      <tbody>${summary.groups.map(g => `<tr><td>${esc(g.label)}</td><td>${count(g.count)}</td><td>${count(g.categories.length)}</td><td>${formatRupiah(g.total)}</td></tr>`).join('')}
+    <div class="table-wrap"><table class="data-table budget-detail-table"><thead><tr><th>Kelompok</th><th>Item</th><th>Kategori</th><th>Budget</th></tr></thead>
+      <tbody>${summary.groups.map(g => `<tr><td>${esc(g.label)}</td><td>${count(g.count)}</td><td>${count(g.categories.length)}</td><td>${tableAmount(g.total)}</td></tr>`).join('')}
       <tr class="budget-import-total"><td>Total</td><td>${count(summary.groups.reduce((n, g) => n + g.count, 0))}</td><td>${count(summary.groups.reduce((n, g) => n + g.categories.length, 0))}</td><td>${formatRupiah(summary.total)}</td></tr></tbody></table></div>
     <p class="project-form-help">Total di Excel: ${sheets.map(s => esc(s.sheet) + ' ' + (s.declared === null ? 'tidak ditemukan' : formatRupiah(s.declared))).join(' · ')}</p>
     ${summary.issues.length ? `<div class="budget-import-issues" role="alert"><strong>Belum bisa disimpan:</strong><ul>${summary.issues.slice(0, 20).map(text => `<li>${esc(text)}</li>`).join('')}</ul>${summary.issues.length > 20 ? `<p>Dan ${count(summary.issues.length - 20)} masalah lain.</p>` : ''}</div>` : ''}
     ${summary.unmatched.length ? `<h3>${count(summary.unmatched.length)} item belum punya kategori</h3><p class="project-form-help">Pilih item Mekari yang sama, atau cukup kategorinya.</p>
-      <div class="budget-detail-table-wrap budget-import-unmatched"><table class="budget-detail-table"><thead><tr><th>Item di Excel</th><th>Budget</th><th>Masuk ke</th></tr></thead><tbody>${summary.unmatched.map(item => unmatchedRowHtml(item, products)).join('')}</tbody></table></div>` : ''}
+      <div class="table-wrap budget-import-unmatched"><table class="data-table budget-detail-table"><thead><tr><th>Item di Excel</th><th>Budget</th><th>Masuk ke</th></tr></thead><tbody>${summary.unmatched.map(item => unmatchedRowHtml(item, products)).join('')}</tbody></table></div>` : ''}
     ${summary.zeroPrice.length ? `<p class="budget-detail-note">${count(summary.zeroPrice.length)} item harganya masih 0, jadi budgetnya Rp 0: ${esc(summary.zeroPrice.slice(0, 5).map(i => i.nama).join(', '))}${summary.zeroPrice.length > 5 ? ', ...' : ''}</p>` : ''}
     <details class="budget-import-categories"><summary>Lihat kategori yang akan dibuat</summary>${summary.groups.map(g => `<h4>${esc(g.label)}</h4><ul>${g.categories.map(c => `<li>${esc([c.lv2, c.lv3].filter(Boolean).join(' › '))} <small>${count(c.count)} item</small> <strong>${formatRupiah(c.total)}</strong></li>`).join('')}</ul>`).join('')}</details>
     ${existing.count ? '<div id="budgetImportCompare"></div>' : ''}
@@ -96,16 +96,16 @@ export function openBudgetImport(state, { projectId, projectLabel, role, categor
   const direct = role === 'admin', saveLabel = direct ? 'Simpan budget' : 'Kirim untuk disetujui';
   const dialog = document.createElement('dialog');
   dialog.id = 'budgetImportDialog';
-  dialog.className = 'budget-detail-dialog';
-  dialog.innerHTML = `<div class="budget-detail-shell">
-    <header class="budget-detail-head"><div><div class="eyebrow">Import budget</div><h2>${esc(projectLabel)}</h2><p>Pilih Excel RAP yang volumenya sudah terisi. ${direct ? 'Budget langsung berlaku setelah kamu menekan Simpan.' : 'Budget baru berlaku setelah disetujui Approver.'}</p></div><button type="button" class="button secondary" data-close>Tutup</button></header>
-    <div class="budget-detail-content">
+  dialog.className = 'detail-dialog';
+  dialog.innerHTML = `<div class="detail-shell">
+    <header class="detail-head"><div><div class="eyebrow">Import budget</div><h2>${esc(projectLabel)}</h2><p>Pilih Excel RAP yang volumenya sudah terisi. ${direct ? 'Budget langsung berlaku setelah kamu menekan Simpan.' : 'Budget baru berlaku setelah disetujui Approver.'}</p></div><button type="button" class="button secondary" data-close>Tutup</button></header>
+    <div class="detail-body">
       <label class="project-field"><span>File Excel</span><input type="file" accept=".xlsx,.xls,.xlsm" id="budgetImportFile"></label>
       <p class="project-form-help" id="budgetImportStatus" role="status">Belum ada file dipilih.</p>
       <div id="budgetImportPreview"></div>
       ${direct ? '' : `<label class="project-field" id="budgetImportReasonWrap" hidden><span>Alasan (wajib 3–500 karakter)</span><textarea id="budgetImportReason" rows="2" maxlength="500">${categories.length ? '' : 'Budget awal proyek'}</textarea></label>`}
     </div>
-    <footer class="budget-import-actions"><button type="button" class="button" id="budgetImportSave" disabled>${saveLabel}</button></footer>
+    <footer class="detail-foot"><button type="button" class="button primary" id="budgetImportSave" disabled>${saveLabel}</button></footer>
   </div>`;
   document.body.appendChild(dialog);
   const find = selector => dialog.querySelector(selector);

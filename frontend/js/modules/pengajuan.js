@@ -1,4 +1,4 @@
-import { esc, formatRupiah, showNotice, parseMoney, setMoney } from '../shared.js';
+import { esc, formatRupiah, pageHead, showNotice, parseMoney, setMoney, tableAmount } from '../shared.js';
 import { RBC_RPC } from '../api/rbcost-rpc.js';
 import { validateRejectionReason } from '../../../domain/rejection-rules.js';
 
@@ -81,6 +81,7 @@ export function reuseItems(oldItems, master) {
   }
   return { items, skipped };
 }
+const REQUEST_TONE = { menunggu: 'wait', disetujui: 'closed', ditolak: 'rejected', dibatalkan: 'cancelled' };
 const REQUEST_STATUS = { menunggu: 'Menunggu', disetujui: 'Disetujui', ditolak: 'Ditolak', dibatalkan: 'Dibatalkan' };
 const CLOSING_PHASE = {
   menunggu: 'Pengajuan, saat masih Menunggu persetujuan',
@@ -131,22 +132,14 @@ const moneyPengajuan = (value) => formatRupiah(Number(value) || 0);
 const dateLabelPengajuan = (value) => value ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(value)) : '-';
 
 export function renderPengajuan(state) {
-  const project = (state.profile?.proyek || []).find((p) => p.id === state.activeProjectId);
   const role = state.profile?.is_admin ? 'admin' : state.activeRole;
   return `
-    <div class="eyebrow">Pembelian proyek · Tahap 1</div>
-    <h1>Pengajuan <span class="tag">Purchase Request</span></h1>
-    <p class="sub">Ajukan kebutuhan barang atau jasa. Saldo budget diperiksa kembali oleh server saat pengajuan dan persetujuan.</p>
-    <div class="pr-toolbar">
-      <div><strong>${esc(project?.kode || '')} — ${esc(project?.nama || '')}</strong><span class="pr-muted">Peran aktif: ${esc(role || '-')}</span></div>
-      ${(role === 'pemohon' || role === 'admin') ? '<button class="button primary" id="prNewButton" type="button">+ Buat Pengajuan</button>' : ''}
-    </div>
-    <section class="box pr-filters">
-      <label class="project-field"><span>Cari pengajuan</span><input id="prSearch" type="search" placeholder="Nomor, pemohon, nama item..."></label>
-      <label class="project-field"><span>Status</span><select id="prStatus"><option value="">Semua status</option><option value="menunggu">Menunggu</option><option value="disetujui">Disetujui</option><option value="ditolak">Ditolak</option><option value="dibatalkan">Dibatalkan</option></select></label>
-      <label class="project-field"><span>Dari tanggal</span><input id="prDateFrom" type="date"></label>
-      <label class="project-field"><span>Sampai tanggal</span><input id="prDateTo" type="date"></label>
-    </section>
+    ${pageHead({
+      eyebrow: 'Pembelian proyek · Tahap 1', title: 'Pengajuan',
+      sub: 'Ajukan kebutuhan barang atau jasa. Sisa budget diperiksa lagi saat pengajuan dikirim dan disetujui.',
+      actions: `<button class="button secondary" id="prRefresh" type="button">Muat ulang</button>
+        ${role === 'pemohon' || role === 'admin' ? '<button class="button primary" id="prNewButton" type="button">+ Buat Pengajuan</button>' : ''}`
+    })}
     <section id="prFormPanel" class="box pr-form-panel" hidden>
       <div class="pr-section-head"><div><h2>Pengajuan Baru</h2><p class="project-form-help">Tambahkan item satu per satu ke daftar pengajuan.</p></div><button class="button secondary" id="prCloseForm" type="button">Tutup</button></div>
       <p id="prReuseInfo" class="pr-reuse-info" role="status" hidden></p>
@@ -168,42 +161,53 @@ export function renderPengajuan(state) {
       <label class="project-field pr-note"><span>Catatan pengajuan (opsional, maks. 1.000 karakter)</span><textarea id="prNote" rows="2" maxlength="1000"></textarea></label>
       <div class="pr-submit-row"><strong id="prCartTotal">Total: Rp 0</strong><button class="button primary" id="prSubmit" type="button" disabled>Kirim Pengajuan</button></div>
     </section>
-    <div id="prListState" class="box pr-list-state" aria-live="polite">Memuat pengajuan...</div>
-    <div id="prSelection" class="pr-selection" role="status" hidden></div>
-    <div id="prList" class="pr-list"></div>
-    <dialog id="prDetailDialog" class="pr-detail-dialog" aria-labelledby="prDetailTitle">
-      <div class="pr-detail-shell">
-        <div class="pr-detail-heading"><div><div class="eyebrow">Rincian pengajuan</div><h2 id="prDetailTitle">Detail Pengajuan</h2><p id="prDetailMeta" class="pr-muted"></p></div><button class="button secondary" id="prDetailClose" type="button">Tutup</button></div>
-        <div id="prDetailContent" class="pr-detail-content"></div><div id="prDetailActions" class="pr-detail-actions"></div>
+    <section class="box">
+      <div class="panel-head">
+        <div><h2>Daftar Pengajuan</h2><p class="project-form-help">Angka dalam rupiah.</p></div>
+        <div class="panel-filters">
+          <label class="project-field panel-search"><span>Cari pengajuan</span><input id="prSearch" type="search" placeholder="Nomor, pemohon, nama item..."></label>
+          <label class="project-field"><span>Status</span><select id="prStatus"><option value="">Semua status</option><option value="menunggu">Menunggu</option><option value="disetujui">Disetujui</option><option value="ditolak">Ditolak</option><option value="dibatalkan">Dibatalkan</option></select></label>
+          <label class="project-field"><span>Dari tanggal</span><input id="prDateFrom" type="date"></label>
+          <label class="project-field"><span>Sampai tanggal</span><input id="prDateTo" type="date"></label>
+        </div>
+      </div>
+      <div id="prListState" class="project-empty" aria-live="polite">Memuat pengajuan...</div>
+      <div id="prSelection" class="pr-selection" role="status" hidden></div>
+      <div id="prList"></div>
+    </section>
+    <dialog id="prDetailDialog" class="detail-dialog" aria-labelledby="prDetailTitle">
+      <div class="detail-shell">
+        <div class="detail-head"><div><div class="eyebrow">Rincian pengajuan</div><h2 id="prDetailTitle">Detail Pengajuan</h2><p id="prDetailMeta" class="pr-muted"></p></div><button class="button secondary" id="prDetailClose" type="button">Tutup</button></div>
+        <div id="prDetailContent" class="detail-body"></div><div id="prDetailActions" class="detail-foot"></div>
       </div>
     </dialog>
-    <dialog id="prRejectDialog" class="pr-reject-dialog" aria-labelledby="prRejectTitle">
-      <form id="prRejectForm" class="pr-reject-form" novalidate>
-        <div class="pr-reject-heading">
-          <span class="pr-reject-icon" aria-hidden="true">!</span>
+    <dialog id="prRejectDialog" class="confirm-dialog" aria-labelledby="prRejectTitle">
+      <form id="prRejectForm" class="confirm-body" novalidate>
+        <div class="confirm-head">
+          <span class="confirm-icon" aria-hidden="true">!</span>
           <div><h2 id="prRejectTitle">Tolak Pengajuan</h2><p>Pengajuan akan ditandai sebagai ditolak. Tindakan ini tidak dapat dibatalkan.</p></div>
         </div>
         <label class="project-field" for="prRejectReason">Alasan penolakan <span>(wajib 3–500 karakter)</span></label>
         <textarea id="prRejectReason" rows="4" maxlength="500" placeholder="Jelaskan alasan pengajuan ditolak..." required></textarea>
-        <p id="prRejectError" class="pr-reject-error" role="alert" hidden></p>
-        <div class="pr-reject-actions">
+        <p id="prRejectError" class="form-error" role="alert" hidden></p>
+        <div class="confirm-actions">
           <button class="button secondary" id="prRejectCancel" type="button">Kembali</button>
-          <button class="button pr-button-danger" id="prRejectSubmit" type="submit">Tolak Pengajuan</button>
+          <button class="button danger" id="prRejectSubmit" type="submit">Tolak Pengajuan</button>
         </div>
       </form>
     </dialog>
-    <dialog id="prApproveDialog" class="pr-reject-dialog" aria-labelledby="prApproveTitle">
-      <form id="prApproveForm" class="pr-reject-form" novalidate>
-        <div class="pr-reject-heading">
-          <span class="pr-approve-icon" aria-hidden="true">✓</span>
+    <dialog id="prApproveDialog" class="confirm-dialog" aria-labelledby="prApproveTitle">
+      <form id="prApproveForm" class="confirm-body" novalidate>
+        <div class="confirm-head">
+          <span class="confirm-icon is-ok" aria-hidden="true">✓</span>
           <div>
             <h2 id="prApproveTitle">Setujui Pengajuan?</h2>
             <p>Pengajuan akan disetujui, nilai budget menjadi komitmen, dan satu Pemesanan baru berstatus Open akan dibuat otomatis.</p>
           </div>
         </div>
         <div id="prApproveSummary" class="pr-approve-summary"></div>
-        <p id="prApproveError" class="pr-reject-error" role="alert" hidden></p>
-        <div class="pr-reject-actions">
+        <p id="prApproveError" class="form-error" role="alert" hidden></p>
+        <div class="confirm-actions">
           <button class="button secondary" id="prApproveCancel" type="button">Periksa Lagi</button>
           <button class="button primary" id="prApproveSubmit" type="submit">Ya, Setujui</button>
         </div>
@@ -447,12 +451,12 @@ export function bindPengajuan(state) {
 
   function renderCart() {
     cartArea.innerHTML = cart.length ? `
-      <div class="project-table-wrap"><table class="project-table pr-cart-table">
-        <thead><tr><th>Item</th><th>Jumlah</th><th>Harga</th><th>Subtotal</th><th></th></tr></thead>
+      <div class="table-wrap"><table class="data-table project-table pr-cart-table">
+        <thead><tr><th>Item</th><th>Jumlah</th><th class="num">Harga satuan</th><th class="num">Subtotal</th><th></th></tr></thead>
         <tbody>${cart.map((item, i) => `
           <tr><td><strong>${esc(item.nama_item)}</strong><span class="pr-muted">${esc(item.kategori_nama)} · ${esc(ITEM_TYPES[item.jenis_item])}</span>${item.keterangan_pekerjaan && !String(item.nama_item || '').includes(item.keterangan_pekerjaan) ? `<span class="pr-muted">${esc(item.keterangan_pekerjaan)}</span>` : ''}</td>
-          <td>${esc(item.qty)} ${esc(item.satuan)}</td><td>${moneyPengajuan(item.harga_satuan)}</td><td>${moneyPengajuan(item.qty * item.harga_satuan)}</td>
-          <td><button class="button secondary pr-edit" data-index="${i}" type="button">Ubah</button> <button class="button secondary pr-remove" data-index="${i}" type="button" aria-label="Hapus item">Hapus</button></td></tr>
+          <td>${esc(item.qty)} ${esc(item.satuan)}</td><td class="num">${tableAmount(item.harga_satuan)}</td><td class="num"><strong>${tableAmount(item.qty * item.harga_satuan)}</strong></td>
+          <td><button class="button secondary pr-edit" data-index="${i}" type="button">Ubah</button> <button class="button secondary danger-text pr-remove" data-index="${i}" type="button" aria-label="Hapus item">Hapus</button></td></tr>
         `).join('')}</tbody>
       </table></div>` : '<p class="project-empty">Belum ada item. Pilih kebutuhan lalu klik Tambahkan ke daftar.</p>';
     const total = cart.reduce((sum, item) => sum + item.qty * item.harga_satuan, 0);
@@ -474,7 +478,7 @@ export function bindPengajuan(state) {
     bar.hidden = !rows.length;
     if (!rows.length) { bar.innerHTML = ''; return; }
     const { actions, message, deletable } = selectionSummary(rows);
-    const button = (action, label, extra = '') => `<button class="button secondary ${extra.includes('delete') ? 'pr-action-delete' : ''}" data-bulk="${action}" type="button" ${extra.includes('off') ? 'disabled' : ''}>${label}</button>`;
+    const button = (action, label, extra = '') => `<button class="button secondary ${extra.includes('delete') ? 'danger-text' : ''}" data-bulk="${action}" type="button" ${extra.includes('off') ? 'disabled' : ''}>${label}</button>`;
     bar.innerHTML = `<div><strong>${rows.length} dipilih</strong>${message ? `<span class="pr-muted">${esc(message)}</span>` : ''}</div><div class="pr-actions">${[
       actions.includes('ajukan_ulang') ? button('ajukan_ulang', 'Ajukan ulang', rows.length > 1 ? 'off' : '') : '',
       actions.includes('hapus') ? button('hapus', `Hapus${rows.length > 1 ? ` (${rows.length})` : ''}`, 'delete') : '',
@@ -528,13 +532,13 @@ export function bindPengajuan(state) {
     [...selected].forEach((id) => { if (!selectable.some((r) => r.id === id)) selected.delete(id); });
     renderSelection();
     if (!filtered.length) {
-      list.innerHTML = '<div class="box pr-list-state">Belum ada pengajuan yang cocok dengan filter.</div>';
+      list.innerHTML = '<div class="project-empty">Belum ada pengajuan yang cocok dengan filter.</div>';
       return;
     }
     list.innerHTML = `
-      <div class="pr-board-table-wrap">
-        <table class="pr-board-table">
-          <thead><tr>${canSubmit ? `<th class="pr-board-check"><input type="checkbox" id="prSelectAll" aria-label="Pilih semua pengajuan yang tampil" ${selectable.length && selectable.every((r) => selected.has(r.id)) ? 'checked' : ''} ${selectable.length ? '' : 'disabled'}></th>` : ''}<th>Tanggal</th><th>No. Pengajuan</th><th>Pemohon</th><th>Item</th><th>Total Pengajuan</th><th>Status</th><th>Aksi</th></tr></thead>
+      <div class="table-wrap">
+        <table class="data-table pr-board-table">
+          <thead><tr>${canSubmit ? `<th class="pr-board-check"><input type="checkbox" id="prSelectAll" aria-label="Pilih semua pengajuan yang tampil" ${selectable.length && selectable.every((r) => selected.has(r.id)) ? 'checked' : ''} ${selectable.length ? '' : 'disabled'}></th>` : ''}<th>Tanggal</th><th>No. Pengajuan</th><th>Item</th><th>Pemohon</th><th class="num">Total</th><th>Status</th><th class="cell-action">Aksi</th></tr></thead>
           <tbody>${filtered.map((r) => {
             const items = r.items || [];
             const statusLabel = { menunggu: 'Menunggu', disetujui: 'Disetujui', ditolak: 'Ditolak', dibatalkan: 'Dibatalkan' }[r.status] || r.status;
@@ -542,13 +546,13 @@ export function bindPengajuan(state) {
             const actions = `<button class="button secondary pr-action" data-id="${esc(r.id)}" data-action="detail" type="button">Detail</button>`;
             return `<tr>
               ${canSubmit ? `<td class="pr-board-check">${canSelect(r) ? `<input type="checkbox" class="pr-select" data-id="${esc(r.id)}" aria-label="Pilih ${esc(r.nomor)}" ${selected.has(r.id) ? 'checked' : ''}>` : ''}</td>` : ''}
-              <td class="pr-board-date">${esc(dateLabelPengajuan(r.dibuat_pada))}</td>
+              <td class="cell-date">${esc(dateLabelPengajuan(r.dibuat_pada))}</td>
               <td><strong>${esc(r.nomor || 'Pengajuan')}</strong></td>
+              <td class="cell-clip" title="${esc(items.map(i => i.nama_item).join(', '))}">${esc(itemPreview)}</td>
               <td>${esc(r.nama_pemohon || r.email_pemohon || '-')}</td>
-              <td class="pr-board-items" title="${esc(items.map(i => i.nama_item).join(', '))}">${esc(itemPreview)}</td>
-              <td class="pr-board-money"><strong>${moneyPengajuan(r.total)}</strong></td>
-              <td><span class="tag ${r.status === 'menunggu' ? 'wait' : r.status === 'ditolak' ? 'rejected' : r.status === 'dibatalkan' ? 'cancelled' : ''}">${esc(statusLabel)}</span></td>
-              <td><div class="pr-actions">${actions}</div></td>
+              <td class="num"><strong>${tableAmount(r.total)}</strong></td>
+              <td><span class="tag ${REQUEST_TONE[r.status] || ''}">${esc(statusLabel)}</span></td>
+              <td class="cell-action">${actions}</td>
             </tr>`;
           }).join('')}</tbody>
         </table>
@@ -556,6 +560,7 @@ export function bindPengajuan(state) {
 
   }
 
+  $('prRefresh')?.addEventListener('click', () => refresh());
   $('prNewButton')?.addEventListener('click', () => { loadMaster().catch(() => { /* Data awal tetap dipakai; server memeriksa ulang saat dikirim. */ }); formPanel.hidden = false; formPanel.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   $('prCloseForm')?.addEventListener('click', () => { formPanel.hidden = true; });
   ['prSearch','prStatus','prDateFrom','prDateTo'].forEach((id) => $(id)?.addEventListener('input', renderList));
@@ -666,22 +671,22 @@ export function bindPengajuan(state) {
     $('prDetailTitle').textContent = request.nomor || 'Detail Pengajuan';
     $('prDetailMeta').textContent = dateLabelPengajuan(request.dibuat_pada) + ' · ' + (request.nama_pemohon || request.email_pemohon || 'Pemohon tidak diketahui');
     $('prDetailContent').innerHTML = `
-      <div class="pr-detail-summary">
-        <div><span>Status</span><strong><span class="tag ${request.status === 'menunggu' ? 'wait' : request.status === 'ditolak' ? 'rejected' : ''}">${esc(statusLabel)}</span></strong></div>
+      <div class="stat-grid">
+        <div><span>Status</span><strong><span class="tag ${REQUEST_TONE[request.status] || ''}">${esc(statusLabel)}</span></strong></div>
         <div><span>Total pengajuan</span><strong>${moneyPengajuan(request.total)}</strong></div>
         <div><span>Pemohon</span><strong>${esc(request.nama_pemohon || request.email_pemohon || '-')}</strong></div>
         <div><span>Tanggal pengajuan</span><strong>${esc(dateLabelPengajuan(request.dibuat_pada))}</strong></div>
       </div>
-      <h3>Rincian item (${items.length})</h3>
-      <div class="project-table-wrap pr-detail-items-wrap"><table class="project-table pr-detail-items">
-        <thead><tr><th>Item / Kebutuhan</th><th>Jenis</th><th>Jumlah</th><th>Harga Satuan</th><th>Subtotal</th></tr></thead>
+      <h3>Rincian item (${items.length})</h3><p class="section-help">Angka dalam rupiah.</p>
+      <div class="table-wrap pr-detail-items-wrap"><table class="data-table project-table pr-detail-items">
+        <thead><tr><th>Item</th><th>Jenis</th><th>Jumlah</th><th class="num">Harga satuan</th><th class="num">Subtotal</th></tr></thead>
         <tbody>${items.length ? items.map((item) => {
           const qty = Number(item.qty) || 0;
           const price = Number(item.harga_satuan) || 0;
-          return `<tr><td><strong>${esc(item.nama_item || item.nama_produk || '-')}</strong>${item.kategori_nama || item.nama_kategori ? `<span class="pr-muted">${esc(item.kategori_nama || item.nama_kategori)}</span>` : ''}${item.keterangan_pekerjaan && !String(item.nama_item || '').includes(item.keterangan_pekerjaan) ? `<span class="pr-muted">${esc(item.keterangan_pekerjaan)}</span>` : ''}</td><td>${esc(ITEM_TYPES[item.jenis_item] || item.jenis_item || '-')}</td><td>${esc(qty)} ${esc(item.satuan || '')}</td><td>${moneyPengajuan(price)}</td><td><strong>${moneyPengajuan(qty * price)}</strong></td></tr>`;
+          return `<tr><td><strong>${esc(item.nama_item || item.nama_produk || '-')}</strong>${item.kategori_nama || item.nama_kategori ? `<span class="pr-muted">${esc(item.kategori_nama || item.nama_kategori)}</span>` : ''}${item.keterangan_pekerjaan && !String(item.nama_item || '').includes(item.keterangan_pekerjaan) ? `<span class="pr-muted">${esc(item.keterangan_pekerjaan)}</span>` : ''}</td><td>${esc(ITEM_TYPES[item.jenis_item] || item.jenis_item || '-')}</td><td>${esc(qty)} ${esc(item.satuan || '')}</td><td class="num">${tableAmount(price)}</td><td class="num"><strong>${tableAmount(qty * price)}</strong></td></tr>`;
         }).join('') : '<tr><td colspan="5">Tidak ada rincian item.</td></tr>'}</tbody>
+        <tfoot><tr><td colspan="4">Total</td><td class="num">${moneyPengajuan(request.total)}</td></tr></tfoot>
       </table></div>
-      <div class="pr-detail-total"><span>Total pengajuan</span><strong>${moneyPengajuan(request.total)}</strong></div>
       <section class="pr-detail-note"><h3>Catatan pengajuan</h3><p>${esc(request.catatan || request.catatan_pengajuan || 'Tidak ada catatan.')}</p></section>
       ${closing.length ? `<section class="pr-detail-note"><h3>${request.status === 'ditolak' ? 'Catatan penolakan' : 'Catatan pembatalan'}</h3><dl class="pr-closing">${closing.map(([label, value]) => `<dt>${esc(label)}</dt><dd>${esc(value)}</dd>`).join('')}</dl></section>` : request.alasan_pembatalan ? `<section class="pr-detail-note"><h3>Catatan pembatalan</h3><p>${esc(request.alasan_pembatalan)}</p></section>` : request.catatan_keputusan || request.alasan_penolakan ? `<section class="pr-detail-note"><h3>Catatan keputusan</h3><p>${esc(request.catatan_keputusan || request.alasan_penolakan)}</p></section>` : ''}
     `;
@@ -691,8 +696,8 @@ export function bindPengajuan(state) {
     const canReuse = canReuseRequest(request);
     const actions = [
       canCancel ? `<button class="button secondary pr-action" data-id="${esc(request.id)}" data-action="batalkan" type="button">Batalkan Pengajuan</button>` : '',
-      canDecide ? `<button class="button pr-button-danger pr-action" data-id="${esc(request.id)}" data-action="tolak" type="button">Tolak</button><button class="button primary pr-action" data-id="${esc(request.id)}" data-action="setujui" type="button">Setujui</button>` : '',
-      canReuse ? `<button class="button secondary pr-action pr-action-delete" data-id="${esc(request.id)}" data-action="hapus" type="button">Hapus</button><button class="button primary pr-action" data-id="${esc(request.id)}" data-action="ajukan_ulang" type="button">Ajukan ulang</button>` : ''
+      canDecide ? `<button class="button danger pr-action" data-id="${esc(request.id)}" data-action="tolak" type="button">Tolak</button><button class="button primary pr-action" data-id="${esc(request.id)}" data-action="setujui" type="button">Setujui</button>` : '',
+      canReuse ? `<button class="button secondary pr-action danger-text" data-id="${esc(request.id)}" data-action="hapus" type="button">Hapus</button><button class="button primary pr-action" data-id="${esc(request.id)}" data-action="ajukan_ulang" type="button">Ajukan ulang</button>` : ''
     ].join('');
     $('prDetailActions').innerHTML = actions || `<span class="pr-muted">${['ditolak', 'dibatalkan'].includes(request.status)
       ? 'Hanya Pemohon yang membuatnya atau Admin yang bisa mengajukan ulang atau menghapusnya.'

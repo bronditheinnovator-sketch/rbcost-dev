@@ -1,4 +1,4 @@
-import { esc, exactAmount, formatRupiah, parseMoney, setMoney, showNotice } from '../shared.js';
+import { esc, exactAmount, formatRupiah, pageHead, parseMoney, setMoney, showNotice, tableAmount } from '../shared.js';
 import { RBC_RPC } from '../api/rbcost-rpc.js';
 import { openDeleteTransaction } from './hapus-transaksi.js';
 
@@ -20,22 +20,28 @@ const PROOF_TYPES = [
 
 export function renderPemesanan(state) {
   return `
-    <div class="eyebrow">Pengadaan proyek · Tahap 2</div>
-    <h1>Pemesanan <span class="tag">Order Management</span></h1>
-    <p class="sub">Daftar transaksi dari Pengajuan yang telah disetujui. Pemesanan dibuat otomatis dan dimulai dengan status Open.</p>
-    <div class="order-toolbar">
-      <label class="project-field order-search"><span>Cari Pemesanan</span><input id="orderSearch" type="search" placeholder="Nomor pengajuan, item, pemohon..."></label>
-      <label class="project-field"><span>Status</span><select id="orderStatus"><option value="">Semua status</option><option value="open">Open</option><option value="need_review">Need Review</option><option value="closed">Closed</option></select></label>
-      <button class="button secondary" id="orderRefresh" type="button">Muat Ulang</button>
-    </div>
-    <div id="orderSummary" class="order-summary"></div>
-    <div id="orderListState" class="box pr-list-state" aria-live="polite">Memuat Pemesanan...</div>
-    <div id="orderList" class="order-list"></div>
-    <dialog id="orderDetailDialog" class="order-detail-dialog">
-      <div class="order-detail-shell">
-        <div class="order-detail-header">
+    ${pageHead({
+      eyebrow: 'Pengadaan proyek · Tahap 2', title: 'Pemesanan',
+      sub: 'Pesanan dari Pengajuan yang sudah disetujui. Dibuat otomatis dan dimulai dengan status Open.',
+      actions: '<button class="button secondary" id="orderRefresh" type="button">Muat ulang</button>'
+    })}
+    <div id="orderSummary" class="stat-grid"></div>
+    <section class="box">
+      <div class="panel-head">
+        <div><h2>Daftar Pemesanan</h2><p class="project-form-help">Angka dalam rupiah.</p></div>
+        <div class="panel-filters">
+          <label class="project-field panel-search"><span>Cari pemesanan</span><input id="orderSearch" type="search" placeholder="Nomor pengajuan, item, pemohon..."></label>
+          <label class="project-field"><span>Status</span><select id="orderStatus"><option value="">Semua status</option><option value="open">Open</option><option value="need_review">Need Review</option><option value="closed">Closed</option></select></label>
+        </div>
+      </div>
+      <div id="orderListState" class="project-empty" aria-live="polite">Memuat Pemesanan...</div>
+      <div id="orderList"></div>
+    </section>
+    <dialog id="orderDetailDialog" class="detail-dialog order-detail-dialog">
+      <div class="detail-shell">
+        <div class="detail-head">
           <div><div class="eyebrow">Detail transaksi</div><h2 id="orderDetailTitle">Pemesanan</h2></div>
-          <div class="order-detail-header-actions"><button type="button" class="button secondary" id="orderDeleteButton" hidden>Hapus Pemesanan</button><button type="button" class="button secondary" id="orderDetailClose">Tutup</button></div>
+          <div class="page-actions"><button type="button" class="button secondary danger-text" id="orderDeleteButton" hidden>Hapus Pemesanan</button><button type="button" class="button secondary" id="orderDetailClose">Tutup</button></div>
         </div>
         <div class="order-detail-workspace">
           <div id="orderDetailContent" class="order-detail-content-pane" aria-live="polite">Memuat detail...</div>
@@ -46,19 +52,19 @@ export function renderPemesanan(state) {
         </div>
       </div>
     </dialog>
-    <dialog id="orderPriceEditDialog" class="order-proof-delete-dialog">
-      <form id="orderPriceEditForm" class="order-proof-delete-content">
-        <div class="order-proof-delete-heading"><div><h2>Ajukan perubahan subtotal</h2><p id="orderPriceEditItemName">Item Pemesanan</p></div></div>
+    <dialog id="orderPriceEditDialog" class="confirm-dialog">
+      <form id="orderPriceEditForm" class="confirm-body">
+        <div class="confirm-head"><div><h2>Ajukan perubahan subtotal</h2><p id="orderPriceEditItemName">Item Pemesanan</p></div></div>
         <label class="project-field"><span>Subtotal aktual baru (Rp)</span><input id="orderPriceNewSubtotal" name="subtotal" type="text" inputmode="numeric" autocomplete="off" data-money required></label>
         <label class="project-field"><span>Alasan perubahan</span><textarea id="orderPriceReason" name="alasan" rows="3" minlength="3" maxlength="500" required placeholder="Contoh: Harga final vendor setelah negosiasi."></textarea></label>
-        <div class="order-proof-delete-actions"><button type="button" class="button secondary" id="orderPriceEditCancel">Batal</button><button type="submit" class="button">Ajukan untuk Persetujuan</button></div>
+        <div class="confirm-actions"><button type="button" class="button secondary" id="orderPriceEditCancel">Batal</button><button type="submit" class="button primary">Ajukan untuk Persetujuan</button></div>
       </form>
     </dialog>
-    <dialog id="orderActionDeleteDialog" class="order-proof-delete-dialog"><form id="orderActionDeleteForm" class="order-proof-delete-content"><div class="order-proof-delete-heading"><span class="order-proof-delete-symbol">!</span><div><h2 id="orderActionDeleteTitle">Konfirmasi penghapusan</h2><p id="orderActionDeleteMessage"></p></div></div><label class="project-field"><span>Alasan</span><textarea id="orderActionDeleteReason" name="alasan" rows="3" minlength="3" maxlength="500" required placeholder="Tuliskan alasan minimal 3 karakter."></textarea></label><div class="order-proof-delete-actions"><button type="button" class="button secondary" id="orderActionDeleteCancel">Batal</button><button type="submit" class="button pr-button-danger" id="orderActionDeleteConfirm">Hapus</button></div></form></dialog>
-    <dialog id="orderProofDeleteDialog" class="order-proof-delete-dialog">
-      <div class="order-proof-delete-content">
-        <div class="order-proof-delete-heading"><span class="order-proof-delete-symbol">!</span><div><h2>Hapus bukti pembayaran?</h2><p id="orderProofDeleteMessage">File ini akan dihapus dari daftar bukti aktif.</p></div></div>
-        <div class="order-proof-delete-actions"><button type="button" class="button secondary" id="orderProofDeleteCancel">Batal</button><button type="button" class="button pr-button-danger" id="orderProofDeleteConfirm">Hapus bukti</button></div>
+    <dialog id="orderActionDeleteDialog" class="confirm-dialog"><form id="orderActionDeleteForm" class="confirm-body"><div class="confirm-head"><span class="confirm-icon">!</span><div><h2 id="orderActionDeleteTitle">Konfirmasi penghapusan</h2><p id="orderActionDeleteMessage"></p></div></div><label class="project-field"><span>Alasan</span><textarea id="orderActionDeleteReason" name="alasan" rows="3" minlength="3" maxlength="500" required placeholder="Tuliskan alasan minimal 3 karakter."></textarea></label><div class="confirm-actions"><button type="button" class="button secondary" id="orderActionDeleteCancel">Batal</button><button type="submit" class="button danger" id="orderActionDeleteConfirm">Hapus</button></div></form></dialog>
+    <dialog id="orderProofDeleteDialog" class="confirm-dialog">
+      <div class="confirm-body">
+        <div class="confirm-head"><span class="confirm-icon">!</span><div><h2>Hapus bukti pembayaran?</h2><p id="orderProofDeleteMessage">File ini akan dihapus dari daftar bukti aktif.</p></div></div>
+        <div class="confirm-actions"><button type="button" class="button secondary" id="orderProofDeleteCancel">Batal</button><button type="button" class="button danger" id="orderProofDeleteConfirm">Hapus bukti</button></div>
       </div>
     </dialog>
   `;
@@ -98,31 +104,31 @@ export function bindPemesanan(state) {
     const reviewCount = orders.filter((order) => order.status === 'need_review').length;
     const closedCount = orders.filter((order) => order.status === 'closed').length;
     summary.innerHTML = `
-      <div class="order-stat"><span>Total Pemesanan</span><strong>${orders.length}</strong></div>
-      <div class="order-stat"><span>Open</span><strong>${openCount}</strong></div>
-      <div class="order-stat"><span>Need Review</span><strong>${reviewCount}</strong></div>
-      <div class="order-stat"><span>Closed</span><strong>${closedCount}</strong></div>
+      <div><span>Total Pemesanan</span><strong>${orders.length}</strong></div>
+      <div><span>Open</span><strong>${openCount}</strong></div>
+      <div><span>Need Review</span><strong>${reviewCount}</strong></div>
+      <div><span>Closed</span><strong>${closedCount}</strong></div>
     `;
 
     listState.hidden = true;
     if (!filtered.length) {
-      list.innerHTML = '<div class="box project-empty">Belum ada Pemesanan yang cocok dengan pencarian atau filter ini.</div>';
+      list.innerHTML = '<div class="project-empty">Belum ada Pemesanan yang cocok dengan pencarian atau filter ini.</div>';
       return;
     }
 
     list.innerHTML = `
-      <div class="order-table-wrap">
-        <table class="order-board-table">
+      <div class="table-wrap">
+        <table class="data-table order-board-table">
           <thead>
             <tr>
               <th>Tanggal</th>
               <th>No. Pengajuan</th>
               <th>Item</th>
               <th>Pemohon</th>
-              <th class="order-board-money">Total Aktual</th>
-              <th class="order-board-money">Sisa Tagihan</th>
+              <th class="num">Total aktual</th>
+              <th class="num">Sisa tagihan</th>
               <th>Status</th>
-              <th class="order-board-action">Aksi</th>
+              <th class="cell-action">Aksi</th>
             </tr>
           </thead>
           <tbody>
@@ -138,17 +144,14 @@ export function bindPemesanan(state) {
                 : 'Belum ada rincian item';
               return `
                 <tr>
-                  <td class="order-board-date">${esc(dateLabelPemesanan(order.dibuat_pada))}</td>
-                  <td class="order-board-number">
-                    <strong>${esc(order.nomor_pengajuan || 'Pemesanan')}</strong>
-                    <small>${esc([order.kode_proyek, order.nama_proyek].filter(Boolean).join(' — '))}</small>
-                  </td>
-                  <td class="order-board-items" title="${esc(items.map((item) => item.nama_item).join(', '))}">${esc(itemPreview)}</td>
+                  <td class="cell-date">${esc(dateLabelPemesanan(order.dibuat_pada))}</td>
+                  <td><strong>${esc(order.nomor_pengajuan || 'Pemesanan')}</strong></td>
+                  <td class="cell-clip" title="${esc(items.map((item) => item.nama_item).join(', '))}">${esc(itemPreview)}</td>
                   <td>${esc(order.nama_pemohon || order.email_pemohon || '-')}</td>
-                  <td class="order-board-money"><strong>${moneyPemesanan(total)}</strong></td>
-                  <td class="order-board-money order-board-remaining"><strong>${moneyPemesanan(remaining)}</strong></td>
+                  <td class="num"><strong>${tableAmount(total)}</strong></td>
+                  <td class="num">${tableAmount(remaining)}</td>
                   <td><div class="order-board-status"><span class="tag ${esc(statusInfo.className)}">${esc(statusInfo.label)}</span>${pendingPrice ? `<span class="order-price-pending-flag" title="${pendingPrice} perubahan harga menunggu persetujuan" aria-label="${pendingPrice} perubahan harga menunggu persetujuan"><span aria-hidden="true">✎</span> ${pendingPrice}</span>` : ""}</div></td>
-                  <td class="order-board-action"><button class="button secondary order-detail-open" type="button" data-order-id="${esc(order.id)}">Detail</button></td>
+                  <td class="cell-action"><button class="button secondary order-detail-open" type="button" data-order-id="${esc(order.id)}">Detail</button></td>
                 </tr>
               `;
             }).join('')}
@@ -206,9 +209,9 @@ export function bindPemesanan(state) {
     const allProofKindsPresent = PROOF_TYPES.every(([type]) => proofKinds.has(type));
     const canSubmitReview = canPay && data.status === 'open' && paid + 0.005 >= total && allProofKindsPresent && !pendingChanges.length;
     const reviewActionPanel = data.status === 'open' && canPay
-      ? `<section class="order-action-section order-review-action"><h3>Pengajuan Review</h3><p class="pr-muted">Pemesanan hanya dapat diajukan setelah pembayaran lunas, ketiga kategori bukti tersedia, dan tidak ada perubahan harga yang menunggu persetujuan.</p><button type="button" class="button" data-order-review-action="ajukan" ${canSubmitReview ? '' : 'disabled'}>Ajukan untuk Review</button></section>`
+      ? `<section class="order-action-section order-review-action"><h3>Ajukan review</h3><p class="pr-muted">Pemesanan hanya dapat diajukan setelah pembayaran lunas, ketiga kategori bukti tersedia, dan tidak ada perubahan harga yang menunggu persetujuan.</p><button type="button" class="button primary" data-order-review-action="ajukan" ${canSubmitReview ? '' : 'disabled'}>Ajukan untuk Review</button></section>`
       : data.status === 'need_review' && canApprovePrice
-        ? `<section class="order-action-section order-review-action"><h3>Review Pemesanan</h3><p class="pr-muted">Periksa nominal pembayaran dan bukti transaksi sebelum menutup Pemesanan.</p><div class="order-review-actions"><button type="button" class="button secondary" data-order-review-action="kembalikan">Kembalikan ke Pemohon</button><button type="button" class="button" data-order-review-action="tutup">Setujui &amp; Closed</button></div></section>`
+        ? `<section class="order-action-section order-review-action"><h3>Review Pemesanan</h3><p class="pr-muted">Periksa nominal pembayaran dan bukti transaksi sebelum menutup Pemesanan.</p><div class="order-review-actions"><button type="button" class="button secondary" data-order-review-action="kembalikan">Kembalikan ke Pemohon</button><button type="button" class="button primary" data-order-review-action="tutup">Setujui &amp; Closed</button></div></section>`
         : '';
     const isOrderOwner = data.pemohon_id && data.pemohon_id === state.profile?.user_id;
     const deleteOrderButton = $('orderDeleteButton');
@@ -226,41 +229,41 @@ export function bindPemesanan(state) {
       </div>
       ${data.alasan_kembali ? `<p class="order-return-note"><strong>Catatan pengembalian:</strong> ${esc(data.alasan_kembali)}</p>` : ''}
       ${reviewActionPanel}
-      ${pendingChanges.length ? `<section class="order-price-approval-panel"><div class="order-price-approval-heading"><div><strong>Perlu Persetujuan</strong><span>${pendingChanges.length} perubahan harga menunggu keputusan</span></div><span class="tag wait">Menunggu</span></div>${pendingChanges.map(change => `<article class="order-price-approval-item"><div><strong>${esc(change.nama_item)}</strong><span>${moneyPemesanan(change.subtotal_lama)} → ${moneyPemesanan(change.subtotal_baru)}</span><p>${esc(change.alasan)}</p><small>Diajukan ${esc(change.diajukan_oleh || '')} · ${esc(dateLabelPemesanan(change.dibuat_pada))}</small></div>${canApprovePrice ? `<div class="order-price-decision"><button type="button" class="button secondary order-price-decision-btn" data-change-id="${esc(change.id)}" data-decision="tolak">Tolak</button><button type="button" class="button order-price-decision-btn" data-change-id="${esc(change.id)}" data-decision="setujui">Setujui</button></div>` : ''}</article>`).join('')}</section>` : ''}
-      <h3>Rincian item</h3>
-      <div class="order-detail-table-wrap">
-        <table class="order-items-table">
-          <thead><tr><th>Item</th><th>Qty</th><th>Harga Pengajuan</th><th>Harga Aktual</th><th>Selisih</th><th>Subtotal Aktual</th></tr></thead>
+      ${pendingChanges.length ? `<section class="order-price-approval-panel"><div class="order-price-approval-heading"><div><strong>Perlu Persetujuan</strong><span>${pendingChanges.length} perubahan harga menunggu keputusan</span></div><span class="tag wait">Menunggu</span></div>${pendingChanges.map(change => `<article class="order-price-approval-item"><div><strong>${esc(change.nama_item)}</strong><span>${moneyPemesanan(change.subtotal_lama)} → ${moneyPemesanan(change.subtotal_baru)}</span><p>${esc(change.alasan)}</p><small>Diajukan ${esc(change.diajukan_oleh || '')} · ${esc(dateLabelPemesanan(change.dibuat_pada))}</small></div>${canApprovePrice ? `<div class="order-price-decision"><button type="button" class="button secondary order-price-decision-btn" data-change-id="${esc(change.id)}" data-decision="tolak">Tolak</button><button type="button" class="button primary order-price-decision-btn" data-change-id="${esc(change.id)}" data-decision="setujui">Setujui</button></div>` : ''}</article>`).join('')}</section>` : ''}
+      <h3>Rincian item</h3><p class="section-help">Angka dalam rupiah.</p>
+      <div class="table-wrap">
+        <table class="data-table order-items-table">
+          <thead><tr><th>Item</th><th>Jumlah</th><th class="num">Harga pengajuan</th><th class="num">Harga aktual</th><th class="num">Selisih</th><th class="num">Subtotal aktual</th></tr></thead>
           <tbody>${items.map(item => {
             const difference = Number(item.harga_aktual || 0) - Number(item.harga_pengajuan || 0);
             return `<tr>
               <td><strong>${esc(item.nama_item)}</strong><small>${esc(item.kategori_nama || '')}</small></td>
               <td class="order-items-qty">${esc(item.qty)} ${esc(item.satuan)}</td>
-              <td>${moneyPemesanan(item.harga_pengajuan)}</td>
-              <td><strong>${moneyPemesanan(item.harga_aktual)}</strong></td>
-              <td class="${difference > 0 ? 'order-delta-up' : difference < 0 ? 'order-delta-down' : ''}">${difference > 0 ? '+' : ''}${moneyPemesanan(difference)}</td>
-              <td class="order-item-subtotal"><span class="order-item-subtotal-line"><strong>${moneyPemesanan(item.subtotal)}</strong><span class="order-price-item-status-slot">${(item.perubahan_harga || []).length ? `<span class="order-price-item-status status-${esc(item.perubahan_harga[0].status)}">${item.perubahan_harga[0].status === 'menunggu' ? 'Menunggu' : item.perubahan_harga[0].status === 'ditolak' ? 'Ditolak' : 'Disetujui'}</span>` : ''}</span>${canPay && data.status === 'open' && !(item.perubahan_harga || []).some(change => change.status === 'menunggu') ? '<button type="button" class="order-price-edit" data-item-id="' + esc(item.id) + '" data-item-name="' + esc(item.nama_item) + '" data-subtotal="' + esc(item.subtotal) + '" aria-label="Edit subtotal ' + esc(item.nama_item) + '" title="Ajukan perubahan subtotal">✎</button>' : '<span class="order-price-edit-placeholder" aria-hidden="true"></span>'}</span></td>
+              <td class="num">${tableAmount(item.harga_pengajuan)}</td>
+              <td class="num">${tableAmount(item.harga_aktual)}</td>
+              <td class="num ${difference > 0 ? 'order-delta-up' : difference < 0 ? 'order-delta-down' : ''}">${tableAmount(difference, true)}</td>
+              <td class="num"><span class="order-item-subtotal-line">${(item.perubahan_harga || []).length ? `<span class="tag ${{ menunggu: 'wait', ditolak: 'rejected' }[item.perubahan_harga[0].status] || 'closed'}">${item.perubahan_harga[0].status === 'menunggu' ? 'Menunggu' : item.perubahan_harga[0].status === 'ditolak' ? 'Ditolak' : 'Disetujui'}</span>` : ''}${canPay && data.status === 'open' && !(item.perubahan_harga || []).some(change => change.status === 'menunggu') ? '<button type="button" class="order-price-edit" data-item-id="' + esc(item.id) + '" data-item-name="' + esc(item.nama_item) + '" data-subtotal="' + esc(item.subtotal) + '" aria-label="Edit subtotal ' + esc(item.nama_item) + '" title="Ajukan perubahan subtotal">✎</button>' : ''}<strong>${tableAmount(item.subtotal)}</strong></span></td>
             </tr>
 `;
           }).join('')}</tbody>
         </table>
       </div>
       ${completedChanges.length ? `<details class="order-price-history"><summary>Riwayat perubahan harga (${completedChanges.length})</summary><div>${completedChanges.map(change => `<p><strong>${esc(change.nama_item)}</strong> · ${change.status === 'disetujui' ? 'Disetujui' : 'Ditolak'} · ${moneyPemesanan(change.subtotal_lama)} → ${moneyPemesanan(change.subtotal_baru)} · ${esc(change.alasan)} · ${esc(dateLabelPemesanan(change.diputuskan_pada || change.dibuat_pada))}</p>`).join('')}</div></details>` : ''}
-      <div class="order-detail-totals"><div><span>Total transaksi</span><strong>${moneyPemesanan(total)}</strong></div><div><span>Total dibayar</span><strong>${moneyPemesanan(paid)}</strong></div><div><span>Sisa tagihan</span><strong>${moneyPemesanan(remaining)}</strong></div></div>
+      <div class="stat-grid"><div><span>Total transaksi</span><strong>${moneyPemesanan(total)}</strong></div><div><span>Total dibayar</span><strong>${moneyPemesanan(paid)}</strong></div><div><span>Sisa tagihan</span><strong>${moneyPemesanan(remaining)}</strong></div></div>
       ${canPay && data.status === 'open' ? `
         <section class="order-action-section">
           <h3>Tambah transaksi pembayaran</h3>
           <form id="orderPaymentForm" class="order-payment-form">
             <label class="project-field"><span>Nominal pembayaran (Rp)</span><input name="jumlah" type="text" inputmode="numeric" autocomplete="off" data-money data-remaining="${remaining}" required placeholder="Contoh: 500.000"></label>
             <label class="project-field"><span>Catatan (opsional)</span><input name="catatan" maxlength="500" placeholder="Keterangan pembayaran"></label>
-            <button class="button" type="submit" ${remaining <= 0 ? 'disabled' : ''}>Simpan Pembayaran</button>
+            <button class="button primary" type="submit" ${remaining <= 0 ? 'disabled' : ''}>Simpan pembayaran</button>
           </form>
           <p class="pr-muted">Tambahkan bukti melalui tombol (+) pada galeri masing-masing kategori. File akan langsung diunggah setelah dipilih. Format JPG, PNG, WebP, atau PDF; maksimal 10 MB per file.</p>
         </section>
       ` : '<p class="pr-muted">Mode lihat saja. Hanya Pemohon atau Admin dapat mencatat pembayaran dan mengunggah bukti saat status Open.</p>'}
       <h3>Riwayat pembayaran</h3>
       ${canDeletePayment && activePayments.length && data.status !== 'open' ? `<p class="pr-muted">${data.status === 'need_review' ? 'Untuk membatalkan pembayaran, kembalikan Pemesanan ke Open dulu.' : 'Pembayaran tidak dapat dibatalkan karena Pemesanan sudah Closed.'}</p>` : ''}
-      ${payments.length ? `<div class="order-payment-history-wrap"><table class="order-payment-history"><thead><tr><th>Waktu</th><th>Keterangan</th><th>Nominal</th><th>Status</th></tr></thead><tbody>${payments.map(p => `<tr data-payment-id="${esc(p.id)}"><td class="order-payment-time">${esc(dateLabelPemesanan(p.dibuat_pada))}</td><td><strong>${esc(p.catatan || 'Tanpa catatan')}</strong><small>${esc(p.dibuat_oleh || '')}</small>${p.dibatalkan && p.alasan_batal ? `<small class="order-payment-cancel-reason">${esc(p.alasan_batal)}</small>` : ''}</td><td class="order-payment-amount">${moneyPemesanan(p.jumlah)}</td><td>${p.dibatalkan ? '<span class="tag rejected">Dibatalkan</span>' : '<span class="tag closed">Tercatat</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="pr-muted">Belum ada transaksi pembayaran.</p>'}
+      ${payments.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Waktu</th><th>Keterangan</th><th class="num">Nominal</th><th>Status</th></tr></thead><tbody>${payments.map(p => `<tr data-payment-id="${esc(p.id)}"><td class="order-payment-time">${esc(dateLabelPemesanan(p.dibuat_pada))}</td><td><strong>${esc(p.catatan || 'Tanpa catatan')}</strong><small>${esc(p.dibuat_oleh || '')}</small>${p.dibatalkan && p.alasan_batal ? `<small class="order-payment-cancel-reason">${esc(p.alasan_batal)}</small>` : ''}</td><td class="num"><strong>${tableAmount(p.jumlah)}</strong></td><td>${p.dibatalkan ? '<span class="tag rejected">Dibatalkan</span>' : '<span class="tag closed">Tercatat</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="pr-muted">Belum ada transaksi pembayaran.</p>'}
       <h3>Bukti pembayaran <span class="pr-muted">(${new Set(proofs.map(p => p.jenis_bukti)).size}/3 kategori · ${proofs.length} file)</span></h3>
       <div class="order-proof-list">
         ${PROOF_TYPES.map(([type, label]) => {
@@ -269,7 +272,7 @@ export function bindPemesanan(state) {
             <div>
               <div class="order-proof-category-head">
                 <div><strong>${esc(label)}</strong><span class="pr-muted">${categoryProofs.length ? categoryProofs.length + ' file' : 'Belum diunggah'}</span></div>
-                ${categoryProofs.length ? '<span class="tag">Tersedia</span>' : '<span class="tag wait">Belum ada</span>'}
+                ${categoryProofs.length ? '<span class="tag closed">Tersedia</span>' : '<span class="tag wait">Belum ada</span>'}
               </div>
               <div class="order-proof-gallery">${categoryProofs.map(proof => `<div class="order-proof-file"><span>${esc(proof.nama_file)}</span><div class="order-proof-file-actions"><button type="button" class="order-proof-view" data-path="${esc(proof.storage_path)}" data-mime="${esc(proof.mime_type || '')}" aria-label="Lihat ${esc(proof.nama_file)}">${String(proof.mime_type || '').startsWith('image/') ? '<span class="order-proof-thumb-placeholder">Memuat preview...</span>' : '<span class="order-proof-pdf-thumb"><strong>PDF</strong><small>Klik untuk buka</small></span>'}</button>${canDeleteProof && data.status === 'open' ? `<button type="button" class="order-proof-delete-icon" data-proof-id="${esc(proof.id)}" data-proof-name="${esc(proof.nama_file)}" aria-label="Hapus ${esc(proof.nama_file)}" title="Hapus bukti">−</button>` : ''}</div></div>`).join('')}${canPay && data.status === 'open' ? `<button type="button" class="order-proof-add" data-proof-type="${type}" aria-label="Tambah ${esc(label)}"><strong>+</strong><span>Tambah</span></button>` : ''}</div>
               ${canPay && data.status === 'open' ? `<span class="order-proof-upload-status" data-upload-status="${type}" aria-live="polite"></span>` : ''}
@@ -352,7 +355,7 @@ export function bindPemesanan(state) {
       listState.hidden = false;
       listState.textContent = error?.message || 'Data Pemesanan gagal dimuat.';
     } finally {
-      if (!silent) { $('orderRefresh').disabled = false; $('orderRefresh').textContent = 'Muat Ulang'; }
+      if (!silent) { $('orderRefresh').disabled = false; $('orderRefresh').textContent = 'Muat ulang'; }
     }
   }
   state.refreshActiveModule = () => refresh(true);
@@ -436,7 +439,7 @@ export function bindPemesanan(state) {
       } catch (error) {
         showNotice(error?.message || 'Pembayaran gagal disimpan.');
         submit.disabled = false;
-        submit.textContent = 'Simpan Pembayaran';
+        submit.textContent = 'Simpan pembayaran';
       }
       return;
     }

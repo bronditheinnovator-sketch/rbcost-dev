@@ -36,12 +36,12 @@ export function revisionText(revision) {
 function revisionHtml(revision, role, userId) {
   const [tone, label] = REVISION_STATUS[revision.status] || ['', revision.status], text = revisionText(revision);
   const date = value => value ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(value)) : '-';
-  const buttons = { setujui: ['button', 'Setujui'], tolak: ['button secondary', 'Tolak'], batalkan: ['button secondary', 'Batalkan usulan'] };
+  const buttons = { setujui: ['button primary', 'Setujui'], tolak: ['button secondary', 'Tolak'], batalkan: ['button secondary', 'Batalkan usulan'] };
   return `<article class="budget-revision">
     <div><strong>${esc(text.title)}</strong> <span class="tag ${tone}">${esc(label)}</span><p>${esc(text.detail)}</p>
       <small>${esc(revision.nama_pengusul || '-')} · ${date(revision.dibuat_pada)} · Alasan: ${esc(revision.alasan)}</small>
       ${revision.diputuskan_pada ? `<small>${esc(label)} oleh ${esc(revision.nama_pemutus || '-')} · ${date(revision.diputuskan_pada)}${revision.catatan_keputusan ? ' · ' + esc(revision.catatan_keputusan) : ''}</small>` : ''}</div>
-    <div class="budget-revision-actions">${revision.jenis === 'import' && revision.status === 'menunggu' ? `<button type="button" class="button" data-revision-preview="${esc(revision.id)}">Lihat pratinjau</button>` : ''}${revisionActions(revision, role, userId).filter(action => revision.jenis !== 'import' || action === 'batalkan').map(action => `<button type="button" class="${buttons[action][0]}" data-revision-action="${action}" data-revision-id="${esc(revision.id)}">${buttons[action][1]}</button>`).join('')}</div>
+    <div class="budget-revision-actions">${revision.jenis === 'import' && revision.status === 'menunggu' ? `<button type="button" class="button primary" data-revision-preview="${esc(revision.id)}">Lihat pratinjau</button>` : ''}${revisionActions(revision, role, userId).filter(action => revision.jenis !== 'import' || action === 'batalkan').map(action => `<button type="button" class="${buttons[action][0]}" data-revision-action="${action}" data-revision-id="${esc(revision.id)}">${buttons[action][1]}</button>`).join('')}</div>
   </article>`;
 }
 
@@ -58,12 +58,12 @@ async function openImportDraft(state, { projectId, revision, role, userId, decid
   document.getElementById('budgetDraftDialog')?.remove();
   const dialog = document.createElement('dialog');
   dialog.id = 'budgetDraftDialog';
-  dialog.className = 'budget-detail-dialog';
+  dialog.className = 'detail-dialog';
   const actions = revisionActions(revision, role, userId).filter(action => action !== 'batalkan');
-  dialog.innerHTML = `<div class="budget-detail-shell">
-    <header class="budget-detail-head"><div><div class="eyebrow">Draft budget · belum berlaku</div><h2>${esc(revision.sumber || 'Import budget')}</h2><p>Diajukan ${esc(revision.nama_pengusul || '-')} · Alasan: ${esc(revision.alasan)}</p></div><button type="button" class="button secondary" data-close>Tutup</button></header>
-    <div class="budget-detail-content" data-body><p class="project-form-help">Memuat pratinjau...</p></div>
-    <footer class="budget-import-actions">${actions.length ? '<button type="button" class="button secondary" data-decide="tolak">Tolak</button><button type="button" class="button" data-decide="setujui" disabled>Setujui budget</button>' : '<span class="project-form-help">Menunggu keputusan Approver atau Admin.</span>'}</footer>
+  dialog.innerHTML = `<div class="detail-shell">
+    <header class="detail-head"><div><div class="eyebrow">Draft budget · belum berlaku</div><h2>${esc(revision.sumber || 'Import budget')}</h2><p>Diajukan ${esc(revision.nama_pengusul || '-')} · Alasan: ${esc(revision.alasan)}</p></div><button type="button" class="button secondary" data-close>Tutup</button></header>
+    <div class="detail-body" data-body><p class="project-form-help">Memuat pratinjau...</p></div>
+    <footer class="detail-foot">${actions.length ? '<button type="button" class="button secondary" data-decide="tolak">Tolak</button><button type="button" class="button primary" data-decide="setujui" disabled>Setujui budget</button>' : '<span class="project-form-help">Menunggu keputusan Approver atau Admin.</span>'}</footer>
   </div>`;
   document.body.appendChild(dialog);
   let waitingCount = 0;
@@ -92,10 +92,10 @@ function openRevisionForm(state, { projectId, categories, onDone }) {
   document.getElementById('budgetRevisionDialog')?.remove();
   const dialog = document.createElement('dialog');
   dialog.id = 'budgetRevisionDialog';
-  dialog.className = 'order-proof-delete-dialog';
+  dialog.className = 'confirm-dialog';
   const options = categories.map(k => `<option value="${esc(k.id)}">${esc(isSingleType(k.jenis_item) ? typeLabel(k.jenis_item) : pathLabel(typeLabel(k.jenis_item), k.subkelompok, k.nama))}</option>`).join('');
   const missingTypes = revisionTypes.filter(({ jenis }) => !isSingleType(jenis) || !categories.some(k => k.jenis_item === jenis));
-  dialog.innerHTML = `<form class="order-proof-delete-content budget-revision-form" novalidate>
+  dialog.innerHTML = `<form class="confirm-body budget-revision-form" novalidate>
     <h2>Ajukan revisi budget</h2><p class="project-form-help">Budget baru berubah setelah disetujui Approver.</p>
     <label class="project-field"><span>Jenis revisi</span><select name="jenis">${categories.length ? '<option value="ubah">Ubah nilai kategori</option><option value="pindah">Pindahkan ke kategori lain</option>' : ''}<option value="baru">Tambah kategori baru</option></select></label>
     <label class="project-field" data-for="ubah pindah"><span data-from-label>Kategori</span><select name="kategori">${options}</select></label>
@@ -107,8 +107,8 @@ function openRevisionForm(state, { projectId, categories, onDone }) {
     <label class="project-field"><span data-value-label>Nilai baru</span><input name="nilai" type="text" inputmode="numeric" autocomplete="off" data-money placeholder="Contoh: 5.000.000"></label>
     <p class="project-form-help" data-hint></p>
     <label class="project-field"><span>Alasan (wajib 3–500 karakter)</span><textarea name="alasan" rows="2" maxlength="500"></textarea></label>
-    <p class="pr-reject-error" role="alert" hidden></p>
-    <div class="order-proof-delete-actions"><button type="button" class="button secondary" data-cancel>Batal</button><button type="submit" class="button">Ajukan revisi</button></div>
+    <p class="form-error" role="alert" hidden></p>
+    <div class="confirm-actions"><button type="button" class="button secondary" data-cancel>Batal</button><button type="submit" class="button primary">Ajukan revisi</button></div>
   </form>`;
   document.body.appendChild(dialog);
   const form = dialog.querySelector('form'), field = form.elements, errorBox = dialog.querySelector('[role="alert"]'), submit = dialog.querySelector('[type="submit"]');

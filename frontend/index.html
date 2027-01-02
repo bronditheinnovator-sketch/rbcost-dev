@@ -40,27 +40,20 @@
     </section>
 
     <section id="appPanel" hidden>
-      <section class="box diagnostics" aria-labelledby="diagnosticTitle">
-        <div>
-          <div class="eyebrow">Koneksi terautentikasi</div>
-          <h1 id="diagnosticTitle">Profil &amp; akses proyek</h1>
-          <p class="sub">Informasi berikut diambil dari RPC <code>public.rbcost_sesi</code>, bukan dari pilihan peran simulasi.</p>
-        </div>
-        <div class="diagnostic-grid">
-          <div><span>Identitas</span><strong id="diagnosticUser">-</strong></div>
-          <div><span>Jumlah proyek</span><strong id="diagnosticProjectCount">0</strong></div>
-        </div>
-        <div class="context-controls">
-          <label class="context-field" for="activeProjectSelect">
-            <span>Proyek aktif</span>
-            <select id="activeProjectSelect" disabled><option value="">Memuat proyek...</option></select>
-          </label>
-          <label class="context-field" for="activeRoleSelect">
-            <span>Konteks peran</span>
-            <select id="activeRoleSelect" disabled><option value="">Memuat peran...</option></select>
-          </label>
-        </div>
-        <ul id="projectList" class="project-list"></ul>
+      <section class="context-bar" aria-label="Proyek dan peran aktif">
+        <label class="context-field" for="activeProjectSelect">
+          <span>Proyek aktif</span>
+          <select id="activeProjectSelect" disabled><option value="">Memuat proyek...</option></select>
+        </label>
+        <label class="context-field" for="activeRoleSelect">
+          <span>Peran</span>
+          <select id="activeRoleSelect" disabled><option value="">Memuat peran...</option></select>
+        </label>
+        <details class="context-access">
+          <summary>Akses saya (<span id="diagnosticProjectCount">0</span> proyek)</summary>
+          <p id="diagnosticUser">-</p>
+          <ul id="projectList" class="project-list"></ul>
+        </details>
       </section>
 
       <nav class="nav" aria-label="Navigasi modul">

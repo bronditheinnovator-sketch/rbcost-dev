@@ -270,3 +270,25 @@ test('detail budget memasangkan transaksi ke item RAB lewat produk dan tidak men
   const service = budgetDetailHtml({ ...data, kategori: { jenis_item: 'upah' } });
   assert.ok(!service.includes('Terpakai') && !service.includes('tidak ada di RAB'));
 });
+
+test('tampilan bersama: angka tabel dan kepala halaman sama di semua tab', async () => {
+  const { pageHead, roleLabel, tableAmount } = await import('../frontend/js/shared.js');
+  assert.equal(tableAmount(6550000), '6.550.000');
+  assert.equal(tableAmount('1360000.00'), '1.360.000');
+  assert.equal(tableAmount(-2500), '−2.500');
+  assert.equal(tableAmount(2500, true), '+2.500');
+  for (const empty of [0, null, undefined, '', 0.2]) assert.match(tableAmount(empty), /amount-zero">–</);
+  const head = pageHead({ eyebrow: 'Tahap 1', title: '<b>', sub: 'Isi' });
+  assert.ok(head.includes('<h1>&lt;b&gt;</h1>') && !head.includes('page-actions'));
+  assert.equal(roleLabel('qc'), 'QC');
+  assert.equal(roleLabel(undefined), '-');
+});
+
+test('setiap tombol menulis jenisnya, supaya tombol utama tidak tampil abu-abu', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const folder = new URL('../frontend/js/modules/', import.meta.url);
+  for (const name of readdirSync(folder)) {
+    const plain = readFileSync(new URL(name, folder), 'utf8').match(/class="button(?! (?:primary|secondary|danger))[^"]*"/g);
+    assert.equal(plain, null, `${name}: ${plain}`);
+  }
+});

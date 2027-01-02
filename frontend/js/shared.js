@@ -84,6 +84,21 @@ export function bindMoneyInputs(root = document) {
   }, true);
 }
 
+/** Angka di tabel tanpa "Rp" berulang; nol cukup tanda hubung supaya yang terisi lebih mudah dicari. */
+export function tableAmount(value, signed = false) {
+  const rounded = Math.round(Number(value) || 0);
+  if (!rounded) return '<span class="amount-zero">–</span>';
+  return `${rounded < 0 ? '−' : signed ? '+' : ''}${Math.abs(rounded).toLocaleString('id-ID')}`;
+}
+
+/** Kepala halaman yang sama untuk semua tab: judul di kiri, tombol di kanan. */
+export function pageHead({ eyebrow, title, sub, actions = '' }) {
+  return `<header class="page-head"><div><div class="eyebrow">${esc(eyebrow)}</div><h1>${esc(title)}</h1><p class="sub">${esc(sub)}</p></div>${actions ? `<div class="page-actions">${actions}</div>` : ''}</header>`;
+}
+
+const ROLE_LABELS = { pemohon: 'Pemohon', approver: 'Approver', qc: 'QC', admin: 'Admin' };
+export const roleLabel = (role) => ROLE_LABELS[role] || role || '-';
+
 export function formatTanggalID(isoDate) {
   if (!isoDate) return '-';
   return new Intl.DateTimeFormat('id-ID', {

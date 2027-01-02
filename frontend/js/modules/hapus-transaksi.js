@@ -36,13 +36,13 @@ export async function openDeleteTransaction(state, pemesananId, onDone) {
   document.getElementById('deleteTransactionDialog')?.remove();
   const dialog = document.createElement('dialog');
   dialog.id = 'deleteTransactionDialog';
-  dialog.className = 'order-proof-delete-dialog';
-  dialog.innerHTML = `<form class="order-proof-delete-content" novalidate>
-    <div class="order-proof-delete-heading"><span class="order-proof-delete-symbol">!</span><div><h2>Hapus seluruh transaksi?</h2></div></div>
+  dialog.className = 'confirm-dialog';
+  dialog.innerHTML = `<form class="confirm-body" novalidate>
+    <div class="confirm-head"><span class="confirm-icon">!</span><div><h2>Hapus seluruh transaksi?</h2></div></div>
     <div class="delete-impact">${deleteImpactHtml(impact)}</div>
     <label class="project-field"><span>Alasan (wajib 3–500 karakter)</span><textarea name="reason" rows="2" maxlength="500" required></textarea></label>
-    <p class="pr-reject-error" role="alert" hidden></p>
-    <div class="order-proof-delete-actions"><button type="button" class="button secondary" data-cancel>Batal</button><button type="submit" class="button pr-button-danger">Hapus transaksi</button></div>
+    <p class="form-error" role="alert" hidden></p>
+    <div class="confirm-actions"><button type="button" class="button secondary" data-cancel>Batal</button><button type="submit" class="button danger">Hapus transaksi</button></div>
   </form>`;
   document.body.appendChild(dialog);
 

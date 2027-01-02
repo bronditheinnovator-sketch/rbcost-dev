@@ -1,4 +1,4 @@
-import { esc, showNotice, hasUnsavedDialogInput, bindMoneyInputs } from './shared.js';
+import { esc, showNotice, hasUnsavedDialogInput, bindMoneyInputs, roleLabel } from './shared.js';
 import { createSupabaseBridge } from './api/supabase-client.js';
 import { RBC_RPC } from './api/rbcost-rpc.js';
 import { renderPengajuan, bindPengajuan } from './modules/pengajuan.js';
@@ -77,7 +77,7 @@ function renderSessionSummary() {
   const role = profile.is_admin
     ? 'Admin'
     : activeProject
-      ? `${activeProject.kode} · ${state.activeRole}`
+      ? `${activeProject.kode} · ${roleLabel(state.activeRole)}`
       : 'Belum ada peran proyek';
   setText('userRole', role);
 
@@ -95,7 +95,7 @@ function renderSessionSummary() {
     const activeProject = getActiveProject();
     const roles = profile.is_admin ? ['admin'] : (activeProject?.peran || []);
     roleSelect.innerHTML = roles.map((item) =>
-      `<option value="${esc(item)}">${esc(item)}</option>`
+      `<option value="${esc(item)}">${esc(roleLabel(item))}</option>`
     ).join('') || '<option value="">Tidak ada peran</option>';
     roleSelect.value = state.activeRole;
     roleSelect.disabled = profile.is_admin || roles.length <= 1;
@@ -106,7 +106,7 @@ function renderSessionSummary() {
     const projects = Array.isArray(profile.proyek) ? profile.proyek : [];
     projectList.innerHTML = projects.length
       ? projects.map((project) => {
-          const roles = Array.isArray(project.peran) ? project.peran.join(', ') : '';
+          const roles = Array.isArray(project.peran) ? project.peran.map(roleLabel).join(', ') : '';
           return `<li><strong>${esc(project.kode)}</strong> — ${esc(project.nama)} <span class="project-role">${esc(roles)}</span></li>`;
         }).join('')
       : '<li>Belum ada proyek yang ditugaskan ke akun ini.</li>';
